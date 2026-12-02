@@ -49,7 +49,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     // 안 보이는 업무는 고칠 수도 없다. 여기서도 404 — 403 은 존재를 알린다 (§A3 ⑨).
     if (!task) return NextResponse.json({ error: "업무를 찾을 수 없습니다." }, { status: 404 });
     // Claude 를 거친 요청은 내 업무의 몇 칸만 (lib/claude-guard.ts) — 지우기 · 되살리기 · 공개 범위도 여기서 막힌다
-    guardUpdate(session, task, payload);
+    await guardUpdate(session, task, payload);
     // 담당 · 만든 사람 · 팀장만 고친다(QA 1). 진행률 한 칸만 오는 요청은 진척 편집자 규칙이 아래에서 따로 본다
     const onlyProgress = Object.keys(payload).every((k) => k === "progress");
     if (!onlyProgress && !(await canEditTask(session, task))) {
@@ -151,7 +151,18 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     }
     if (payload.startDate !== undefined) set("start_date", isDate(payload.startDate) ? payload.startDate : null);
     if (payload.dueDate !== undefined) set("due_date", isDate(payload.dueDate) ? payload.dueDate : null);
-    if (payload.areaId !== undefined && payload.areaId) set("area_id", Number(payload.areaId));
+    if (payload.areaId !== undefined && payload.areaId) {
+      const nextArea = Number(payload.areaId);
+      set("area_id", nextArea);
+      // 카테고리 변경도 활동에 남긴다(MD-P-2026-079) — Claude 로 바꾸면 「○○ (Claude)이(가) …」로 갈린다.
+      // 상위를 붙이는 요청이면 카테고리는 상위에서 물려받으므로(아래 §A4) 여기서는 적지 않는다
+      const attaching = payload.parentTaskId !== undefined && payload.parentTaskId !== null && payload.parentTaskId !== 0;
+      if (!attaching && nextArea !== task.area_id) {
+        const names = await query<{ id: number; name: string }>(`SELECT id, name FROM area WHERE id = ANY($1)`, [[task.area_id, nextArea]]);
+        const an = (id: number) => names.find((n) => n.id === id)?.name ?? `#${id}`;
+        extraLogs.push(`${session.name}이(가) 카테고리 변경 — ${an(task.area_id)} → ${an(nextArea)}`);
+      }
+    }
     if (["team", "personal", "routine"].includes(payload.workType)) set("work_type", payload.workType);
 
     // ── 공개 범위 (§A2·§B1) ────────────────────────────────────────
