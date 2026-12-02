@@ -2,12 +2,14 @@
 //   POST   { name }  누구나. 같은 이름이 지워져 있으면 되살리고, 살아 있으면 그것을 돌려준다.
 //   DELETE ?id=      팀장 — 또는 아직 업무가 하나도 없는 카테고리면 누구나(잘못 적은 것 지우기).
 //                    그 카테고리의 업무는 「기타」로 옮긴다. 「기타」는 지우지 않는다(옮길 자리).
+//   Claude 를 거친 세션은 둘 다 못 한다(MD-P-2026-079 — 오타 하나로 카테고리가 생기지 않게)
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { jsonError } from "@/lib/api";
 import { query, queryOne } from "@/lib/db";
 import { hasLead } from "@/lib/types";
 import { logActivity } from "@/lib/activity";
+import { guardAreaWrite } from "@/lib/claude-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +19,7 @@ const FALLBACK = "기타";
 export async function POST(request: Request) {
   try {
     const s = requireSession();
+    guardAreaWrite(s);
     const p = await request.json().catch(() => ({}));
     const name = String(p.name ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
     if (!name) return NextResponse.json({ error: "이름을 적으세요." }, { status: 400 });
@@ -34,6 +37,7 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const s = requireSession();
+    guardAreaWrite(s);
     const id = Number(new URL(request.url).searchParams.get("id"));
     const a = await queryOne<{ id: number; name: string }>(`SELECT id, name FROM area WHERE id = $1 AND is_active`, [id]);
     if (!a) return NextResponse.json({ error: "카테고리를 찾을 수 없습니다." }, { status: 404 });
