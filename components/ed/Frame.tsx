@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { MENU, menuOn } from "@/lib/v3/nine";
+import { MENU, menuOn, PORTAL_URL } from "@/lib/v3/nine";
 import { V3_BASE } from "@/lib/v3/routes";
 import { DENIED_PARAM, deniedReason } from "@/lib/denied";
 import { ago, initial } from "@/lib/ed/core";
@@ -42,6 +42,23 @@ export function Backdrop() {
   }, []);
   return (
     <div className="ed-bg" aria-hidden="true"><i className="a" /><i className="b" /><i className="g" /><i className="s" ref={spot} /></div>
+  );
+}
+
+/** 사내포털 바로가기 — 새 탭. 좁은 화면에서는 아이콘만 */
+function PortalLink() {
+  return (
+    <a className="ed-portal" href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="사내포털 바로가기 (새 탭)" aria-label="사내포털 바로가기 (새 탭)">
+      <svg className="bd" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+        <rect x="3.5" y="2.5" width="9" height="15" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M12.5 8h3a1 1 0 0 1 1 1v8.5h-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M6.5 6h3M6.5 9h3M6.5 12h3M7.5 17.5v-2.5h1v2.5" stroke="currentColor" strokeWidth="1.4" fill="none" />
+      </svg>
+      <span className="lb">사내포털 바로가기</span>
+      <svg className="ex" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+        <path d="M9 3h4v4M13 3 7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </a>
   );
 }
 
@@ -244,7 +261,7 @@ export default function Frame({ user, children }: { user: FrameUser; children: R
             return <Link key={m.label} href={m.href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>{m.label}{m.tabs?.some((t) => t.count === "requests") && !on && <Cnt n={reqN} />}</Link>;
           })}
         </nav>
-        <div className="ed-right"><Agent /><ThemePill /><Account user={user} /></div>
+        <div className="ed-right"><PortalLink /><Agent /><ThemePill /><Account user={user} /></div>
       </header>
       {user.mustChange && <div className="ed-pwnote" role="status">임시 비밀번호로 들어왔습니다. 아래 <b>비밀번호</b>에서 새 비밀번호로 바꿔 주세요.</div>}
       <main className="ed-main">{subTabs.length > 0 && (

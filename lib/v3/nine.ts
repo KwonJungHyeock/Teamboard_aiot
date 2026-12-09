@@ -187,6 +187,9 @@ export const menuOn = (path: string, match: string[]) => match.some((p) => path 
  * 계정 블록의 링크 — 레일에서 내려온 것들. 등급 조건은 **그 화면과 같은 함수**로
  * 가린다(§G 038): 구성원 · 스위치는 관리자만.
  */
+/** 사내포털 — 머리 오른쪽 「사내포털 바로가기」(2026-12, 새 탭으로 연다) */
+export const PORTAL_URL = "https://company-robodyne-portal.vercel.app/#home";
+
 export const ACCOUNT_LINKS: RailItem[] = [
   { label: "내 정보", href: `${V3_BASE}/me` },
   { label: "구성원 관리", href: `${V3_BASE}/members`, admin: true },

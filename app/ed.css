@@ -551,3 +551,12 @@ textarea.ed-input { resize: vertical; line-height: 1.6; padding: 14px 16px; bord
 
 /* 탭 · 메뉴 숫자 — 받은 요청 중 대기 */
 .ed-cnt { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 5px; padding: 0 5px; border-radius: 99px; font-style: normal; font-size: 10.5px; font-weight: 800; line-height: 1; background: var(--red); color: #fff; vertical-align: 1px; }
+
+/* 사내포털 바로가기 (2026-12) — 머리 오른쪽 첫 버튼. 남색 캡슐 · 새 탭. 1180px 아래는 아이콘만 */
+.ed-portal { flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px 0 12px; border-radius: 99px; white-space: nowrap;
+  font-size: 12.5px; font-weight: 700; color: #fff; background: linear-gradient(180deg, #2b4c9b, #1d3473);
+  box-shadow: 0 0 0 2px color-mix(in srgb, #2b4c9b 22%, transparent), var(--elev1); }
+.ed-portal:hover { text-decoration: none; color: #fff; filter: brightness(1.12); }
+.ed-portal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ed-portal .ex { opacity: .8; }
+@media (max-width: 1180px) { .ed-portal { padding: 0 11px; } .ed-portal .lb, .ed-portal .ex { display: none; } }
