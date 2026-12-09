@@ -56,6 +56,8 @@ export const NINE: NineScreen[] = [
   { n: 18, key: "tidy", label: "정리 필요", path: `${V3_BASE}/tidy` },
   // 2026-11-18 업무 요청(0050) — 팀원끼리 일을 부탁한다
   { n: 19, key: "requests", label: "업무 요청", path: `${V3_BASE}/requests` },
+  // 2026-12-09 고객상담(0052)
+  { n: 21, key: "consult", label: "고객상담", path: `${V3_BASE}/consult` },
 ];
 
 /** 새 화면 스위치 자리. **스위치가 꺼져 있어도** 관리자에게는 열린다(`app/v3/layout.tsx`) */
@@ -170,9 +172,10 @@ export const MENU: MenuItem[] = [
     ],
   },
   {
-    label: "더보기", href: `${V3_BASE}/log`, match: [`${V3_BASE}/log`, `${V3_BASE}/report`],
+    label: "더보기", href: `${V3_BASE}/log`, match: [`${V3_BASE}/log`, `${V3_BASE}/report`, `${V3_BASE}/consult`],
     tabs: [
       { label: "업무일지", href: `${V3_BASE}/log`, match: [`${V3_BASE}/log`] },
+      { label: "고객상담", href: `${V3_BASE}/consult`, match: [`${V3_BASE}/consult`] },
       { label: "월간 보고 (내 기록)", href: `${V3_BASE}/report`, match: [`${V3_BASE}/report`] },
     ],
   },
