@@ -10,6 +10,8 @@
 //   · 지우기(업무 · 기록) — Claude 가 잘못 알아들으면 되돌리기 어렵다. 화면에서 한다
 //   · 남의 업무 담당 바꾸기 · 공개 범위 바꾸기 — 팀 규칙에 닿는 일은 사람이 화면에서
 //   · 카테고리 만들기 · 지우기 — 오타 하나로 카테고리가 생긴다. 있는 이름으로만 넣고 바꾼다(MD-P-2026-079)
+import { consultStatusLabel, parseConsultLine } from "./consult-words";
+
 export type Call = (path: string, init?: { method?: string; body?: unknown }) =>
   Promise<{ status: number; data: any }>;
 
@@ -33,6 +35,7 @@ export const INSTRUCTIONS = [
   "· 업무 카테고리(예: 연구소 · R&D)는 create_task · update_task 의 area 로 정할 수 있다. 안 정하면 내 기본 소속 카테고리로 들어간다.",
   "· area 에는 list_areas 에 있는 이름을 **그대로** 넣는다. 사용자가 말한 이름이 목록에 없거나 여러 개와 비슷해 애매하면 **먼저 묻는다** — 비슷한 이름으로 짐작해서 넣지 않는다. 카테고리를 새로 만들 수는 없다(앱 화면에서 만든다).",
   "· 고칠 수 있는 것은 내 업무의 제목 · 설명 · 상태 · 기한 · 시작일 · 진행률 · 카테고리뿐이다. 남의 업무는 읽기만 한다.",
+  "· 고객 상담이 들어왔다고 하면 add_consult(고객상담 탭에 누적). 「구분 / 연락처 / 상담 내용 / 요청」처럼 받은 글은 line 에 그대로 넣는다. 지난 상담은 list_consults.",
   "· 지우기는 이 연결로 할 수 없다. 지워 달라고 하면 앱 화면에서 지우라고 안내한다.",
 ].join("\n");
 
@@ -94,6 +97,25 @@ export const TOOLS: ToolDef[] = [
     name: "list_areas",
     description: "업무 카테고리(활성) 이름 목록을 읽는다(읽기만). create_task · update_task 의 area 에 넣을 이름을 확인할 때 쓴다.",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "add_consult",
+    description: "「고객상담」 탭에 들어온 상담 한 건을 쌓는다(팀이 본다). 받은 글이 「학원 / 010-… / 상담 내용 / 요청 사항」 꼴이면 line 에 그대로 넣으면 칸이 나뉜다. 칸을 따로 줘도 된다(따로 준 칸이 이긴다).",
+    inputSchema: { type: "object", properties: {
+      line: { type: "string", description: "받은 상담 글 한 줄. 「/」로 나뉜 구분 · 연락처 · 상담 내용 · 요청 사항" },
+      kind: { type: "string", description: "학원 · 학교 · 기관 · 기업 · 개인 · 기타" },
+      customer: { type: "string", description: "고객 이름 · 기관 이름" },
+      contact: { type: "string", description: "전화번호 · 이메일" },
+      channel: { type: "string", description: "전화 · 문자 · 이메일 · 홈페이지 · 카카오톡 · 방문 · 기타" },
+      body: { type: "string", description: "상담 내용" }, request: { type: "string", description: "요청 사항" },
+      received_on: DATE } },
+  },
+  {
+    name: "list_consults",
+    description: "「고객상담」에 쌓인 상담을 읽는다(최근 것부터). status: open(접수 · 진행, 기본) · all.",
+    inputSchema: { type: "object", properties: {
+      status: { type: "string", enum: ["open", "all"] },
+      query: { type: "string", description: "고객 · 연락처 · 내용에 이 낱말이 든 것만" } } },
   },
   {
     name: "set_today",
@@ -244,6 +266,27 @@ export async function runTool(name: string, args: Record<string, unknown>, me: {
       const list = await activeAreas(call);
       if (!list.ok) return { text: list.text, isError: true };
       return { text: `업무 카테고리 ${list.areas.length}개: ${list.areas.map((a) => a.name).join(", ")}` };
+    }
+    case "add_consult": {
+      const p = typeof args.line === "string" ? parseConsultLine(args.line) : { kind: "", customer: "", contact: "", body: "", request: "" };
+      const pick = (k: keyof typeof p) => (typeof args[k] === "string" && (args[k] as string).trim() ? args[k] : p[k]);
+      const body = { kind: pick("kind"), customer: pick("customer"), contact: pick("contact"), body: pick("body"), request: pick("request"),
+        channel: str(args.channel), receivedOn: str(args.received_on) };
+      const r = await call("/api/ed/consults", { method: "POST", body });
+      if (r.status !== 200) return { text: err(r, "상담을 쌓지 못했습니다."), isError: true };
+      return { text: `고객상담에 쌓았습니다 — #${r.data.id} ${[body.kind, body.customer].filter(Boolean).join(" ") || "고객"}${body.contact ? ` · ${body.contact}` : ""} · ${String(body.body || body.request).slice(0, 60)}` };
+    }
+    case "list_consults": {
+      const r = await call("/api/ed/consults");
+      if (r.status !== 200) return { text: err(r, "읽지 못했습니다."), isError: true };
+      const q = (str(args.query) ?? "").trim();
+      let rows = r.data.consults ?? [];
+      if ((str(args.status) ?? "open") === "open") rows = rows.filter((c: any) => c.status === "new" || c.status === "doing");
+      if (q) rows = rows.filter((c: any) => `${c.kind} ${c.customer} ${c.contact} ${c.body} ${c.request}`.includes(q));
+      if (!rows.length) return { text: "해당하는 상담이 없습니다." };
+      return { text: [`고객상담 ${rows.length}건`, ...rows.slice(0, 50).map((c: any) =>
+        `#${c.id} ${c.receivedOn} [${consultStatusLabel(c.status)}] ${[c.kind, c.customer].filter(Boolean).join(" ") || "고객"}${c.contact ? ` · ${c.contact}` : ""} · ${String(c.body || c.request).slice(0, 50)}` +
+        `${c.ownerName ? ` · 담당 ${c.ownerName}` : " · 담당 없음"}${c.nextOn ? ` · 다음 연락 ${c.nextOn}` : ""}`)].join("\n") };
     }
     case "set_today": {
       const body: Record<string, unknown> = {};

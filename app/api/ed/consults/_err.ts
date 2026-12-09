@@ -1,0 +1,9 @@
+// 고객상담 API 공통 — 규칙 오류는 사람 말로
+import { NextResponse } from "next/server";
+import { jsonError } from "@/lib/api";
+import { ConsultError } from "@/lib/consult";
+
+export function fail(e: unknown) {
+  if (e instanceof ConsultError) return NextResponse.json({ error: e.message }, { status: e.status });
+  return jsonError(e);
+}
