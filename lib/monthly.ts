@@ -163,7 +163,7 @@ export async function facts(actorId: number, period: string) {
       ORDER BY t.completed_at LIMIT 100`, [actorId, from, to]);
   const meetings = await query<{ title: string }>(
     `SELECT DISTINCT m.title FROM meeting m JOIN meeting_attendee x ON x.meeting_id = m.id AND x.actor_id = $1
-      WHERE (m.started_at AT TIME ZONE 'Asia/Seoul')::date >= $2::date
+      WHERE m.is_active AND (m.started_at AT TIME ZONE 'Asia/Seoul')::date >= $2::date
         AND (m.started_at AT TIME ZONE 'Asia/Seoul')::date < $3::date LIMIT 30`, [actorId, from, to]);
   return { period, from, to: addDays(to, -1), logs, done: done.map((d) => d.title), meetings: meetings.map((m) => m.title) };
 }

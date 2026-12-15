@@ -114,6 +114,9 @@ function noteTarget(n: Note, lead: boolean): { task: number } | { href: string }
   if (n.refType === "worklog") return { href: `${V3_BASE}/log` };
   if (n.refType === "stats") return { href: `${V3_BASE}/stats` };
   if (n.refType === "request") return { href: `${V3_BASE}/requests` };
+  if (n.refType === "meeting" && n.refId) return { href: `${V3_BASE}/room/${n.refId}` };
+  if (n.refType === "doc" && n.refId) return { href: `${V3_BASE}/docs/${n.refId}` };
+  if (n.refType === "consult" && n.refId) return { href: `${V3_BASE}/consult?c=${n.refId}` };
   // 「오늘 관제」(팀장에게 가는 아침 요약 — lib/control-watch.ts)는 팀원별 현황에서 본다
   if (n.refType === "system") return { href: `${V3_BASE}/control` };
   return null;

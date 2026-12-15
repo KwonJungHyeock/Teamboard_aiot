@@ -70,11 +70,11 @@ export async function gatherFacts(weekStart: string, weekEnd: string): Promise<B
     `SELECT m.id, m.title,
             (SELECT count(*) FROM meeting_item i WHERE i.meeting_id = m.id AND i.is_active AND i.kind = 'decision' AND i.meta ? 'decidedAt') AS decisions,
             (SELECT count(*) FROM meeting_item i WHERE i.meeting_id = m.id AND i.is_active AND i.kind = 'action') AS actions
-       FROM meeting m WHERE (m.started_at AT TIME ZONE 'Asia/Seoul')::date BETWEEN $1::date AND $2::date
+       FROM meeting m WHERE m.is_active AND (m.started_at AT TIME ZONE 'Asia/Seoul')::date BETWEEN $1::date AND $2::date
       ORDER BY m.started_at LIMIT 20`, range);
   const decisions = await query<{ body: string; meeting: string }>(
     `SELECT i.body, m.title AS meeting FROM meeting_item i JOIN meeting m ON m.id = i.meeting_id
-      WHERE i.is_active AND i.kind = 'decision' AND i.meta ? 'decidedAt'
+      WHERE i.is_active AND m.is_active AND i.kind = 'decision' AND i.meta ? 'decidedAt'
         AND ((i.meta->>'decidedAt')::timestamptz AT TIME ZONE 'Asia/Seoul')::date BETWEEN $1::date AND $2::date
       ORDER BY i.meta->>'decidedAt' LIMIT 20`, range);
   const goals = await query<{ title: string; progress: string; period_type: string }>(

@@ -79,10 +79,10 @@ export async function GET(request: Request) {
       query<{ id: number; title: string; status: string; started_at: string }>(
         q
           ? `SELECT m.id, m.title, m.status, m.started_at::text FROM meeting m
-              WHERE m.title ILIKE $1 OR m.notes ILIKE $1
+              WHERE m.is_active AND (m.title ILIKE $1 OR m.notes ILIKE $1)
               ORDER BY m.started_at DESC LIMIT ${lim}`
           : `SELECT m.id, m.title, m.status, m.started_at::text FROM meeting m
-              ORDER BY (m.status = 'live') DESC, m.started_at DESC LIMIT 3`,
+              WHERE m.is_active ORDER BY (m.status = 'live') DESC, m.started_at DESC LIMIT 3`,
         q ? [like] : []
       ),
       consultOk
