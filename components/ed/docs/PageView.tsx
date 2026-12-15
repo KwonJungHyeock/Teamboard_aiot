@@ -201,7 +201,7 @@ export default function PageView({ id }: { id: number }) {
           )}
         </div>
         <textarea ref={titleRef} className="dc-title" rows={1} value={title} readOnly={!canWrite} maxLength={200} aria-label="페이지 제목"
-                  placeholder={p.kind === "db" ? "제목 없는 표" : "제목 없음"} onChange={(e) => onTitle(e.target.value)}
+                  placeholder={p.kind === "db" ? "표 제목을 쓰세요" : "제목을 쓰세요"} onChange={(e) => onTitle(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); editorRef.current?.commands.focus("start"); } }} />
       </div>
 
