@@ -12,6 +12,7 @@ import { importRequestForm, type ImportResult } from "@/lib/ed/insight-import";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
 import { api, Modal, Seg, useToast } from "../ui";
 import { Glossary } from "../platform-help";
+import { RequestUpload } from "../request-upload";
 
 interface Raw {
   latest: { takenAt: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -79,9 +80,9 @@ export default function Insights() {
         <span className="pf-when">플랫폼 {kst(raw.latest.takenAt)} 기준{ins.cost.fetchedAt ? ` · Vercel 비용 ${kst(ins.cost.fetchedAt)}` : ""} · 매일 새벽 4시 갱신</span>
         <span className="pf-sp" />
         <Glossary />
+        {ins.admin && <RequestUpload kits={raw.kits} internal={raw.internal} onDone={(t) => { show(t); void load(); }} />}
         {ins.admin && <div className="pf-admin">
-          <button type="button" className="ed-btn sm" disabled={busy} onClick={() => void load(true)}>{busy ? "가져오는 중" : "비용 새로 가져오기"}</button>
-          <button type="button" className="ed-btn sm pri" onClick={() => setSetOpen(true)}>설정 (가격 · 고정비 · 콘텐츠)</button>
+          <button type="button" className="ed-btn sm pri" onClick={() => setSetOpen(true)}>설정</button>
         </div>}
       </div>
       {!ins.cost.configured && <div className="pf-stale">Vercel 토큰이 아직 없어 Vercel 비용이 0으로 계산됩니다. teamboard-aiot 환경변수 VERCEL_ANALYTICS_TOKEN 을 넣어 주세요.</div>}
@@ -228,7 +229,7 @@ export default function Insights() {
         </>)}
       </div>
       <p className="pf-note">내부 계정(회원 · 이용에서 정한 우리 팀 · 테스트)은 모든 계산에서 뺍니다. 돈은 원 기준이고 Vercel 은 설정 환율로 바꿉니다.</p>
-      {setOpen && raw && <SettingsModal ins={ins} raw={raw} web={web} onClose={() => setSetOpen(false)}
+      {setOpen && raw && <SettingsModal ins={ins} raw={raw} web={web} onClose={() => setSetOpen(false)} onRefresh={() => void load(true)} busy={busy}
         onSaved={(s, reload) => { setIns({ ...ins, settings: s }); show("저장했습니다 — 다시 계산했습니다"); if (reload) void load(); }} />}
       {toast}
     </div>
@@ -247,7 +248,7 @@ function PL({ label, v, max, tone }: { label: string; v: number; max: number; to
   return <div className={`in-plr ${tone}`}><span>{label}</span><i><b style={{ width: `${(v / max) * 100}%` }} /></i><em>{wonS(v)}</em></div>;
 }
 // ── 설정 (관리자) ──────────────────────────────────────────────────
-function SettingsModal({ ins, raw, web, onClose, onSaved }: { ins: Ins; raw: Raw; web: WebProj[]; onClose: () => void; onSaved: (s: Settings, reload?: boolean) => void }) {
+function SettingsModal({ ins, raw, web, onClose, onSaved, onRefresh, busy }: { ins: Ins; raw: Raw; web: WebProj[]; onClose: () => void; onSaved: (s: Settings, reload?: boolean) => void; onRefresh: () => void; busy: boolean }) {
   const [s, setS] = useState<Settings>(() => JSON.parse(JSON.stringify(ins.settings)));
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
@@ -302,7 +303,8 @@ function SettingsModal({ ins, raw, web, onClose, onSaved }: { ins: Ins; raw: Raw
   return (
     <Modal onClose={onClose} label="운영 분석 설정" width={640}>
       <div className="pf-key in-set">
-        <h2>운영 분석 설정</h2>
+        <h2>비용 · 매출 설정</h2>
+        <p className="st">Vercel 비용은 매일 새벽 4시에 자동으로 들어옵니다. 지금 바로 받으려면 <button type="button" className="ed-btn sm" disabled={busy} onClick={onRefresh}>{busy ? "가져오는 중" : "비용 새로 가져오기"}</button></p>
         <div className="in-import">
           <b>요청서 엑셀로 한 번에 넣기</b>
           <span>「운영 분석 필요 자료 요청서」를 채운 파일을 올리면 가격표 · 비용 · 콘텐츠 연결 · 목표 · 내부 계정이 채워집니다.</span>

@@ -1,0 +1,74 @@
+/* 열린 배치 — 고객 메뉴 화면(요약 · 회원/이용 · 비용/매출 · 가격 분석)에서 상자(배경 · 그림자 · 둥근 카드)를 걷어낸다.
+   구역은 여백 + 가는 선, 위계는 글자 크기로. 마지막에 불러서 pf- · in- · pu- · cx- 의 카드 모양을 덮는다. */
+.ed-page.pf { gap: 30px; }
+.ed-page.pf .pf-card, .ed-page.pf .pf-tile, .ed-page.pf .in-kpi, .ed-page.pf .cx-gauge, .ed-page.pf .pu-mission, .ed-page.pf .pu-goals,
+.ed-page.pf .pu-lines, .ed-page.pf .pf-empty, .ed-page.pf .pf-chips > span, .ed-page.pf > .pf-table, .ed-page.pf .pf-webt,
+.ed-page.pf .in-step, .ed-page.pf .pu-badges > div, .ed-page.pf .in-anom, .ed-page.pf .pu-nogoal {
+  background: transparent !important; box-shadow: none !important; border-radius: 0 !important;
+}
+/* 구역: 위쪽 가는 선 + 제목 */
+.ed-page.pf .pf-card { padding: 18px 0 0; border-top: 1px solid var(--line); gap: 12px; }
+.ed-page.pf .pf-card h2 { font-size: 15px; }
+.ed-page.pf .pf-grid { gap: 30px 48px; }
+.ed-page.pf > .pf-table, .ed-page.pf .pf-webt { padding: 0 !important; border-top: 1px solid var(--line); }
+.ed-page.pf .pf-tr.row:hover, .ed-page.pf .pf-tr.web.on { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+
+/* 숫자 줄: 상자 대신 세로 가는 선으로 나눈 큰 숫자 */
+.ed-page.pf .pf-tiles, .ed-page.pf .in-kpis, .ed-page.pf .pu-kpis { gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ed-page.pf .pf-tile, .ed-page.pf .in-kpi { padding: 16px 20px 16px 0; }
+.ed-page.pf .pf-tile + .pf-tile, .ed-page.pf .in-kpi + .in-kpi { padding-left: 20px; border-left: 1px solid var(--line); }
+.ed-page.pf .in-kpi b, .ed-page.pf .pf-tile b { font-size: 26px; }
+.ed-page.pf .pf-tile.link:hover, .ed-page.pf a.in-kpi:hover { transform: none; background: color-mix(in srgb, var(--ink) 3%, transparent) !important; }
+
+/* 게이지 줄: 상자 없이 나란히 */
+.ed-page.pf .in-gauges { gap: 0; }
+.ed-page.pf .cx-gauge { padding: 6px 12px 10px; }
+.ed-page.pf .cx-gauge + .cx-gauge { border-left: 1px solid var(--line); }
+
+/* 요약 첫머리 */
+.ed-page.pf .pu-hero { gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ed-page.pf .pu-mission { padding: 22px 28px 22px 0; }
+.ed-page.pf .pu-goals { padding: 22px 0 22px 28px; border-left: 1px solid var(--line); }
+.ed-page.pf .pu-lines { padding: 0; gap: 8px; }
+.ed-page.pf .pu-lines p { font-size: 16px; }
+.ed-page.pf .pu-nogoal { padding: 0; }
+.ed-page.pf .pu-badges { gap: 14px 8px; }
+.ed-page.pf .pu-badges > div { padding: 4px; }
+
+/* 경고 · 안내 줄: 상자 대신 왼쪽 줄 */
+.ed-page.pf .pf-stale { background: transparent; border-radius: 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--amber); font-weight: 600; }
+.ed-page.pf .pf-empty { padding: 0; }
+.ed-page.pf .pf-chips { gap: 18px; }
+.ed-page.pf .pf-chips > span { padding: 0; }
+.ed-page.pf .in-steps { gap: 0; }
+.ed-page.pf .in-step { padding: 4px 18px 4px 0; min-width: 0; }
+.ed-page.pf .in-step + .in-step { padding-left: 18px; border-left: 1px solid var(--line); }
+.ed-page.pf .in-step.strong b { color: var(--accent); }
+.ed-page.pf .in-anoms { gap: 0; }
+.ed-page.pf .in-anom { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ed-page.pf .in-anom:last-child { border-bottom: 0; }
+
+/* 작은 탭: 회색 판 대신 밑줄 */
+.ed-page.pf .ed-seg { background: transparent; box-shadow: none; border-radius: 0; padding: 0; gap: 22px; border-bottom: 1px solid var(--line); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.ed-page.pf .ed-seg button { padding: 10px 0; border-radius: 0; background: transparent !important; box-shadow: none !important; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ed-page.pf .ed-seg button.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+
+/* 요청서 올리기 */
+.ru { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ru.big { display: flex; padding: 14px 0 14px 14px; border-left: 3px solid var(--accent); font-size: 13.5px; color: var(--sub); }
+.ru.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
+.ru em { font-style: normal; color: var(--red); font-size: 12.5px; }
+
+@media (max-width: 960px) {
+  .ed-page.pf .pu-mission { padding-right: 0; }
+  .ed-page.pf .pu-goals { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 860px) {
+  /* 두 칸으로 접히면 세로 선 대신 가로 선 */
+  .ed-page.pf .pf-tile + .pf-tile, .ed-page.pf .in-kpi + .in-kpi, .ed-page.pf .cx-gauge + .cx-gauge, .ed-page.pf .in-step + .in-step { border-left: 0; padding-left: 0; }
+  .ed-page.pf .pf-tile, .ed-page.pf .in-kpi { border-bottom: 1px solid var(--line); }
+  .ed-page.pf .pf-tiles, .ed-page.pf .in-kpis, .ed-page.pf .pu-kpis { border-bottom: 0; column-gap: 20px; }
+  .ed-page.pf .in-step { padding: 4px 0; }
+}
+/* 고객상담 목록도 상자 없이 */
+.ed-page.cs .cs-list { background: transparent; box-shadow: none; border-radius: 0; padding: 0; border-top: 1px solid var(--line); }
