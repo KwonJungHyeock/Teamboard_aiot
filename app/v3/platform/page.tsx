@@ -4,6 +4,7 @@ import { getLiveSession } from "@/lib/auth";
 import Platform from "@/components/ed/screens/Platform";
 import "../../ed-platform.css";
 import "../../ed-charts.css";
+import "../../ed-pulse.css";
 
 export const dynamic = "force-dynamic";
 

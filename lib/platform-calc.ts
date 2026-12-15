@@ -12,7 +12,11 @@ export interface CostPart { usd: number; byService: Record<string, number>; byPr
 export interface CostData { month?: string; mtd?: CostPart; daysInMonth?: number; dayOfMonth?: number; prevMonth?: string; prev?: CostPart; fetchedAt?: string }
 export interface FixedCost { name: string; amount: number; currency: "KRW" | "USD"; group: "aws" | "other" }
 export interface PriceRow { group: string; name: string; months: number; capacity: number; price: number; ratio: number; free: boolean }
-export interface Targets { costRatio: [number, number]; activeRate: [number, number]; paidRate: [number, number]; avgScore: [number, number]; revenueMonthly: number | null }
+export interface Targets {
+  costRatio: [number, number]; activeRate: [number, number]; paidRate: [number, number]; avgScore: [number, number]; revenueMonthly: number | null;
+  /** 팀 월 목표 — 새 가입 · 무료권 시작 · 새 유료 이용권, 하루 연락 미션(건) */
+  signupsMonthly?: number | null; activationsMonthly?: number | null; paidMonthly?: number | null; missionDaily?: number;
+}
 export interface Settings {
   fx: number; fixed: FixedCost[]; prices: Record<string, number>; adminGrantIsSale: boolean; renewPct: number; contentMap: Record<string, number[]>;
   priceRows?: PriceRow[]; fees?: { cafe24: number | null; pg: number | null }; targets?: Targets;
@@ -20,7 +24,8 @@ export interface Settings {
   /** 서버 증설 기준 — 활성 회원이 이 수를 넘을 때마다 월 stepUSD 가 더 든다(가정) */
   capacity?: { activeLimit: number; stepUSD: number };
 }
-export const DEFAULT_TARGETS: Targets = { costRatio: [0.5, 1], activeRate: [0.4, 0.2], paidRate: [0.15, 0.05], avgScore: [60, 25], revenueMonthly: null };
+export const DEFAULT_TARGETS: Targets = { costRatio: [0.5, 1], activeRate: [0.4, 0.2], paidRate: [0.15, 0.05], avgScore: [60, 25], revenueMonthly: null,
+  signupsMonthly: null, activationsMonthly: null, paidMonthly: null, missionDaily: 5 };
 export interface WebProj { name: string; enabled: boolean; v30?: { visitors: number; pageviews: number } }
 export interface CalcInput {
   now: number; users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
@@ -246,9 +251,9 @@ export function compute(x: CalcInput) {
     if (u.s7 >= Math.max(10, p95) && u.s7 > 0) anomalies.push({ level: "info", kind: "account", title: `${u.name || "이름 없음"} — 7일 수업 ${u.s7}회`, detail: "수업이 몰린 계정 (단체 수업 · 테스트 여부 확인)" });
   }
   const paidIdle = people.filter((u) => paidUsers.has(u.id) && !seen(u, 30));
-  if (paidIdle.length) anomalies.push({ level: "mid", kind: "account", title: `유료인데 30일 넘게 안 들어온 고객 ${paidIdle.length}명`, detail: paidIdle.slice(0, 5).map((u) => u.name || "이름 없음").join(" · ") + (paidIdle.length > 5 ? " …" : "") + " — 이탈 위험" });
+  if (paidIdle.length) anomalies.push({ level: "mid", kind: "account", title: `유료인데 30일 넘게 안 들어온 회원 ${paidIdle.length}명`, detail: paidIdle.slice(0, 5).map((u) => u.name || "이름 없음").join(" · ") + (paidIdle.length > 5 ? " …" : "") + " — 이탈 위험" });
   const dropped = people.filter((u) => x.prevUserScore[u.id] !== undefined && x.prevUserScore[u.id] - userScore(u, now) >= 20);
-  if (dropped.length) anomalies.push({ level: "mid", kind: "account", title: `활성지수가 지난주보다 20점 넘게 떨어진 고객 ${dropped.length}명`, detail: dropped.slice(0, 5).map((u) => u.name || "이름 없음").join(" · ") });
+  if (dropped.length) anomalies.push({ level: "mid", kind: "account", title: `활성지수가 지난주보다 20점 넘게 떨어진 회원 ${dropped.length}명`, detail: dropped.slice(0, 5).map((u) => u.name || "이름 없음").join(" · ") });
   const soonStart = passes.filter((q) => q.s === "before" && q.p.activateBy && Date.parse(q.p.activateBy) - now <= 3 * DAY);
   if (soonStart.length) anomalies.push({ level: "info", kind: "account", title: `3일 안에 시작 기한이 끝나는 무료권 ${soonStart.length}개`, detail: "시작 안내 연락 대상" });
   if (x.quality && x.quality.longSessions > 0) anomalies.push({ level: "info", kind: "data", title: `종료를 안 누른 수업 ${x.quality.longSessions}회`, detail: `수업 시간 계산은 3시간까지만 셉니다 (중간값 ${x.quality.medianMinutes ?? "—"}분)` });

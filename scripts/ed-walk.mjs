@@ -24,7 +24,7 @@ const tok = (u) => { const p = Buffer.from(JSON.stringify({ ...u, exp: Math.floo
 let pass = 0, fail = 0;
 const chk = (id, c, n) => { if (c) { pass++; console.log(`OK   ${id.padEnd(34)} ${n}`); } else { fail++; console.log(`FAIL ${id.padEnd(34)} ${n}`); } };
 
-const SCREENS = ["/v3/control", "/v3/my", "/v3/log", "/v3/report", "/v3/tasks", "/v3/goals", "/v3/stats", "/v3/calendar", "/v3/room", "/v3/me", "/v3/settings", "/v3/docs", "/v3/platform", "/v3/insights", "/v3/unit"];
+const SCREENS = ["/v3/control", "/v3/my", "/v3/log", "/v3/report", "/v3/tasks", "/v3/goals", "/v3/stats", "/v3/calendar", "/v3/room", "/v3/me", "/v3/settings", "/v3/docs", "/v3/platform", "/v3/insights", "/v3/unit", "/v3/pulse"];
 const SIZES = [[1440, 900], [1100, 900], [980, 700]];
 const MARK = "[검사]";
 let browser;

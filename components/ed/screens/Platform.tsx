@@ -12,7 +12,9 @@ import {
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 import { api, Drawer, Modal, Seg, useToast } from "../ui";
-import { SrcBadge, Term, type Source } from "../charts";
+import { Term } from "../charts";
+import { GLOSS } from "@/lib/platform-glossary";
+import { Glossary } from "../platform-help";
 
 interface Imp { id: number; takenAt: string; source: string; receivedAt: string; receivedBy: string | null; counts: Record<string, number>; totals: Record<string, number> }
 interface View {
@@ -29,7 +31,7 @@ interface View {
 }
 const NONE: PfInternal = { domains: [], ids: [] };
 const HIDE_KEY = "pf:hideInternal";
-type Tab = "over" | "people" | "passes" | "classes" | "web" | "learn" | "dict";
+type Tab = "over" | "people" | "passes" | "classes" | "web";
 
 const DAY = 86_400_000;
 const kst = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
@@ -74,12 +76,12 @@ export default function Platform() {
     const r = await fetch("/api/ed/platform/ingest", { method: "POST", body: f });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { show(d.error ?? "올리지 못했습니다"); return; }
-    show(`받았습니다 · 고객 ${n(d.counts.users)} · 이용권 ${n(d.counts.passes)} · 클래스 ${n(d.counts.classes)}`);
+    show(`받았습니다 · 회원 ${n(d.counts.users)} · 이용권 ${n(d.counts.passes)} · 클래스 ${n(d.counts.classes)}`);
     void load();
   };
 
-  if (err) return <div className="ed-page pf"><h1 className="ed-h1">플랫폼 데이터</h1><div className="ed-err">{err}</div></div>;
-  if (!v) return <div className="ed-page pf"><h1 className="ed-h1">플랫폼 데이터</h1><div className="ed-empty">불러오는 중</div></div>;
+  if (err) return <div className="ed-page pf"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-err">{err}</div></div>;
+  if (!v) return <div className="ed-page pf"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-empty">불러오는 중</div></div>;
 
   const adminBar = v.me.admin && (
     <div className="pf-admin">
@@ -96,10 +98,10 @@ export default function Platform() {
   if (!v.latest) {
     return (
       <div className="ed-page pf">
-        <div className="pf-head"><h1 className="ed-h1">플랫폼 데이터</h1><span className="pf-sp" />{adminBar}</div>
+        <div className="pf-head"><h1 className="ed-h1">회원 · 이용</h1><span className="pf-sp" />{adminBar}</div>
         <div className="pf-empty">
           <b>아직 받은 플랫폼 데이터가 없습니다.</b>
-          <p>플랫폼(AWS) 쪽 수집기가 하루 한 번 고객 · 이용권 · 수업 숫자를 보내면 여기에 나타납니다.</p>
+          <p>플랫폼(AWS) 쪽 수집기가 하루 한 번 회원 · 이용권 · 수업 숫자를 보내면 여기에 나타납니다.</p>
           {v.me.admin ? <p>관리자는 「수집 키」를 만들어 수집기에 넣거나, 수집 파일을 「데이터 올리기」로 바로 넣을 수 있습니다.</p>
                       : <p>관리자가 수집기를 연결하면 바로 보입니다.</p>}
         </div>
@@ -116,7 +118,7 @@ export default function Platform() {
   return (
     <div className="ed-page pf">
       <div className="pf-head">
-        <h1 className="ed-h1">플랫폼 데이터</h1>
+        <h1 className="ed-h1">회원 · 이용</h1>
         <span className="pf-when" title={`받은 때 ${mdhm(v.latest.receivedAt)}${v.latest.receivedBy ? ` · ${v.latest.receivedBy}` : ""}`}>
           {mdhm(v.latest.takenAt)} 기준 · {v.latest.source === "collector" ? "수집기" : "올린 파일"}
         </span>
@@ -126,21 +128,20 @@ export default function Platform() {
             <input type="checkbox" checked={hide} onChange={toggleHide} /> 내부 계정 {internalN}명 빼기
           </label>
         )}
+        <Glossary />
         {adminBar}
       </div>
       {staleDays >= 2 && <div className="pf-stale" role="status">데이터가 {staleDays}일 지났습니다. 플랫폼 쪽 수집기가 돌고 있는지 확인하세요.</div>}
       <Seg<Tab> value={tab} onChange={setTab} options={[
-        { v: "over", label: "한눈에" }, { v: "people", label: "회원 · 로그인", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
-        { v: "passes", label: "이용권" }, { v: "classes", label: "수업 · 클래스" }, { v: "web", label: "트래픽" },
-        { v: "learn", label: "콘텐츠 학습 · 인프라" }, { v: "dict", label: "용어 · 출처" },
+        { v: "over", label: "추이" }, { v: "people", label: "회원", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
+        { v: "passes", label: "이용권" }, { v: "classes", label: "수업" }, { v: "web", label: "방문" },
       ]} />
       {tab === "over" && <Overview v={v} now={now} onTab={setTab} />}
       {tab === "people" && <People v={v} now={now} onOpen={setOpen} />}
       {tab === "passes" && <Passes v={v} now={now} onOpen={setOpen} />}
       {tab === "classes" && <Classes v={v} now={now} onOpen={setOpen} />}
       {tab === "web" && <Web admin={v.me.admin} />}
-      {tab === "learn" && <Learn />}
-      {tab === "dict" && <Dict />}
+
       {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={load} />}
       {keyOpen && <KeyModal v={v} onClose={() => setKeyOpen(false)} onMade={load} />}
       {intOpen && <InternalModal v={v} onClose={() => setIntOpen(false)} onSaved={load} />}
@@ -259,12 +260,12 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
   return (
     <>
       <div className="pf-tiles">
-        {tile("가입 고객", T.users, `최근 7일 +${T.signups7}명`, () => onTab("people"), <Delta now={T.users} prev={P?.users} />)}
+        {tile("가입 회원", T.users, `최근 7일 +${T.signups7}명`, () => onTab("people"), <Delta now={T.users} prev={P?.users} />)}
         {tile("최근 7일 접속", T.active7, `30일 ${n(T.active30)}명`, () => onTab("people"), <Delta now={T.active7} prev={P?.active7} />)}
         {tile("이용 중 이용권", T.passLive, `유료 ${n(T.paidLive)}`, () => onTab("passes"), <Delta now={T.passLive} prev={P?.passLive} />)}
         {tile("2주 안 만료", T.soon, "연장 연락 대상", () => onTab("passes"), undefined, T.soon > 0)}
         {tile("받고 시작 안 함", T.before, "시작 기한 안내 대상", () => onTab("passes"), undefined, T.before > 0)}
-        {tile("활발한 고객", T.hot, drop ? `지난주보다 떨어진 고객 ${drop}명` : "활성지수 60 이상", () => onTab("people"), <Delta now={T.hot} prev={P?.hot} />)}
+        {tile("활발한 회원", T.hot, drop ? `지난주보다 떨어진 회원 ${drop}명` : "활성지수 60 이상", () => onTab("people"), <Delta now={T.hot} prev={P?.hot} />)}
       </div>
 
       <div className="pf-grid">
@@ -301,7 +302,7 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
         <section className="pf-card wide">
           <h2>키트별 이용</h2>
           <div className="pf-table">
-            <div className="pf-tr hd kit"><span>키트</span><span>이용 중 고객</span><span>7일 수업</span><span>30일 수업</span><span>30일 교사</span></div>
+            <div className="pf-tr hd kit"><span>키트</span><span>이용 중 회원</span><span>7일 수업</span><span>30일 수업</span><span>30일 교사</span></div>
             {kits.map((k) => (
               <div key={k.id} className="pf-tr kit">
                 <span className="nm">{k.name}</span><span>{n(passHolders.get(k.id)?.size ?? 0)}</span>
@@ -363,11 +364,11 @@ function People({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number)
         <select className="ed-input pf-sel" value={sort} onChange={(e) => setSort(e.target.value as PSort)} aria-label="정렬">
           <option value="score">활성지수 높은 순</option><option value="new">최근 가입 순</option><option value="login">최근 접속 순</option>
         </select>
-        <input className="ed-input pf-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 · 학교 · 이메일 찾기" aria-label="고객 찾기" />
+        <input className="ed-input pf-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 · 학교 · 이메일 찾기" aria-label="회원 찾기" />
       </div>
       <div className="pf-table">
-        <div className="pf-tr hd ppl"><span>고객</span><span>학교 · 기관</span><span>가입</span><span>마지막 접속</span><span>이용권</span><span>수업 14일 · 전체</span><span>활성지수</span></div>
-        {list.length === 0 && <div className="ed-empty pf-none">맞는 고객이 없습니다</div>}
+        <div className="pf-tr hd ppl"><span>회원</span><span>학교 · 기관</span><span>가입</span><span>마지막 접속</span><span>이용권</span><span>수업 14일 · 전체</span><span>활성지수</span></div>
+        {list.length === 0 && <div className="ed-empty pf-none">맞는 회원이 없습니다</div>}
         {list.map((u) => {
           const sc = score.get(u.id) ?? 0, prev = v.prevScore.u[u.id];
           const ps = (passByUser.get(u.id) ?? []).map((p) => ({ p, s: passState(p, now) }));
@@ -387,7 +388,7 @@ function People({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number)
           );
         })}
       </div>
-      <p className="pf-note">활성지수 = 최근성 40(마지막 접속 · 수업) + 최근 14일 수업 40(1회 4점) + 최근 30일 접속 20(1번 2점). 60 이상 활발 · 25 이상 보통. 「떨어짐」은 7일 전보다 20점 넘게 내려간 고객입니다.</p>
+      <p className="pf-note">활성지수 = 최근성 40(마지막 접속 · 수업) + 최근 14일 수업 40(1회 4점) + 최근 30일 접속 20(1번 2점). 60 이상 활발 · 25 이상 보통. 「떨어짐」은 7일 전보다 20점 넘게 내려간 회원입니다.</p>
     </>
   );
 }
@@ -481,7 +482,7 @@ function Classes({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number
       </div>
       <p className="pf-note">
         클래스 활성지수 = 최근성 40 + 최근 14일 수업 40 + 진도 20(고른 챕터 중 끝낸 비율).
-        {loose > 0 && ` 최근 14일 수업 중 ${n(loose)}회는 클래스 없이 열려 여기 안 잡힙니다 — 「고객」 탭의 활성지수는 이것까지 셉니다.`}
+        {loose > 0 && ` 최근 14일 수업 중 ${n(loose)}회는 클래스 없이 열려 여기 안 잡힙니다 — 「회원」 탭의 활성지수는 이것까지 셉니다.`}
       </p>
     </>
   );
@@ -504,7 +505,7 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
     catch (e) { window.alert(e instanceof Error ? e.message : "바꾸지 못했습니다"); }
   };
   return (
-    <Drawer onClose={onClose} label={`${u.name} 고객 정보`} width={480}>
+    <Drawer onClose={onClose} label={`${u.name} 회원 정보`} width={480}>
       <div className="pf-dr">
         <div className="pf-dr-h">
           <div><h2>{u.name || "(이름 없음)"}</h2><small>{typeLabel(u.accountType)}{levelLabel(u.schoolLevel) && ` · ${levelLabel(u.schoolLevel)}`}{u.school && ` · ${u.school}`}</small></div>
@@ -519,10 +520,10 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
           <dt>수업</dt><dd>7일 {u.s7} · 14일 {u.s14} · 30일 {u.s30} · 전체 {u.sAll}회{u.lastSessionAt && ` (마지막 ${ago(u.lastSessionAt, now)})`}</dd>
           <dt>마케팅 동의</dt><dd>{u.marketing ? "동의" : "안 함"}</dd>
           {u.suspendedAt && <><dt>정지</dt><dd>{ymd(u.suspendedAt)}</dd></>}
-          {internal && <><dt>구분</dt><dd>내부 계정 ({reason}) — 고객 숫자에서 뺍니다</dd></>}
+          {internal && <><dt>구분</dt><dd>내부 계정 ({reason}) — 회원 숫자에서 뺍니다</dd></>}
         </dl>
         {v.me.admin && !locked && (
-          <button type="button" className="ed-btn sm pf-mark" onClick={() => void mark()}>{internal ? "고객으로 되돌리기" : "내부 계정으로 표시 (우리 팀 · 테스트)"}</button>
+          <button type="button" className="ed-btn sm pf-mark" onClick={() => void mark()}>{internal ? "회원으로 되돌리기" : "내부 계정으로 표시 (우리 팀 · 테스트)"}</button>
         )}
         <h3>이용권 <small>{ps.length}</small></h3>
         {ps.length === 0 ? <div className="ed-empty">없습니다</div> : ps.map(({ p, s }) => (
@@ -617,7 +618,7 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
     <Modal onClose={onClose} label="내부 계정" width={600}>
       <div className="pf-key">
         <h2>내부 계정</h2>
-        <p>우리 팀 · 테스트 계정은 고객 숫자 · 목록에서 뺍니다(화면 위 「내부 계정 빼기」를 끄면 다시 보입니다). 쉼표로 여러 개.</p>
+        <p>우리 팀 · 테스트 계정은 회원 숫자 · 목록에서 뺍니다(화면 위 「내부 계정 빼기」를 끄면 다시 보입니다). 쉼표로 여러 개.</p>
         {field("domains", "이메일 도메인", "robodyne.co.kr, edulab.io")}
         {field("schools", "테스트 학교 · 기관 (이름에 이 글자가 들어가면)", "로보다인초등학교")}
         {field("names", "직원 이름 (한글 · 영문 — 영문은 순서 · 철자가 조금 달라도 같은 사람)", "홍길동, Hong Gildong")}
@@ -628,7 +629,7 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
           <div key={u.id} className="pf-dr-row"><span><b>{u.name || "(이름 없음)"}</b><small>{u.school || typeLabel(u.accountType)}</small></span>
             <button type="button" className="ed-btn sm" onClick={() => void toggle(u.id, false)}>빼기</button></div>
         ))}
-        {kept.length > 0 && <p className="st">규칙에 걸리지만 고객으로 둔 계정 {kept.length}명</p>}
+        {kept.length > 0 && <p className="st">규칙에 걸리지만 회원으로 둔 계정 {kept.length}명</p>}
         {kept.map((u) => (
           <div key={u.id} className="pf-dr-row"><span><b>{u.name || "(이름 없음)"}</b><small>{u.school || typeLabel(u.accountType)}</small></span>
             <button type="button" className="ed-btn sm" onClick={() => void toggle(u.id, true)}>다시 내부로</button></div>
@@ -726,94 +727,8 @@ function Web({ admin }: { admin: boolean }) {
           </section>
         </div>
       )}
-      <p className="pf-note">방문자는 Vercel 이 하루 단위로 센 익명 방문자입니다(로그인 고객과 1:1 로 이어지지 않음). 날짜는 UTC 기준입니다.</p>
+      <p className="pf-note">방문자는 Vercel 이 하루 단위로 센 익명 방문자입니다(로그인 회원과 1:1 로 이어지지 않음). 날짜는 UTC 기준입니다.</p>
     </>
   );
 }
 
-// ── 용어 · 출처 (데이터 사전) ──────────────────────────────────────
-//   관리자 화면(eduinoai.kr/admin/reports)의 용어는 그대로 두고, 무엇을 뜻하는지 · 어디서 오는지 붙인다.
-//   now: 지금 업무관리에 있음 / v2: 수집 2차에서 들어옴
-interface Gl { cat: string; term: string; plain: string; src: Source; now: boolean; where?: string }
-const GLOSS: Gl[] = [
-  { cat: "회원 · 로그인", term: "가입 고객", plain: "탈퇴 · 내부 계정을 뺀 플랫폼 가입자 수", src: "AWS DB", now: true, where: "한눈에" },
-  { cat: "회원 · 로그인", term: "최근 7일 접속", plain: "마지막 로그인이 7일 안인 고객 수", src: "AWS DB", now: true, where: "한눈에" },
-  { cat: "회원 · 로그인", term: "활성지수", plain: "최근성 40 + 최근 14일 수업 40 + 30일 접속 20 (0~100). 60 이상 활발", src: "계산", now: true, where: "회원 · 로그인" },
-  { cat: "회원 · 로그인", term: "활성 주차율", plain: "가입 후 지난 주 중 한 번이라도 들어온 주의 비율 (관리자 통계 → 로그인)", src: "수집 2차", now: false },
-  { cat: "회원 · 로그인", term: "세션 종료 사유", plain: "로그아웃 · 만료 · 탈퇴 · 접속 중 — 어떻게 나갔나", src: "수집 2차", now: false },
-  { cat: "회원 · 로그인", term: "이용 시간", plain: "로그인부터 마지막 요청까지 (요청 없이 읽기만 한 시간은 빠짐)", src: "수집 2차", now: false },
-  { cat: "이용권", term: "이용 중 이용권", plain: "기간 안이고 끝나지 않은 이용권 (곧 만료 포함)", src: "AWS DB", now: true, where: "한눈에 · 이용권" },
-  { cat: "이용권", term: "2주 안 만료", plain: "14일 안에 끝나는 이용 중 이용권 — 연장 연락 대상", src: "AWS DB", now: true, where: "한눈에 · 이용권" },
-  { cat: "이용권", term: "받고 시작 안 함", plain: "무료권 등을 받았지만 아직 「사용」을 안 누른 것 (시작 기한 안)", src: "AWS DB", now: true, where: "한눈에 · 이용권" },
-  { cat: "이용권", term: "주문 현황", plain: "카페24 실제 결제 — 들어오면 추정 매출 대신 실제 매출로 계산", src: "수집 2차", now: false },
-  { cat: "수업", term: "수업 횟수", plain: "교사가 수업을 연 횟수 (클래스 없이 연 수업 포함)", src: "AWS DB", now: true, where: "한눈에 · 수업 · 클래스" },
-  { cat: "수업", term: "클래스 활성지수", plain: "최근성 40 + 14일 수업 40 + 진도 20 — 클래스로 연 수업만 셈", src: "계산", now: true, where: "수업 · 클래스" },
-  { cat: "수업", term: "학생 참여 수업 비율", plain: "학생이 1명 이상 들어온 수업 ÷ 전체 수업", src: "수집 2차", now: false },
-  { cat: "수업", term: "정원 대비 실제 접속", plain: "최대 동시 접속 학생 ÷ 클래스 정원 (중앙값)", src: "수집 2차", now: false },
-  { cat: "수업", term: "시간 제외 수업", plain: "챕터 기록이 없거나 24시간을 넘어 수업 시간 계산에서 뺀 수업", src: "수집 2차", now: false },
-  { cat: "콘텐츠 학습", term: "평균 진도율", plain: "학습 단위(교사 × 상품)마다 진입한 마지막 챕터 ÷ 전체 챕터의 평균 (추정)", src: "수집 2차", now: false },
-  { cat: "콘텐츠 학습", term: "전 챕터 진행 비율", plain: "모든 챕터에 들어가 본 학습 단위 ÷ 전체 학습 단위", src: "수집 2차", now: false },
-  { cat: "콘텐츠 학습", term: "이탈 많은 지점", plain: "다음 챕터로 가지 않고 멈춘 학습 단위가 가장 많은 챕터", src: "수집 2차", now: false },
-  { cat: "콘텐츠 학습", term: "챕터 소요 시간 중앙값", plain: "한 챕터에 머문 시간의 가운데 값 (1분~3시간만)", src: "수집 2차", now: false },
-  { cat: "트래픽", term: "방문자 · 페이지뷰", plain: "Vercel 이 센 익명 방문자와 본 페이지 수 (학습 프로그램 · 플랫폼 화면)", src: "Vercel", now: true, where: "트래픽" },
-  { cat: "트래픽", term: "나가는 데이터", plain: "앱 서버(EC2)가 밖으로 보낸 양 — 많을수록 전송비", src: "수집 2차", now: false },
-  { cat: "트래픽", term: "예상 전송비", plain: "나가는 데이터 × GB당 $0.126 (무료 100GB 차감 전)", src: "수집 2차", now: false },
-  { cat: "인프라", term: "CPU 크레딧 잔량", plain: "순간 성능을 낼 수 있는 여유 — 0 이 되면 서버가 느려짐", src: "수집 2차", now: false },
-  { cat: "인프라", term: "메모리 사용률", plain: "앱 서버 메모리를 얼마나 쓰고 있나", src: "수집 2차", now: false },
-  { cat: "인프라", term: "DB 연결 수 · IOPS", plain: "DB 에 붙어 있는 연결 수 · 초당 DB 를 읽고 쓴 횟수", src: "수집 2차", now: false },
-  { cat: "인프라", term: "남은 저장 공간", plain: "DB 디스크에 남은 용량", src: "수집 2차", now: false },
-  { cat: "비용", term: "Vercel 비용", plain: "Vercel 청구 API — 서비스 · 프로젝트 · 날짜별, 매일 새벽 4시 갱신", src: "Vercel", now: true, where: "비용 · 매출" },
-  { cat: "비용", term: "AWS 비용", plain: "지금은 요청서(청구서) 값, 수집 2차부터 Cost Explorer 자동", src: "직접 입력", now: true, where: "비용 · 매출" },
-  { cat: "비용", term: "회원 1명당 월 비용", plain: "한 달 서버 · 운영비 ÷ 30일 안에 들어온 고객", src: "계산", now: true, where: "회원 단가 · 가격" },
-];
-
-function Dict() {
-  const cats = Array.from(new Set(GLOSS.map((g) => g.cat)));
-  const later = GLOSS.filter((g) => !g.now).length;
-  return (
-    <>
-      <p className="pf-note">관리자 화면의 용어를 그대로 씁니다. 「수집 2차」 표시는 담당자분이 수집기 2차를 반영하면 들어오는 항목입니다 ({later}개).</p>
-      <div className="pf-grid">
-        {cats.map((c) => (
-          <section key={c} className="pf-card">
-            <h2>{c}</h2>
-            <div className="dc-dict">
-              {GLOSS.filter((g) => g.cat === c).map((g) => (
-                <div key={g.term} className={g.now ? "" : "later"}>
-                  <span><b>{g.term}</b><SrcBadge src={g.src} /></span>
-                  <small>{g.plain}{g.where ? ` · 「${g.where}」에서 봄` : ""}</small>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-    </>
-  );
-}
-
-// ── 콘텐츠 학습 · 인프라 — 수집 2차에서 채워지는 자리 ─────────────────
-function Learn() {
-  const blocks: { title: string; items: string[] }[] = [
-    { title: "콘텐츠 학습", items: ["평균 진도율", "전 챕터 진행 비율", "이탈 많은 지점", "챕터 소요 시간 중앙값"] },
-    { title: "수업 참여", items: ["학생 참여 수업 비율", "정원 대비 실제 접속", "시간 제외 수업"] },
-    { title: "트래픽 · 인프라", items: ["나가는 데이터", "예상 전송비", "CPU 크레딧 잔량", "메모리 사용률", "DB 연결 수 · IOPS", "남은 저장 공간"] },
-  ];
-  return (
-    <>
-      <div className="pf-stale">이 탭은 수집기 2차(담당자분 반영)부터 채워집니다. 들어올 항목과 뜻을 미리 보여 드립니다.</div>
-      <div className="pf-grid">
-        {blocks.map((b) => (
-          <section key={b.title} className="pf-card">
-            <h2>{b.title} <small>수집 2차</small></h2>
-            <div className="dc-later">
-              {b.items.map((t) => { const g = GLOSS.find((x) => x.term === t); return (
-                <div key={t}><span className="sk" aria-hidden="true" /><span>{g ? <Term term={t} plain={g.plain} src={g.src} /> : t}</span><b>—</b></div>
-              ); })}
-            </div>
-          </section>
-        ))}
-      </div>
-    </>
-  );
-}

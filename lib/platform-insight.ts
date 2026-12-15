@@ -30,7 +30,8 @@ export interface InsightSettings {
   /** 판매 수수료(%) — 모르면 null */
   fees: { cafe24: number | null; pg: number | null };
   /** 게이지 기준 [좋음, 나쁨] + 월 매출 목표(원) */
-  targets: { costRatio: [number, number]; activeRate: [number, number]; paidRate: [number, number]; avgScore: [number, number]; revenueMonthly: number | null };
+  targets: { costRatio: [number, number]; activeRate: [number, number]; paidRate: [number, number]; avgScore: [number, number]; revenueMonthly: number | null;
+    signupsMonthly?: number | null; activationsMonthly?: number | null; paidMonthly?: number | null; missionDaily?: number };
   /** AWS 월별 청구(요청서 「B 비용」) — 월 → 항목 → 금액 */
   awsHistory: Record<string, Record<string, { amount: number; currency: "KRW" | "USD" }>>;
   /** 알림 · 내려받기 바람 (다음 단계에서 쓴다) */
@@ -99,6 +100,10 @@ export async function setSettings(s: SessionUser, body: unknown): Promise<Insigh
     const c = cur.targets;
     next.targets = { costRatio: pair(t.costRatio, c.costRatio), activeRate: pair(t.activeRate, c.activeRate), paidRate: pair(t.paidRate, c.paidRate),
       avgScore: pair(t.avgScore, c.avgScore), revenueMonthly: t.revenueMonthly === null || t.revenueMonthly === "" ? null : (t.revenueMonthly === undefined ? c.revenueMonthly : num(t.revenueMonthly, 0, 1e11, 0)) };
+    const goal = (k: "signupsMonthly" | "activationsMonthly" | "paidMonthly") =>
+      t[k] === null || t[k] === "" ? null : t[k] === undefined ? (c[k] ?? null) : num(t[k], 0, 1e7, 0);
+    next.targets.signupsMonthly = goal("signupsMonthly"); next.targets.activationsMonthly = goal("activationsMonthly"); next.targets.paidMonthly = goal("paidMonthly");
+    next.targets.missionDaily = t.missionDaily === undefined ? (c.missionDaily ?? 5) : num(t.missionDaily, 0, 200, 5);
   }
   if (b.awsHistory !== undefined) {
     next.awsHistory = Object.fromEntries(Object.entries(o(b.awsHistory)).filter(([m]) => /^\d{4}-\d{2}$/.test(m)).slice(0, 36).map(([m, items]) => [m,
