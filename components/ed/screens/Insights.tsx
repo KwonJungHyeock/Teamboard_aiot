@@ -60,11 +60,11 @@ export default function Insights() {
   const calc = useMemo<Calc | null>(() => (input ? compute(input) : null), [input]);
   const unit = useMemo<Unit | null>(() => (input && calc ? computeUnit(input, calc, web) : null), [input, calc, web]);
 
-  if (err) return <div className="ed-page pf"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-empty">계산하는 중</div></div>;
+  if (err) return <div className="ed-page pf lin"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-err">{err}</div></div>;
+  if (!raw || !ins) return <div className="ed-page pf lin"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-empty">계산하는 중</div></div>;
   if (!raw.latest || !calc) {
     return (
-      <div className="ed-page pf">
+      <div className="ed-page pf lin">
         <h1 className="ed-h1">비용 · 매출 분석</h1>
         <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>「플랫폼 데이터」에 데이터가 들어오면 비용 · 매출 · 활성지수를 계산해 여기에 보여 줍니다.</p></div>
       </div>
@@ -74,7 +74,7 @@ export default function Insights() {
   const U: Unit | null = unit;
   const needPrices = R.unpriced.length > 0 || (Object.keys(ins.settings.prices).length === 0 && !(ins.settings.priceRows ?? []).length);
   return (
-    <div className="ed-page pf in">
+    <div className="ed-page pf in lin">
       <div className="pf-head">
         <h1 className="ed-h1">비용 · 매출 분석</h1>
         <span className="pf-when">플랫폼 {kst(raw.latest.takenAt)} 기준{ins.cost.fetchedAt ? ` · Vercel 비용 ${kst(ins.cost.fetchedAt)}` : ""} · 매일 새벽 4시 갱신</span>

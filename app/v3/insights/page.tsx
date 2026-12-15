@@ -6,7 +6,7 @@ import "../../ed-platform.css";
 import "../../ed-insights.css";
 import "../../ed-charts.css";
 import "../../ed-pulse.css";
-import "../../ed-open.css";
+import "../../ed-linear.css";
 
 export const dynamic = "force-dynamic";
 

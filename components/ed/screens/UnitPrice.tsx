@@ -48,10 +48,10 @@ export default function UnitPrice() {
   const [paid, setPaid] = useState(10);
   const [plan, setPlan] = useState(0);
 
-  if (err) return <div className="ed-page pf in"><h1 className="ed-h1">가격 분석</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf in"><h1 className="ed-h1">가격 분석</h1><div className="ed-empty">계산하는 중</div></div>;
+  if (err) return <div className="ed-page pf in lin"><h1 className="ed-h1">가격 분석</h1><div className="ed-err">{err}</div></div>;
+  if (!raw || !ins) return <div className="ed-page pf in lin"><h1 className="ed-h1">가격 분석</h1><div className="ed-empty">계산하는 중</div></div>;
   if (!C || !U) return (
-    <div className="ed-page pf in"><h1 className="ed-h1">가격 분석</h1>
+    <div className="ed-page pf in lin"><h1 className="ed-h1">가격 분석</h1>
       <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>「플랫폼 데이터」에 데이터가 들어오면 계산합니다.</p></div></div>
   );
   const M = U.perMember;
@@ -66,7 +66,7 @@ export default function UnitPrice() {
   const one = (m: number) => pr.filter((r) => r.capacity === 1).find((r) => r.months === m);
 
   return (
-    <div className="ed-page pf in">
+    <div className="ed-page pf in lin">
       <div className="pf-head">
         <h1 className="ed-h1">가격 분석</h1>
         <span className="pf-when">활성 회원 {nowActive}명 기준(30일 안에 들어온 회원 · 내부 계정 제외) · 한 달</span>

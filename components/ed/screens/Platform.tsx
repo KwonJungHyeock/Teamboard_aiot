@@ -80,8 +80,8 @@ export default function Platform() {
     void load();
   };
 
-  if (err) return <div className="ed-page pf"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-err">{err}</div></div>;
-  if (!v) return <div className="ed-page pf"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-empty">불러오는 중</div></div>;
+  if (err) return <div className="ed-page pf lin"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-err">{err}</div></div>;
+  if (!v) return <div className="ed-page pf lin"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-empty">불러오는 중</div></div>;
 
   const adminBar = v.me.admin && (
     <div className="pf-admin">
@@ -97,7 +97,7 @@ export default function Platform() {
 
   if (!v.latest) {
     return (
-      <div className="ed-page pf">
+      <div className="ed-page pf lin">
         <div className="pf-head"><h1 className="ed-h1">회원 · 이용</h1><span className="pf-sp" />{adminBar}</div>
         <div className="pf-empty">
           <b>아직 받은 플랫폼 데이터가 없습니다.</b>
@@ -116,7 +116,7 @@ export default function Platform() {
   const now = Date.parse(v.latest.takenAt);
   const staleDays = Math.floor((Date.now() - now) / DAY);
   return (
-    <div className="ed-page pf">
+    <div className="ed-page pf lin">
       <div className="pf-head">
         <h1 className="ed-h1">회원 · 이용</h1>
         <span className="pf-when" title={`받은 때 ${mdhm(v.latest.receivedAt)}${v.latest.receivedBy ? ` · ${v.latest.receivedBy}` : ""}`}>

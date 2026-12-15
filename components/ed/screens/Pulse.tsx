@@ -60,10 +60,10 @@ export default function Pulse() {
   const C = useMemo(() => (input ? compute(input) : null), [input]);
   const P = useMemo(() => (input && C ? computePulse(input, C, cs) : null), [input, C, cs]);
 
-  if (err) return <div className="ed-page pf pu"><h1 className="ed-h1">요약</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf pu"><h1 className="ed-h1">요약</h1><div className="ed-empty">불러오는 중</div></div>;
+  if (err) return <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1><div className="ed-err">{err}</div></div>;
+  if (!raw || !ins) return <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1><div className="ed-empty">불러오는 중</div></div>;
   if (!raw.latest || !C || !P) return (
-    <div className="ed-page pf pu"><h1 className="ed-h1">요약</h1>
+    <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1>
       <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>매일 새벽 4시 플랫폼 수집기가 보내면 여기에 오늘의 목표와 연락할 회원이 나타납니다.</p></div></div>
   );
   const canAct = raw.me.canConsult;
