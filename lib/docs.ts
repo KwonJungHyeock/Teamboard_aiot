@@ -3,12 +3,15 @@
 //   쓰기: 볼 수 있는 사람 중 뷰어 아닌 사람. Claude 를 거친 세션은 쓰지 않는다(화면에서 직접)
 //   본문 저장: version 이 맞을 때만 — 그사이 누가 고쳤으면 409(늦게 저장한 쪽이 새로 불러온다)
 //   지우기: 휴지통(아래 페이지까지 함께). 되살리면 함께 돌아온다. 영구 삭제 없음
+//   시트 열: 본문처럼 version 이 맞을 때만(2026-12 점검 — 둘이 열을 고치면 늦은 쪽이 새로 불러온다)
+//   @이름: 본문에 새로 들어간 「@이름」에게 알림(팀 공개 페이지만 — 나만 페이지는 부른 사람이 못 본다)
 import { query, queryOne } from "@/lib/db";
 import { viaClaude } from "@/lib/claude-guard";
 import type { SessionUser } from "@/lib/types";
 import { randomUUID } from "node:crypto";
 import { coerceCell, defaultSchema, docText, MAX_ROWS_PER_IMPORT, normalizeSchema, type Cells, type DocCol } from "@/lib/docs-words";
-import { templateOf } from "@/lib/docs-templates";
+import { meetingDocContent, templateOf, type MeetingDocInput } from "@/lib/docs-templates";
+import { notifyMentions, resolveMentions } from "@/lib/notify";
 
 export class DocError extends Error { constructor(msg: string, public status = 400, public extra?: Record<string, unknown>) { super(msg); } }
 
@@ -123,16 +126,22 @@ export async function createPage(s: SessionUser, b: Record<string, unknown>): Pr
     if (par.visibility === "private") visibility = "private";   // 나만 페이지 아래는 나만
     parentId = par.id;
   }
+  // 본문을 함께 받는 것은 글 페이지뿐 — 「저장 충돌 → 내 글을 사본 페이지로」(2026-12 점검)
+  const content = kind === "page" && b.content && typeof b.content === "object" ? b.content : null;
+  const json = content ? JSON.stringify(content) : "{}";
+  if (json.length > 1_500_000) throw new DocError("페이지가 너무 큽니다. 내용을 하위 페이지로 나눠 주세요.");
   const row = await queryOne<{ id: number }>(
-    `INSERT INTO doc_page (parent_id, kind, title, icon, schema, visibility, created_by, updated_by, sort_order)
+    `INSERT INTO doc_page (parent_id, kind, title, icon, schema, visibility, created_by, updated_by, sort_order, content, body_text)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $7,
-             COALESCE((SELECT max(sort_order) + 1 FROM doc_page WHERE parent_id IS NOT DISTINCT FROM $1 AND is_active), 1))
+             COALESCE((SELECT max(sort_order) + 1 FROM doc_page WHERE parent_id IS NOT DISTINCT FROM $1 AND is_active), 1), $8, $9)
      RETURNING id`,
-    [parentId, kind, text(b.title, 200), text(b.icon, 8), JSON.stringify(kind === "db" ? defaultSchema() : []), visibility, s.id]);
+    [parentId, kind, text(b.title, 200), text(b.icon, 8), JSON.stringify(kind === "db" ? defaultSchema() : []), visibility, s.id,
+     json, content ? docText(content) : ""]);
   if (kind === "db") {
     for (let i = 1; i <= 3; i++) await query(`INSERT INTO doc_row (page_id, cells, sort_order, created_by, updated_by) VALUES ($1, '{}', $2, $3, $3)`, [row!.id, i, s.id]);
   }
-  if (kind === "page" && b.template) await applyTemplate(s, row!.id, b.template);
+  if (kind === "page" && b.template && !content) await applyTemplate(s, row!.id, b.template);
+  if (content && visibility === "team") await mentionNew(s.id, row!.id, text(b.title, 200), "", docText(content));
   return row!.id;
 }
 
@@ -243,6 +252,7 @@ export async function updatePage(s: SessionUser, id: number, b: Record<string, u
   const sets: string[] = [], vals: unknown[] = [id];
   const set = (col: string, v: unknown) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
   let bump = false;
+  let newText: string | null = null;
   if ("title" in b) set("title", text(b.title, 200));
   if ("icon" in b) set("icon", text(b.icon, 8));
   if ("content" in b) {
@@ -251,11 +261,16 @@ export async function updatePage(s: SessionUser, id: number, b: Record<string, u
     }
     const json = JSON.stringify(b.content ?? {});
     if (json.length > 1_500_000) throw new DocError("페이지가 너무 큽니다. 내용을 하위 페이지로 나눠 주세요.");
-    set("content", json); set("body_text", docText(b.content)); bump = true;
+    newText = docText(b.content);
+    set("content", json); set("body_text", newText); bump = true;
   }
   if ("schema" in b) {
-    if (p.kind !== "db") throw new DocError("표 페이지만 열을 바꿀 수 있습니다.");
-    set("schema", JSON.stringify(normalizeSchema(b.schema)));
+    if (p.kind !== "db") throw new DocError("시트만 열을 바꿀 수 있습니다.");
+    // 열(이름 · 종류 · 순서)도 판 번호를 본다 — 안 보면 늦게 고친 사람이 앞사람 열 변경을 말없이 덮는다
+    if ("baseVersion" in b && Number(b.baseVersion) !== p.version) {
+      throw new DocError(`${p.updated_by_name ?? "다른 사람"} 님이 이 시트의 열을 먼저 바꿨습니다. 새로 불러온 뒤 다시 바꿔 주세요.`, 409, { version: p.version, updatedByName: p.updated_by_name });
+    }
+    set("schema", JSON.stringify(normalizeSchema(b.schema))); bump = true;
   }
   if ("visibility" in b) {
     if (p.created_by !== s.id) throw new DocError("공개 범위는 만든 사람만 바꿉니다.", 403);
@@ -275,10 +290,32 @@ export async function updatePage(s: SessionUser, id: number, b: Record<string, u
   }
   if ("sortOrder" in b && Number.isInteger(Number(b.sortOrder))) set("sort_order", Number(b.sortOrder));
   if (!sets.length) return { version: p.version, updatedAt: p.updated_at };
+  const before = newText !== null ? (await queryOne<{ body_text: string }>(`SELECT body_text FROM doc_page WHERE id = $1`, [id]))?.body_text ?? "" : "";
   const r = await queryOne<{ version: number; updated_at: string }>(
     `UPDATE doc_page SET ${sets.join(", ")}, ${bump ? "version = version + 1," : ""} updated_by = $${vals.length + 1}, updated_at = now()
       WHERE id = $1 RETURNING version, updated_at::text`, [...vals, s.id]);
+  if (newText !== null && p.visibility === "team") {
+    await mentionNew(s.id, id, "title" in b ? text(b.title, 200) : p.title, before, newText).catch(() => {});
+  }
   return { version: r!.version, updatedAt: r!.updated_at };
+}
+
+/** 새로 불린 사람에게만 알림 — 저장할 때마다 같은 「@이름」으로 또 울리지 않게 전 판과 견준다 */
+async function mentionNew(author: number, id: number, title: string, before: string, after: string): Promise<void> {
+  if (!after.includes("@")) return;
+  const had = new Set((await resolveMentions(before, author)).map((m) => m.id));
+  const now = await resolveMentions(after, author);
+  const fresh = now.filter((m) => !had.has(m.id));
+  if (!fresh.length) return;
+  const snippet = `문서 「${title.trim() || "제목 없음"}」에서 나를 불렀습니다`;
+  // notifyMentions 는 본문 전체를 다시 보므로, 새로 불린 사람 이름만 담은 글로 부른다
+  await notifyMentions(fresh.map((m) => `@${m.name}`).join(" "), author, "doc", id, snippet);
+}
+
+/** 판 번호만 — 열어 둔 화면이 몇 초마다 「그사이 누가 고쳤나」를 묻는다(본문 없이 가볍게) */
+export async function pageMeta(id: number, me: number): Promise<{ version: number; updatedAt: string; updatedByName: string | null; active: boolean } | null> {
+  const p = await pageRow(id, me);
+  return p ? { version: p.version, updatedAt: p.updated_at, updatedByName: p.updated_by_name, active: p.is_active } : null;
 }
 
 /** 휴지통으로 — 아래 페이지까지 */
@@ -310,7 +347,7 @@ export async function restorePage(s: SessionUser, id: number): Promise<void> {
 // ── 표의 줄 ─────────────────────────────────────────────────────
 async function dbPage(s: SessionUser, id: number): Promise<{ schema: DocCol[] }> {
   const p = await writable(s, id);
-  if (p.kind !== "db") throw new DocError("표 페이지가 아닙니다.");
+  if (p.kind !== "db") throw new DocError("시트가 아닙니다.");
   return { schema: normalizeSchema(p.schema) };
 }
 const cleanCells = (schema: DocCol[], raw: unknown): Cells => {
@@ -352,4 +389,40 @@ export async function removeRow(s: SessionUser, id: number, rowId: number): Prom
   await dbPage(s, id);
   await query(`UPDATE doc_row SET is_active = false, updated_by = $3, updated_at = now() WHERE id = $2 AND page_id = $1`, [id, rowId, s.id]);
   await touch(id, s.id);
+}
+/** 지운 줄 되살리기 — 줄 지우기의 「되돌리기」 */
+export async function restoreRow(s: SessionUser, id: number, rowId: number): Promise<DocRow> {
+  await dbPage(s, id);
+  const r = await queryOne<{ id: number; cells: Cells; sort_order: number; updated_at: string }>(
+    `UPDATE doc_row SET is_active = true, updated_by = $3, updated_at = now() WHERE id = $2 AND page_id = $1 AND NOT is_active
+     RETURNING id, cells, sort_order, updated_at::text`, [id, rowId, s.id]);
+  if (!r) throw new DocError("되살릴 줄을 찾지 못했습니다.", 404);
+  await touch(id, s.id);
+  return { id: r.id, cells: r.cells, sortOrder: r.sort_order, updatedAt: r.updated_at };
+}
+
+// ── 앱이 만드는 페이지(2026-12 점검) ───────────────────────────────
+/** 묶음 페이지(예: 「회의록」) — 살아 있는 것 하나를 찾고, 없으면 맨 위에 팀 공개로 만든다 */
+async function systemPage(key: string, title: string, icon: string, actorId: number): Promise<number> {
+  const find = () => queryOne<{ id: number }>(`SELECT id FROM doc_page WHERE system_key = $1 AND is_active`, [key]);
+  const have = await find();
+  if (have) return have.id;
+  await query(
+    `INSERT INTO doc_page (kind, title, icon, visibility, created_by, updated_by, system_key, sort_order)
+     VALUES ('page', $2, $3, 'team', $4, $4, $1, COALESCE((SELECT max(sort_order) + 1 FROM doc_page WHERE parent_id IS NULL AND is_active), 1))
+     ON CONFLICT (system_key) WHERE is_active AND system_key IS NOT NULL DO NOTHING`, [key, title, icon, actorId]);
+  return (await find())!.id;
+}
+
+/** 회의를 끝내면 「문서 › 회의록」 아래에 결정 · 할 일 · 본문 페이지를 만든다. 새 페이지 번호 */
+export async function createMeetingDoc(actorId: number, m: MeetingDocInput): Promise<number> {
+  const parent = await systemPage("meetings", "회의록", "📝", actorId);
+  const content = meetingDocContent(m);
+  const d = m.startedAt.slice(0, 10);
+  const kd = (() => { const ms = Date.parse(m.startedAt.replace(" ", "T").replace(/\+00$/, "Z").replace(/([+-]\d\d)$/, "$1:00")); return Number.isFinite(ms) ? new Date(ms + 9 * 3600e3).toISOString().slice(0, 10) : d; })();
+  const r = await queryOne<{ id: number }>(
+    `INSERT INTO doc_page (parent_id, kind, title, icon, content, body_text, visibility, created_by, updated_by, sort_order)
+     VALUES ($1, 'page', $2, '📝', $3, $4, 'team', $5, $5, COALESCE((SELECT min(sort_order) - 1 FROM doc_page WHERE parent_id = $1 AND is_active), 1))
+     RETURNING id`, [parent, `${kd} ${m.title}`.slice(0, 200), JSON.stringify(content), docText(content), actorId]);
+  return r!.id;
 }

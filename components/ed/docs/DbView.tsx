@@ -1,22 +1,28 @@
 "use client";
 
-// 데이터베이스 표 — 노션 표처럼 열마다 종류를 정하고, 구글 시트처럼 칸을 바로 고친다.
+// 시트 — 노션 표처럼 열마다 종류를 정하고, 구글 시트처럼 칸을 바로 고친다.
 //   열: 이름 · 글 · 숫자 · 날짜 · 선택 · 사람 · 체크 · 링크. 머리를 누르면 이름 · 종류 · 정렬 · 옮기기 · 지우기
 //   칸: 고치고 Enter(또는 다른 칸으로) → 그 칸만 저장. Enter 는 아래 칸으로 내려간다
 //   붙여넣기: 구글 시트 · 엑셀에서 복사한 여러 칸 → 줄을 더한다(첫 줄이 열 이름과 맞으면 머리로 본다)
 //   CSV 가져오기 · 엑셀 내려받기
+//   열 바꾸기(이름 · 종류 · 순서)는 판 번호를 같이 보낸다 — 누가 먼저 바꿨으면 덮어쓰지 않고 「새로 불러오기」를 띄운다
+//   줄 ✕ 는 바로 지우고 몇 초 동안 「되돌리기」
 import { useMemo, useRef, useState } from "react";
 import { coerceCell, COL_TYPES, colTypeLabel, newColId, parseDelimited, type Cells, type ColType, type DocCol } from "@/lib/docs-words";
 import { downloadXlsx } from "@/lib/ed/xlsx";
 import { useMeta } from "../data";
-import { api } from "../ui";
+import { api, useToast } from "../ui";
 import { emitDocs } from "./shared";
 
 export interface DbRow { id: number; cells: Cells; sortOrder: number; updatedAt: string }
 const MARK: Record<string, string> = { title: "Aa", text: "≡", number: "#", date: "▤", select: "▾", person: "◉", check: "☑", url: "↗" };
 
-export default function DbView({ pageId, schema: init, rows: initRows, editable, title, onSchema, compact }: {
+export default function DbView({ pageId, schema: init, rows: initRows, editable, title, onSchema, compact, version, onReload }: {
   pageId: number; schema: DocCol[]; rows: DbRow[]; editable: boolean; title: string; onSchema: (s: DocCol[]) => void;
+  /** 불러온 판 번호 — 있으면 열 바꾸기에 같이 보내 겹침을 막는다 */
+  version?: number;
+  /** 겹쳤을 때 「새로 불러오기」 */
+  onReload?: () => void;
   /** 페이지 안에 끼운 표 — 안내 줄을 빼고 조금 작게 */
   compact?: boolean;
 }) {
@@ -26,11 +32,14 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ id: string; dir: 1 | -1 } | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
-  const [msg, setMsg] = useState("");
+  const [toast, show] = useToast();
   const [busy, setBusy] = useState(false);
+  const [stale, setStale] = useState("");
   const focusCol = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
-  const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 3200); };
+  const ver = useRef<number | undefined>(version);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const flash = (t: string) => show(t);
 
   const people = meta?.people ?? [];
   const personName = (v: unknown) => people.find((p) => String(p.id) === String(v))?.name ?? "";
@@ -38,10 +47,24 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
     v === null || v === undefined || v === "" ? "" : c.type === "person" ? personName(v) : c.type === "check" ? (v ? "✓" : "") : String(v);
 
   // ── 저장 ──
-  const saveSchema = async (next: DocCol[], ok?: string) => {
+  // 열 저장은 차례로(앞 저장의 새 판 번호로 다음을 보낸다). 겹치면 멈추고 새로 불러오기를 권한다
+  const saveSchema = (next: DocCol[], ok?: string): Promise<void> => {
+    if (stale) { flash(stale); return Promise.resolve(); }
     setCols(next); onSchema(next);
-    try { await api(`/api/ed/docs/${pageId}`, { method: "PATCH", body: { schema: next } }); emitDocs(); if (ok) flash(ok); }
-    catch (e) { flash(e instanceof Error ? e.message : "열을 저장하지 못했습니다"); }
+    chain.current = chain.current.then(async () => {
+      const r = await fetch(`/api/ed/docs/${pageId}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ver.current !== undefined ? { schema: next, baseVersion: ver.current } : { schema: next }) }).catch(() => null);
+      const d = r ? await r.json().catch(() => ({})) : {};
+      if (r?.status === 409) {
+        const m = d.error ?? "다른 사람이 열을 먼저 바꿨습니다. 새로 불러온 뒤 다시 바꿔 주세요.";
+        setStale(m); show(m, onReload ? { label: "새로 불러오기", run: onReload } : undefined);
+        return;
+      }
+      if (!r?.ok) { flash(d.error ?? "열을 저장하지 못했습니다"); return; }
+      if (typeof d.version === "number") ver.current = d.version;
+      emitDocs(); if (ok) flash(ok);
+    });
+    return chain.current;
   };
   const setCell = async (r: DbRow, c: DocCol, raw: unknown) => {
     const v = coerceCell(c.type, raw);
@@ -58,8 +81,17 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
     catch (e) { flash(e instanceof Error ? e.message : "줄을 더하지 못했습니다"); }
   };
   const delRow = async (r: DbRow) => {
+    const at = rows.findIndex((x) => x.id === r.id);
     setRows((xs) => xs.filter((x) => x.id !== r.id));
-    try { await api(`/api/ed/docs/${pageId}/rows/${r.id}`, { method: "DELETE" }); } catch (e) { flash(e instanceof Error ? e.message : "지우지 못했습니다"); }
+    try { await api(`/api/ed/docs/${pageId}/rows/${r.id}`, { method: "DELETE" }); }
+    catch (e) { setRows((xs) => (xs.some((x) => x.id === r.id) ? xs : [...xs.slice(0, at), r, ...xs.slice(at)])); flash(e instanceof Error ? e.message : "지우지 못했습니다"); return; }
+    show("줄을 지웠습니다", { label: "되돌리기", run: () => void undoRow(r, at) });
+  };
+  const undoRow = async (r: DbRow, at: number) => {
+    try {
+      await api(`/api/ed/docs/${pageId}/rows/${r.id}`, { method: "POST", body: { restore: true } });
+      setRows((xs) => (xs.some((x) => x.id === r.id) ? xs : [...xs.slice(0, at), r, ...xs.slice(at)]));
+    } catch (e) { flash(e instanceof Error ? e.message : "되돌리지 못했습니다"); }
   };
 
   // ── 열 ──
@@ -187,7 +219,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
       const v = r.cells[c.id];
       return c.type === "number" && typeof v === "number" ? v : shown(c, v);
     }))];
-    downloadXlsx(title || "표", [{ name: title || "표", rows: data, widths: cols.map((c) => Math.round((c.width ?? 150) / 7)) }]);
+    downloadXlsx(title || "시트", [{ name: title || "시트", rows: data, widths: cols.map((c) => Math.round((c.width ?? 150) / 7)) }]);
   };
 
   // Enter → 아래 칸
@@ -239,7 +271,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
   return (
     <div className={`dc-dbw${compact ? " compact" : ""}`} onPaste={onPaste}>
       <div className="dc-dbbar">
-        <input className="ed-input dc-dbq" value={q} onChange={(e) => setQ(e.target.value)} placeholder="표에서 찾기" aria-label="표에서 찾기" />
+        <input className="ed-input dc-dbq" value={q} onChange={(e) => setQ(e.target.value)} placeholder="시트에서 찾기" aria-label="시트에서 찾기" />
         {sort && <button type="button" className="dc-chip" onClick={() => setSort(null)}>정렬 · {cols.find((c) => c.id === sort.id)?.name} {sort.dir > 0 ? "↑" : "↓"} ✕</button>}
         <span className="dc-cnt">{view.length === rows.length ? `${rows.length}줄` : `${view.length} / ${rows.length}줄`}</span>
         <span style={{ flex: 1 }} />
@@ -249,7 +281,13 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
         </>}
         <button type="button" className="ed-btn sm" onClick={exportXlsx} disabled={!rows.length}>엑셀</button>
       </div>
-      {editable && !compact && <p className="dc-dbhint">구글 시트 · 엑셀에서 여러 칸을 복사해 표 위에서 붙여 넣으면 줄이 더해집니다. 첫 줄이 열 이름과 같으면 머리로 봅니다.</p>}
+      {stale && (
+        <div className="dc-conflict" role="alert">
+          <span>{stale}</span>
+          {onReload && <button type="button" className="ed-btn sm pri" onClick={onReload}>새로 불러오기</button>}
+        </div>
+      )}
+      {editable && !compact && <p className="dc-dbhint">구글 시트 · 엑셀에서 여러 칸을 복사해 시트 위에서 붙여 넣으면 줄이 더해집니다. 첫 줄이 열 이름과 같으면 머리로 봅니다.</p>}
       <div className="dc-dbscroll">
         <table className="dc-db">
           <colgroup>{cols.map((c) => <col key={c.id} style={{ width: c.width ?? 150 }} />)}<col style={{ width: 44 }} /></colgroup>
@@ -307,7 +345,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
         {view.length === 0 && <div className="dc-none">{rows.length ? "찾는 줄이 없습니다" : "아직 줄이 없습니다"}</div>}
       </div>
       {editable && <button type="button" className="dc-addrow" onClick={() => void addRow()} disabled={busy}>+ 새 줄</button>}
-      {msg && <div className="ed-toast" role="status">{msg}</div>}
+      {toast}
     </div>
   );
 }

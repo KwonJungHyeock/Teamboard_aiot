@@ -1,7 +1,8 @@
 "use client";
 
 // 노션처럼 쓰는 편집기 — Tiptap(ProseMirror).
-//   「/」 → 블록 고르기(제목 · 목록 · 할 일 · 인용 · 코드 · 구분선 · 표 · 하위 페이지 · 오늘 날짜)
+//   「/」 → 블록 고르기(제목 · 목록 · 할 일 · 인용 · 코드 · 구분선 · 간단한 표 · 시트 · 하위 페이지 · 오늘 날짜)
+//   「@」 → 사람 고르기 — 「@이름 」을 넣는다(팀 페이지면 저장할 때 그 사람에게 알림)
 //   마크다운 단축키: # 제목 · - 목록 · 1. 번호 · [] 할 일 · > 인용 · ``` 코드 · --- 구분선
 //   글자를 고르면 서식 메뉴(굵게 · 기울임 · 밑줄 · 취소선 · 형광 · 코드 · 링크)
 //   표 안에 있으면 위에 표 도구(줄 · 열 더하기 · 지우기)
@@ -10,7 +11,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { Extension, type Editor as TEditor, type Range } from "@tiptap/core";
 import { EditorContent, ReactRenderer, useEditor, useEditorState, type JSONContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, PluginKey } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
@@ -21,12 +22,13 @@ import Image from "@tiptap/extension-image";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { todayKst } from "@/lib/ed/core";
+import { useMeta } from "../data";
 import { Callout, DbEmbed, MoveBlock } from "./blocks";
 import { sizeText, type Uploaded } from "./upload";
 
 interface SlashItem { key: string; label: string; hint: string; mark: string; words: string; run: (e: TEditor, r: Range) => void }
 
-/** 「/」 메뉴가 부르는 바깥 일 — 파일 고르기 · 표 페이지 만들기 · 하위 페이지 */
+/** 「/」 메뉴가 부르는 바깥 일 — 파일 고르기 · 시트 만들기 · 하위 페이지 */
 interface Ctx { subpage?: (e: TEditor, r: Range) => void; image?: (e: TEditor, r: Range) => void; file?: (e: TEditor, r: Range) => void; db?: (e: TEditor, r: Range) => void }
 
 /** 커서가 맨 바깥 빈 문단에 있으면 그 문단 위치 — 「+」를 띄울 자리 */
@@ -46,8 +48,8 @@ function slashItems(ctx: Ctx): SlashItem[] {
     { key: "h3", label: "제목 3", hint: "작은 주제 · ### 띄어쓰기", mark: "H3", words: "제목 주제 heading h3 작은", run: (e, r) => at(e, r).setNode("heading", { level: 3 }).run() },
   ];
   if (ctx.image) items.push({ key: "img", label: "이미지", hint: "사진 · 캡처 올리기 (붙여넣기 · 끌어놓기도 됨)", mark: "🖼", words: "이미지 사진 그림 image photo picture 캡처", run: ctx.image });
-  items.push({ key: "table", label: "표", hint: "간단한 3 × 3 표", mark: "▦", words: "표 table 테이블", run: (e, r) => at(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() });
-  if (ctx.db) items.push({ key: "db", label: "데이터베이스", hint: "열 종류 · 정렬 · 구글 시트 붙여넣기 되는 표", mark: "▤", words: "데이터베이스 표 시트 database db sheet 엑셀", run: ctx.db });
+  items.push({ key: "table", label: "간단한 표", hint: "글 사이에 넣는 작은 표 (3 × 3)", mark: "▦", words: "간단한 표 table 테이블", run: (e, r) => at(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() });
+  if (ctx.db) items.push({ key: "db", label: "시트", hint: "열 종류 · 정렬 · 찾기 · 엑셀 붙여넣기 되는 표", mark: "▤", words: "시트 표 데이터베이스 database db sheet 엑셀", run: ctx.db });
   items.push(
     { key: "ul", label: "글머리 목록", hint: "- 띄어쓰기", mark: "•", words: "목록 글머리 bullet list ul", run: (e, r) => at(e, r).toggleBulletList().run() },
     { key: "ol", label: "번호 목록", hint: "1. 띄어쓰기", mark: "1.", words: "번호 목록 numbered ordered ol", run: (e, r) => at(e, r).toggleOrderedList().run() },
@@ -64,7 +66,8 @@ function slashItems(ctx: Ctx): SlashItem[] {
   return items;
 }
 
-const SlashList = forwardRef<{ onKeyDown: (p: SuggestionKeyDownProps) => boolean }, SuggestionProps<SlashItem>>(function SlashList(props, ref) {
+type PickProps = SuggestionProps<SlashItem> & { empty?: string | null; label?: string };
+const SlashList = forwardRef<{ onKeyDown: (p: SuggestionKeyDownProps) => boolean }, PickProps>(function SlashList(props, ref) {
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [props.items]);
   const pick = (n: number) => { const it = props.items[n]; if (it) props.command(it); };
@@ -76,9 +79,10 @@ const SlashList = forwardRef<{ onKeyDown: (p: SuggestionKeyDownProps) => boolean
       return false;
     },
   }));
-  if (!props.items.length) return /\s/.test(props.query) ? null : <div className="dc-slash"><div className="dc-slash-none">맞는 블록이 없습니다</div></div>;
+  const empty = props.empty === undefined ? "맞는 블록이 없습니다" : props.empty;
+  if (!props.items.length) return /\s/.test(props.query) || !empty ? null : <div className="dc-slash"><div className="dc-slash-none">{empty}</div></div>;
   return (
-    <div className="dc-slash" role="listbox" aria-label="블록 고르기">
+    <div className="dc-slash" role="listbox" aria-label={props.label ?? "블록 고르기"}>
       {props.items.map((it, n) => (
         <button key={it.key} type="button" role="option" aria-selected={n === i} className={n === i ? "on" : undefined}
                 onMouseEnter={() => setI(n)} onMouseDown={(e) => { e.preventDefault(); pick(n); }}>
@@ -90,22 +94,35 @@ const SlashList = forwardRef<{ onKeyDown: (p: SuggestionKeyDownProps) => boolean
 });
 
 function slashExtension(getCtx: () => Ctx) {
+  return pickerExtension({ name: "slashCommand", char: "/", allowSpaces: true,   // 「/제목 2」처럼 띄어 써도 찾는다
+    list: () => slashItems(getCtx()) });
+}
+
+/** 「@」 사람 고르기 — 고르면 「@이름 」 글자를 넣는다(알림은 저장할 때 서버가 새로 부른 사람에게만) */
+function mentionExtension(getPeople: () => { id: number; name: string }[]) {
+  return pickerExtension({ name: "mentionPick", char: "@", allowSpaces: false, empty: null, label: "부를 사람 고르기",
+    list: () => getPeople().map((p) => ({ key: `u${p.id}`, label: p.name, hint: "부르기 · 팀 페이지면 알림", mark: p.name.slice(0, 1), words: p.name,
+      run: (e: TEditor, r: Range) => e.chain().focus().deleteRange(r).insertContent(`@${p.name} `).run() })) });
+}
+
+function pickerExtension(o: { name: string; char: string; allowSpaces: boolean; list: () => SlashItem[]; empty?: string | null; label?: string }) {
   return Extension.create({
-    name: "slashCommand",
+    name: o.name,
     addProseMirrorPlugins() {
       return [Suggestion<SlashItem>({
-        editor: this.editor, char: "/", allowSpaces: true,   // 「/제목 2」처럼 띄어 써도 찾는다
-        // 코드 칸 안에서는 「/」가 그냥 글자다
+        editor: this.editor, char: o.char, allowSpaces: o.allowSpaces, pluginKey: new PluginKey(o.name),
+        // 코드 칸 안에서는 그냥 글자다
         allow: ({ editor }) => !editor.isActive("codeBlock"),
         items: ({ query }) => {
           const flat = (t: string) => t.toLowerCase().replace(/\s+/g, "");
           const q = flat(query);
           if (query.length > 24) return [];
-          return slashItems(getCtx()).filter((it) => !q || flat(it.label).includes(q) || flat(it.words).includes(q));
+          return o.list().filter((it) => !q || flat(it.label).includes(q) || flat(it.words).includes(q)).slice(0, 30);
         },
         command: ({ editor, range, props }) => props.run(editor, range),
         render: () => {
-          let comp: ReactRenderer<{ onKeyDown: (p: SuggestionKeyDownProps) => boolean }, SuggestionProps<SlashItem>> | null = null;
+          let comp: ReactRenderer<{ onKeyDown: (p: SuggestionKeyDownProps) => boolean }, PickProps> | null = null;
+          const extra = { empty: o.empty, label: o.label };
           const place = (p: SuggestionProps<SlashItem>) => {
             const r = p.clientRect?.();
             if (!r || !comp) return;
@@ -116,13 +133,13 @@ function slashExtension(getCtx: () => Ctx) {
           };
           return {
             onStart: (p) => {
-              comp = new ReactRenderer(SlashList, { props: p, editor: p.editor });
+              comp = new ReactRenderer(SlashList, { props: { ...p, ...extra }, editor: p.editor });
               const el = comp.element as HTMLElement;
               el.style.position = "fixed"; el.style.zIndex = "60";
               document.body.appendChild(el);
               requestAnimationFrame(() => place(p));
             },
-            onUpdate: (p) => { comp?.updateProps(p); place(p); },
+            onUpdate: (p) => { comp?.updateProps({ ...p, ...extra }); place(p); },
             onKeyDown: (p) => {
               if (p.event.key === "Escape") { (comp?.element as HTMLElement | undefined)?.remove(); return true; }
               return comp?.ref?.onKeyDown(p) ?? false;
@@ -151,7 +168,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
   onReady?: (e: TEditor) => void;
   /** 이미지 · 파일 올리기 — 주소를 돌려준다 */
   onUpload?: (f: File) => Promise<Uploaded>;
-  /** 페이지 안 데이터베이스 — 아래에 표 페이지를 만들고 번호를 돌려준다 */
+  /** 페이지 안 시트 — 아래에 시트 페이지를 만들고 번호를 돌려준다 */
   onMakeDb?: () => Promise<number | null>;
   onNotice?: (msg: string) => void;
 }) {
@@ -170,6 +187,8 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
   const upRef = useRef(onUpload); upRef.current = onUpload;
   const dbRef = useRef(onMakeDb); dbRef.current = onMakeDb;
   const noteRef = useRef(onNotice); noteRef.current = onNotice;
+  const meta = useMeta();
+  const peopleRef = useRef<{ id: number; name: string }[]>([]); peopleRef.current = meta?.people ?? [];
   /** 파일들을 올려서 pos(없으면 커서)에 넣는다 — 그림은 이미지로, 나머지는 첨부 줄로 */
   const insertFiles = async (e: TEditor, files: File[], pos?: number) => {
     if (!upRef.current || !files.length) return;
@@ -194,7 +213,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
     const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = true;
     i.onchange = () => ok(Array.from(i.files ?? [])); i.click();
   });
-  /** 「/」 메뉴와 도구줄이 같이 쓰는 넣기 동작 (이미지 · 파일 · 시트 표 · 하위 페이지) */
+  /** 「/」 메뉴와 도구줄이 같이 쓰는 넣기 동작 (이미지 · 파일 · 시트 · 하위 페이지) */
   const ctxNow = (): Ctx => ({
     subpage: subRef.current ? async (e: TEditor, r: Range) => {
       e.chain().focus().deleteRange(r).run();
@@ -222,10 +241,11 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
       TableKit.configure({ table: { resizable: true } }),
       Highlight,
       Placeholder.configure({
-        placeholder: ({ node }) => (node.type.name === "heading" ? "주제" : node.type.name === "detailsSummary" ? "토글 제목" : "여기에 쓰세요 · 표 · 이미지는 위 도구줄에서 (「/」도 됨)"),
+        placeholder: ({ node }) => (node.type.name === "heading" ? "주제" : node.type.name === "detailsSummary" ? "토글 제목" : "여기에 쓰세요 · 표 · 시트 · 이미지는 위 도구줄에서 (「/」도 됨) · @이름으로 부르기"),
         showOnlyCurrent: true,
       }),
       slashExtension(() => ctxNow()),
+      mentionExtension(() => peopleRef.current),
     ],
     content: content && Object.keys(content).length ? content : undefined,
     onUpdate: ({ editor: e }) => { if (touched.current) onChange(e.getJSON()); },
@@ -350,10 +370,10 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
             {tb("ul", "목록", "•", st.bullet, "글머리 목록")}
             {tb("todo", "할 일", "☑", st.task, "체크하는 할 일 목록")}
             <b className="sep" />
-            {tb("table", "표", "▦", false, "간단한 3 × 3 표 — 표 안을 누르면 줄 · 열 더하기 단추가 뜹니다")}
+            {tb("table", "간단한 표", "▦", false, "글 사이에 넣는 작은 표 (3 × 3) — 표 안을 누르면 줄 · 열 더하기 단추가 뜹니다")}
             {ctx.image && tb("img", "이미지", "🖼", false, "사진 · 캡처 올리기 (붙여넣기 · 끌어놓기도 됩니다)")}
             {ctx.file && tb("file", "파일", "📎", false, "PDF · 엑셀 · 한글 · 영상 첨부 (50MB까지)")}
-            {ctx.db && tb("db", "시트 표", "▤", false, "구글 시트처럼 정렬 · 찾기 · 붙여넣기 되는 표")}
+            {ctx.db && tb("db", "시트", "▤", false, "열 종류 · 정렬 · 찾기 · 엑셀 붙여넣기 되는 표")}
             {tb("callout", "강조", "💡", st.callout, "눈에 띄는 안내 상자 (한 번 더 누르면 풀기)")}
             <button type="button" className="more" title="토글 · 인용 · 구분선 · 날짜 · 하위 페이지 …" onMouseDown={(e) => e.preventDefault()} onClick={more}><i>＋</i>더보기</button>
           </div>
@@ -395,7 +415,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
       )}
       {editable && plusTop !== null && (
         <div className="dc-plus" style={{ top: plusTop }}>
-          <button type="button" title="블록 넣기 (제목 · 표 · 이미지 · 데이터베이스 …)" aria-label="블록 넣기"
+          <button type="button" title="블록 넣기 (제목 · 간단한 표 · 시트 · 이미지 …)" aria-label="블록 넣기"
                   onMouseDown={(e) => e.preventDefault()} onClick={() => { touched.current = true; editor.chain().focus().insertContent("/").run(); }}>+</button>
         </div>
       )}

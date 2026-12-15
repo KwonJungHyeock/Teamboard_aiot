@@ -27,7 +27,7 @@ export interface DocTemplate { key: string; label: string; icon: string; desc: s
 
 export const TEMPLATES: DocTemplate[] = [
   {
-    key: "survey", label: "설문조사 현황", icon: "📊", desc: "개요 · 응답 표 · 주요 의견 · 다음 할 일", title: "설문조사 현황",
+    key: "survey", label: "설문조사 현황", icon: "📊", desc: "개요 · 응답 시트 · 주요 의견 · 다음 할 일", title: "설문조사 현황",
     content: { type: "doc", content: [
       callout("설문 이름 · 기간 · 대상 · 응답 수를 먼저 채우면 공유할 때 한눈에 보입니다."),
       h(2, "개요"), kv(["설문 이름", "기간", "대상", "응답 수", "담당"]),
@@ -81,3 +81,48 @@ export const TEMPLATES: DocTemplate[] = [
   },
 ];
 export const templateOf = (key: unknown) => TEMPLATES.find((x) => x.key === key) ?? null;
+
+// ── 회의 → 문서 (2026-12 점검) ─────────────────────────────────────
+// 회의를 끝내면 「문서 › 회의록」 아래에 이 모양으로 한 장 만든다(lib/docs.ts createMeetingDoc).
+export interface MeetingDocInput {
+  meetingId: number; title: string; startedAt: string; endedAt: string; attendees: string[];
+  agenda: { body: string; done: boolean }[]; decisions: string[]; proposals: string[];
+  actions: { body: string; who: string; due: string | null; taskId: number | null; done: boolean }[];
+  links: { body: string; url: string | null }[]; notes: string;
+}
+const link = (text: string, href: string): J => t(text, [{ type: "link", attrs: { href } }]);
+const kst = (iso: string) => {
+  const ms = Date.parse(iso.replace(" ", "T").replace(/\+00$/, "Z").replace(/([+-]\d\d)$/, "$1:00"));
+  if (!Number.isFinite(ms)) return { d: "", hm: "" };
+  const k = new Date(ms + 9 * 3600e3).toISOString();
+  return { d: k.slice(0, 10), hm: k.slice(11, 16) };
+};
+export function meetingDocContent(m: MeetingDocInput): J {
+  const s = kst(m.startedAt), e = kst(m.endedAt);
+  const row = (k: string, v: J[]): J => ({ type: "tableRow", content: [cell(k, true), { type: "tableCell", content: [{ type: "paragraph", content: v }] }] });
+  const list = (xs: string[], none: string) => (xs.length ? ul(...xs) : p(none));
+  const notes = m.notes.trim()
+    ? m.notes.trim().split(/\n/).map((line) => p(line.trimEnd()))
+    : [p("(함께 쓴 회의록이 없습니다)")];
+  const acts: J = m.actions.length ? {
+    type: "taskList",
+    content: m.actions.map((a) => ({ type: "taskItem", attrs: { checked: a.done }, content: [{ type: "paragraph", content: [
+      t(a.body),
+      ...(a.who || a.due ? [t(` — ${[a.who && `@${a.who}`, a.due && `기한 ${a.due}`].filter(Boolean).join(" · ")}`)] : []),
+      ...(a.taskId ? [t(" "), link(`업무 #${a.taskId}`, `/v3/my?task=${a.taskId}`)] : []),
+    ] }] })),
+  } : p("(할 일 없음)");
+  return { type: "doc", content: [
+    { type: "table", content: [
+      row("일시", [t(`${s.d} ${s.hm} – ${e.d && e.d !== s.d ? `${e.d} ` : ""}${e.hm}`)]),
+      row("참석자", [t(m.attendees.join(", ") || "—")]),
+      row("회의", [link("회의 화면에서 보기", `/v3/room/${m.meetingId}`)]),
+    ] },
+    h(2, "결정"), list(m.decisions, "(확정한 결정 없음)"),
+    ...(m.proposals.length ? [h(3, "확정 못 한 제안"), ul(...m.proposals)] : []),
+    h(2, "할 일"), acts,
+    ...(m.agenda.length ? [h(2, "안건"), { type: "orderedList", content: m.agenda.map((a) => ({ type: "listItem", content: [p(`${a.done ? "✓ " : ""}${a.body}`)] })) }] : []),
+    h(2, "회의록"), ...notes,
+    ...(m.links.length ? [h(2, "자료 · 링크"), { type: "bulletList", content: m.links.map((l) => ({ type: "listItem", content: [{ type: "paragraph", content: [l.url ? link(l.body || l.url, l.url) : t(l.body)] }] })) }] : []),
+  ] };
+}

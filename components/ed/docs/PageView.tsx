@@ -3,12 +3,15 @@
 // 문서 한 장 — 아이콘 · 제목 · 본문(편집기) 또는 표. 쓰는 대로 저장한다.
 //   저장: 손을 멈추고 0.9초 뒤. 그사이 다른 사람이 먼저 저장했으면 「새로 불러오기」(내 글은 복사해 둘 수 있다)
 //   하위 페이지 · 옮기기 · 공개 범위(만든 사람) · 휴지통
+//   열어 둔 동안 8초마다 판 번호를 묻는다 — 남이 고쳤고 내 고친 것이 없으면 새로 불러오고, 있으면 저장을 멈춘다.
+//   겹치면 「내 글을 사본으로 저장」: 내 글(서식 그대로)을 「(내 사본)」 페이지로 남기고 새로 불러온다
+//   만들기 · 되살리기가 실패하면 「만들지 못했습니다 · 다시 시도」
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Editor as TEditor } from "@tiptap/core";
 import type { JSONContent } from "@tiptap/react";
-import { api } from "../ui";
+import { api, useToast } from "../ui";
 import DocEditor from "./Editor";
 import DbView, { type DbRow } from "./DbView";
 import type { DocCol } from "@/lib/docs-words";
@@ -32,7 +35,9 @@ export default function PageView({ id }: { id: number }) {
   const [conflictBy, setConflictBy] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [menu, setMenu] = useState<"" | "icon" | "more">("");
-  const [msg, setMsg] = useState("");
+  const [toast, show] = useToast();
+  const [newer, setNewer] = useState<string | null>(null);   // 손대지 않았는데 남이 고친 새 판이 있다(편집 중이라 바로 바꾸지 않음)
+  const [copying, setCopying] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
   const [fav, setFav] = useState(false);
   const [wide, setWideS] = useState(false);
@@ -48,7 +53,7 @@ export default function PageView({ id }: { id: number }) {
   const load = useCallback(async () => {
     try {
       const x = await api<{ page: Page; rows: DbRow[]; crumbs: { id: number; title: string; icon: string }[] }>(`/api/ed/docs/${id}`);
-      setD(x); setTitle(x.page.title); ver.current = x.page.version; setState("saved"); setConflictBy(null); setLoadKey((k) => k + 1);
+      setD(x); setTitle(x.page.title); ver.current = x.page.version; setState("saved"); setConflictBy(null); setNewer(null); setLoadKey((k) => k + 1);
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
   }, [id]);
   const loadTree = useCallback(async () => { try { setTree(await api("/api/ed/docs")); } catch { /* 옆 목록이 따로 알린다 */ } }, []);
@@ -90,12 +95,35 @@ export default function PageView({ id }: { id: number }) {
     return () => { window.removeEventListener("pagehide", out); window.removeEventListener("beforeunload", warn); clearTimeout(timer.current); out(); };
   }, []);
 
+  // ── 새 판 살피기(본문 페이지 · 보이는 동안 8초마다) ──
+  const kind = d?.page.kind; const active = d?.page.active;
+  const loadRef = useRef(load); loadRef.current = load;
+  useEffect(() => {
+    if (kind !== "page" || !active) return;
+    let stop = false;
+    const tick = async () => {
+      if (stop || document.visibilityState !== "visible" || saving.current || stateRef.current === "conflict") return;
+      const r = await fetch(`/api/ed/docs/${id}?meta=1`, { cache: "no-store" }).catch(() => null);
+      if (!r?.ok || stop) return;
+      const m = await r.json().catch(() => null) as { version: number; updatedByName: string | null } | null;
+      if (!m || m.version <= ver.current || saving.current) return;
+      const by = m.updatedByName ?? "다른 사람";
+      if (pending.current) { clearTimeout(timer.current); setConflictBy(by); setState("conflict"); return; }
+      if (editorRef.current?.isFocused) { setNewer(by); return; }
+      await loadRef.current(); show(`${by} 님이 고친 내용을 불러왔습니다`);
+    };
+    const t = setInterval(() => void tick(), 8000);
+    const vis = () => { if (document.visibilityState === "visible") void tick(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { stop = true; clearInterval(t); document.removeEventListener("visibilitychange", vis); };
+  }, [id, kind, active, show]);
+
   // ── 제목 · 아이콘 · 그 밖 ──
   const patch = async (body: Record<string, unknown>, ok?: string) => {
     try { await api(`/api/ed/docs/${id}`, { method: "PATCH", body }); emitDocs(); if (ok) flash(ok); }
     catch (e) { flash(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
-  const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 2600); };
+  const flash = (t: string) => show(t);
   const titleTimer = useRef<ReturnType<typeof setTimeout>>();
   const onTitle = (v: string) => {
     setTitle(v);
@@ -114,10 +142,31 @@ export default function PageView({ id }: { id: number }) {
   for (let grew = true; grew;) { grew = false; for (const x of tree.pages) if (x.parentId && below.has(x.parentId) && !below.has(x.id)) { below.add(x.id); grew = true; } }
   const targets = tree.pages.filter((x) => !below.has(x.id));
 
-  const sub = async (kind: "page" | "db" = "page") => {
-    const { id: nid } = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind, parentId: p.id } });
-    emitDocs();
-    return { id: nid, title: "" };
+  const sub = async (k: "page" | "db" = "page"): Promise<{ id: number; title: string } | null> => {
+    try {
+      const { id: nid } = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind: k, parentId: p.id } });
+      emitDocs();
+      return { id: nid, title: "" };
+    } catch (e) {
+      show(`${k === "db" ? "시트를" : "페이지를"} 만들지 못했습니다${e instanceof Error && e.message ? ` · ${e.message}` : ""}`, { label: "다시 시도", run: () => void subGo(k) });
+      return null;
+    }
+  };
+  const subGo = async (k: "page" | "db") => { const s2 = await sub(k); if (s2) router.push(`/v3/docs/${s2.id}`); };
+  // 겹쳤을 때 — 내 글(서식 그대로)을 같은 자리에 「(내 사본)」 페이지로 남기고, 이 페이지는 새로 불러온다
+  const saveCopy = async () => {
+    const json = editorRef.current?.getJSON() ?? pending.current;
+    if (!json || copying) return;
+    setCopying(true);
+    try {
+      const r = await api<{ id: number }>("/api/ed/docs", { method: "POST",
+        body: { kind: "page", parentId: p.parentId, title: `${(title || "제목 없음").slice(0, 180)} (내 사본)`, icon: p.icon, content: json } });
+      pending.current = null; emitDocs();
+      await load();
+      show("내 글을 사본 페이지로 남기고 새로 불러왔습니다", { label: "사본 열기", run: () => router.push(`/v3/docs/${r.id}`) });
+    } catch (e) {
+      show(`사본을 만들지 못했습니다${e instanceof Error && e.message ? ` · ${e.message}` : ""}`, { label: "다시 시도", run: () => void saveCopy() });
+    } finally { setCopying(false); }
   };
   const reloadMine = async () => {
     const mineText = editorRef.current?.getText() ?? "";
@@ -141,9 +190,12 @@ export default function PageView({ id }: { id: number }) {
   };
   const makeDb = async () => {
     try { const r = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind: "db", parentId: p.id, title: "" } }); emitDocs(); return r.id; }
-    catch (e) { flash(e instanceof Error ? e.message : "표를 만들지 못했습니다"); return null; }
+    catch (e) { show(`시트를 만들지 못했습니다${e instanceof Error && e.message ? ` · ${e.message}` : ""}`); return null; }
   };
-  const restore = async () => { try { await api(`/api/ed/docs/${id}/restore`, { method: "POST" }); emitDocs(); await load(); flash("되살렸습니다"); } catch (e) { flash(e instanceof Error ? e.message : "되살리지 못했습니다"); } };
+  const restore = async () => {
+    try { await api(`/api/ed/docs/${id}/restore`, { method: "POST" }); emitDocs(); await load(); flash("되살렸습니다"); }
+    catch (e) { show(`되살리지 못했습니다${e instanceof Error && e.message ? ` · ${e.message}` : ""}`, { label: "다시 시도", run: () => void restore() }); }
+  };
   const stateText = state === "saving" ? "저장 중" : state === "dirty" ? "고치는 중" : state === "error" ? "저장 못 함 · 다시 시도 중" : state === "conflict" ? "저장 멈춤" : savedAt ? `저장됨 · ${when(savedAt)}` : `수정 ${when(p.updatedAt)}${p.updatedByName ? ` · ${p.updatedByName}` : ""}`;
 
   return (
@@ -170,7 +222,7 @@ export default function PageView({ id }: { id: number }) {
                     {targets.map((t) => <option key={t.id} value={t.id}>{pageIcon(t)} {pageName(t)}</option>)}
                   </select>
                 </label>
-                <button type="button" onClick={() => { setMenu(""); void duplicate(); }}>복제 (아래 페이지 · 표까지)</button>
+                <button type="button" onClick={() => { setMenu(""); void duplicate(); }}>복제 (아래 페이지 · 시트까지)</button>
                 <button type="button" onClick={() => { setMenu(""); const w = !wide; setWideS(w); setWide(id, w); }}>{wide ? "보통 너비" : "넓게 보기"}</button>
                 <button type="button" onClick={() => { setMenu(""); setTimeout(() => window.print(), 50); }}>인쇄 · PDF로 저장</button>
                 <button type="button" className="rm" onClick={() => { setMenu(""); void trash(); }}>휴지통으로</button>
@@ -183,8 +235,15 @@ export default function PageView({ id }: { id: number }) {
       {!p.active && <div className="dc-banner">휴지통에 있는 페이지입니다. {tree.me.write && <button type="button" onClick={() => void restore()}>되살리기</button>}</div>}
       {state === "conflict" && (
         <div className="dc-banner warn" role="alert">
-          {conflictBy} 님이 이 페이지를 먼저 고쳤습니다. 저장을 멈췄습니다.
-          <button type="button" onClick={() => void reloadMine()}>새로 불러오기 (내 글은 복사)</button>
+          {conflictBy} 님이 이 페이지를 먼저 고쳤습니다. 내 고친 내용은 아직 저장하지 않았습니다.
+          <button type="button" disabled={copying} onClick={() => void saveCopy()}>{copying ? "남기는 중…" : "내 글을 사본으로 저장"}</button>
+          <button type="button" className="gh" onClick={() => { if (window.confirm("내가 고친 내용을 버리고 새로 불러올까요? (글자만 클립보드에 복사해 둡니다)")) void reloadMine(); }}>버리고 새로 불러오기</button>
+        </div>
+      )}
+      {newer && state !== "conflict" && (
+        <div className="dc-banner" role="status">
+          {newer} 님이 이 페이지를 고쳤습니다.
+          <button type="button" onClick={() => void load()}>새로 불러오기</button>
         </div>
       )}
 
@@ -201,7 +260,7 @@ export default function PageView({ id }: { id: number }) {
           )}
         </div>
         <textarea ref={titleRef} className="dc-title" rows={1} value={title} readOnly={!canWrite} maxLength={200} aria-label="페이지 제목"
-                  placeholder={p.kind === "db" ? "표 제목을 쓰세요" : "제목을 쓰세요"} onChange={(e) => onTitle(e.target.value)}
+                  placeholder={p.kind === "db" ? "시트 제목을 쓰세요" : "제목을 쓰세요"} onChange={(e) => onTitle(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); editorRef.current?.commands.focus("start"); } }} />
       </div>
 
@@ -213,6 +272,7 @@ export default function PageView({ id }: { id: number }) {
       )}
       {p.kind === "db" ? (
         <DbView key={loadKey} pageId={p.id} schema={p.schema} rows={d.rows} editable={canWrite} title={pageName({ title, kind: "db" })}
+                version={p.version} onReload={() => void load()}
                 onSchema={(schema) => setD({ ...d, page: { ...p, schema } })} />
       ) : (
         <DocEditor key={loadKey} content={p.content} editable={canWrite} onChange={onChange}
@@ -230,13 +290,13 @@ export default function PageView({ id }: { id: number }) {
           ))}
           {canWrite && (
             <div className="dc-child-add">
-              <button type="button" onClick={async () => { const s = await sub("page"); router.push(`/v3/docs/${s.id}`); }}>+ 하위 페이지</button>
-              <button type="button" onClick={async () => { const s = await sub("db"); router.push(`/v3/docs/${s.id}`); }}>+ 하위 표</button>
+              <button type="button" onClick={() => void subGo("page")}>+ 하위 페이지</button>
+              <button type="button" onClick={() => void subGo("db")}>+ 하위 시트</button>
             </div>
           )}
         </div>
       )}
-      {msg && <div className="ed-toast" role="status">{msg}</div>}
+      {toast}
     </div>
   );
 }
@@ -246,7 +306,11 @@ export function DocsTrash() {
   const [list, setList] = useState<(DocNode & { deletedAt: string; deletedByName: string | null })[] | null>(null);
   const load = useCallback(async () => { try { setList((await api<{ trash: NonNullable<typeof list> }>("/api/ed/docs?trash=1")).trash); } catch { setList([]); } }, []);
   useEffect(() => { void load(); }, [load]);
-  const restore = async (id: number) => { await api(`/api/ed/docs/${id}/restore`, { method: "POST" }); emitDocs(); await load(); };
+  const [toast, show] = useToast();
+  const restore = async (id: number): Promise<void> => {
+    try { await api(`/api/ed/docs/${id}/restore`, { method: "POST" }); emitDocs(); await load(); show("되살렸습니다"); }
+    catch (e) { show(`되살리지 못했습니다${e instanceof Error && e.message ? ` · ${e.message}` : ""}`, { label: "다시 시도", run: () => void restore(id) }); }
+  };
   return (
     <div className="dc-page">
       <h1 className="ed-h1">휴지통</h1>
@@ -257,6 +321,7 @@ export function DocsTrash() {
           <button type="button" className="ed-btn sm" onClick={() => void restore(t.id)}>되살리기</button>
         </div>
       ))}
+      {toast}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 
-// 문서 틀 — 왼쪽 페이지 나무(찾기 · 새 페이지 · 새 표 · 휴지통) + 오른쪽 본문.
+// 문서 틀 — 왼쪽 페이지 나무(찾기 · 새 페이지 · 휴지통) + 오른쪽 본문.
+// 표 이름은 둘만: 「간단한 표」(글 사이 작은 표) · 「시트」(열 종류 · 정렬 · 엑셀 붙여넣기). 만들기 실패는 「다시 시도」
 // 나무는 페이지를 옮겨 다녀도 그대로 남는다(app/v3/docs/layout.tsx).
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { api } from "../ui";
+import { api, useToast } from "../ui";
 import { DOCS_CHANGED, emitDocs, FAV_CHANGED, favs, pageIcon, pageName, TPL_LIST, when, type DocNode } from "./shared";
 
 const OPEN_KEY = "docs:open";
@@ -22,6 +23,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   const [side, setSide] = useState(false);   // 좁은 화면에서 목록 펼침
   const [err, setErr] = useState("");
   const [favIds, setFavIds] = useState<number[]>([]);
+  const [toast, show] = useToast();
   useEffect(() => { const f = () => setFavIds(favs()); f(); window.addEventListener(FAV_CHANGED, f); return () => window.removeEventListener(FAV_CHANGED, f); }, []);
 
   const load = useCallback(async () => {
@@ -67,7 +69,9 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
       const { id } = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind, parentId } });
       if (parentId) setOpen((s) => new Set([...Array.from(s), parentId]));
       emitDocs(); router.push(`/v3/docs/${id}`);
-    } catch (e) { setErr(e instanceof Error ? e.message : "만들지 못했습니다"); }
+    } catch (e) {
+      show(`만들지 못했습니다${e instanceof Error && e.message ? ` · ${e.message}` : ""}`, { label: "다시 시도", run: () => void make(kind, parentId) });
+    }
   };
 
   // 그리는 함수(안쪽 컴포넌트로 두면 그릴 때마다 나무 전체가 새로 붙는다)
@@ -96,7 +100,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
           <Link href="/v3/docs" className="dc-home">문서</Link>
           <button type="button" className="dc-side-x" onClick={() => setSide(false)} aria-label="목록 닫기">✕</button>
         </div>
-        <input className="ed-input dc-find" value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾기 (제목 · 내용 · 표)" aria-label="문서 찾기" />
+        <input className="ed-input dc-find" value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾기 (제목 · 내용 · 시트)" aria-label="문서 찾기" />
         {write && (
           <div className="dc-new">
             <button type="button" onClick={() => void make("page", null)}>+ 새 페이지</button>
@@ -131,6 +135,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
         <button type="button" className="dc-side-btn" onClick={() => setSide(true)}>☰ 페이지 목록</button>
         {children}
       </section>
+      {toast}
     </div>
   );
 }
@@ -140,27 +145,35 @@ export function DocsHome() {
   const router = useRouter();
   const [pages, setPages] = useState<DocNode[] | null>(null);
   const [write, setWrite] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [toast, show] = useToast();
   const load = useCallback(async () => {
     try { const d = await api<{ pages: DocNode[]; me: { write: boolean } }>("/api/ed/docs"); setPages(d.pages); setWrite(d.me.write); } catch { setPages([]); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  const make = async (kind: "page" | "db", template?: string) => {
-    const { id } = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind, template } });
-    emitDocs(); router.push(`/v3/docs/${id}`);
+  const make = async (kind: "page" | "db", template?: string): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { id } = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind, template } });
+      emitDocs(); router.push(`/v3/docs/${id}`);
+    } catch (e) {
+      show(`만들지 못했습니다${e instanceof Error && e.message ? ` · ${e.message}` : ""}`, { label: "다시 시도", run: () => void make(kind, template) });
+    } finally { setBusy(false); }
   };
   const recent = [...(pages ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 12);
   return (
     <div className="dc-home-p">
       <h1 className="ed-h1">문서</h1>
-      <p className="dc-lead">회의 정리 · 업무 기록 · 자료 표를 한곳에. 노션처럼 쓰고, 구글 시트처럼 표를 채웁니다.</p>
+      <p className="dc-lead">회의 정리 · 업무 기록 · 자료를 한곳에. 노션처럼 쓰고, 시트는 구글 시트처럼 채웁니다.</p>
       {write && (
         <>
           <div className="dc-start">
-            <button type="button" className="main" onClick={() => void make("page")}><b>＋ 빈 페이지</b><small>주제 · 글 · 표 · 이미지 · 데이터베이스를 자유롭게</small></button>
+            <button type="button" className="main" onClick={() => void make("page")}><b>＋ 빈 페이지</b><small>글 · 주제 · 간단한 표 · 시트 · 이미지를 자유롭게</small></button>
             {TPL_LIST.map((t) => (
               <button key={t.key} type="button" onClick={() => void make("page", t.key)}><b>{t.icon} {t.label}</b><small>{t.desc}</small></button>
             ))}
-            <button type="button" onClick={() => void make("db")}><b>▦ 표만 있는 페이지</b><small>구글 시트처럼 쓰는 데이터베이스</small></button>
+            <button type="button" onClick={() => void make("db")}><b>▤ 시트</b><small>열 종류 · 정렬 · 찾기 · 엑셀 붙여넣기 되는 표</small></button>
           </div>
         </>
       )}
@@ -177,20 +190,21 @@ export function DocsHome() {
       <h2 className="dc-h2">쓰는 법</h2>
       <ol className="dc-steps">
         <li><b>1</b><span><strong>「＋ 빈 페이지」를 누르고 제목을 씁니다.</strong>쓰는 대로 저장돼서 저장 단추가 없습니다.</span></li>
-        <li><b>2</b><span><strong>글 위 도구줄에서 주제 · 표 · 이미지 · 파일을 넣습니다.</strong>사진 · 캡처는 붙여넣거나 끌어다 놓아도 됩니다.</span></li>
+        <li><b>2</b><span><strong>글 위 도구줄에서 주제 · 간단한 표 · 시트 · 이미지 · 파일을 넣습니다.</strong>사진 · 캡처는 붙여넣거나 끌어다 놓아도 됩니다.</span></li>
         <li><b>3</b><span><strong>실수하면 「↶ 되돌리기」.</strong>지운 페이지도 왼쪽 아래 휴지통에서 되살릴 수 있습니다.</span></li>
       </ol>
       <details className="dc-more-tips">
         <summary>더 빠르게 쓰는 법</summary>
         <ul className="dc-tips">
-          <li>빈 줄에서 <kbd>/</kbd> 를 치면 넣을 수 있는 것이 모두 나옵니다. 「/표」처럼 이어 쳐서 찾을 수도 있습니다.</li>
+          <li>빈 줄에서 <kbd>/</kbd> 를 치면 넣을 수 있는 것이 모두 나옵니다. 「/시트」처럼 이어 쳐서 찾을 수도 있습니다.</li>
           <li>글자를 고르면 굵게 · 형광 · 글자 색 · 링크 메뉴가 뜹니다.</li>
           <li><kbd>#</kbd> 띄어쓰기는 주제, <kbd>-</kbd> 는 목록, <kbd>[]</kbd> 는 할 일입니다.</li>
           <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 로 지금 줄을 위아래로 옮깁니다.</li>
-          <li>시트 표에 구글 시트 · 엑셀에서 복사한 칸을 붙여 넣으면 줄이 들어옵니다.</li>
+          <li>시트에 구글 시트 · 엑셀에서 복사한 칸을 붙여 넣으면 줄이 들어옵니다.</li>
           <li>페이지 오른쪽 위 <kbd>☆</kbd> 는 즐겨찾기, <kbd>···</kbd> 에서 복제 · 넓게 보기 · 인쇄를 고릅니다.</li>
         </ul>
       </details>
+      {toast}
     </div>
   );
 }
