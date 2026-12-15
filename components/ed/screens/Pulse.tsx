@@ -11,6 +11,7 @@ import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/pl
 import { api, Modal, useToast } from "../ui";
 import { Glossary } from "../platform-help";
 import { RequestUpload } from "../request-upload";
+import { Chart } from "../charts";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -22,6 +23,16 @@ const RESULTS: { v: string; label: string }[] = [
   { v: "done", label: "연락함" }, { v: "noanswer", label: "부재" }, { v: "interested", label: "관심 있음" }, { v: "bought", label: "구매함" }, { v: "declined", label: "거절" },
 ];
 const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}원`;
+// 숫자 줄에서 누르면 아래 그래프가 그 숫자의 하루 추이로 바뀐다
+type TrendKey = "signups" | "active" | "sessions" | "passes";
+type Calc = ReturnType<typeof compute>;
+const sum30 = (d: PfDay[], f: TrendKey) => d.slice(-30).reduce((a, x) => a + x[f], 0);
+const TREND: { key: TrendKey; field: TrendKey; label: string; title: string; value: (c: Calc, d: PfDay[]) => string; sub: (c: Calc) => string }[] = [
+  { key: "signups", field: "signups", label: "회원", title: "하루 가입", value: (c) => `${c.people.toLocaleString()}명`, sub: () => "내부 계정 뺌" },
+  { key: "active", field: "active", label: "최근 7일 접속", title: "하루 접속자", value: (c) => `${c.active7}명`, sub: (c) => `회원의 ${Math.round((c.active7 / Math.max(1, c.people)) * 100)}%` },
+  { key: "sessions", field: "sessions", label: "30일 수업", title: "하루 수업", value: (_c, d) => `${sum30(d, "sessions").toLocaleString()}회`, sub: () => "수업을 연 횟수" },
+  { key: "passes", field: "passes", label: "유료 이용 중", title: "하루 이용권 지급", value: (c) => `${c.paidUsers}명`, sub: (c) => `회원의 ${Math.round(c.gauges.paidRate * 100)}%` },
+];
 const kst = (iso: string) => { const s = new Date(Date.parse(iso) + 9 * 3_600_000).toISOString(); return `${s.slice(5, 7)}.${s.slice(8, 10)} ${s.slice(11, 16)}`; };
 
 export default function Pulse() {
@@ -31,6 +42,7 @@ export default function Pulse() {
   const [err, setErr] = useState("");
   const [goalOpen, setGoalOpen] = useState(false);
   const [party, setParty] = useState(0);
+  const [trend, setTrend] = useState<TrendKey>("signups");
   const [toast, show] = useToast();
   const load = useCallback(async () => {
     try {
@@ -55,6 +67,8 @@ export default function Pulse() {
       <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>매일 새벽 4시 플랫폼 수집기가 보내면 여기에 오늘의 목표와 연락할 회원이 나타납니다.</p></div></div>
   );
   const canAct = raw.me.canConsult;
+  const last30 = raw.daily.slice(-30);
+  const T = TREND.find((t) => t.key === trend) ?? TREND[0];
   const ring = Math.min(1, P.todayContacts / Math.max(1, P.mission));
   const stale = Math.floor((Date.now() - Date.parse(raw.latest.takenAt)) / 86_400_000);
   const onLogged = (wasBelow: boolean, nowCount: number) => {
@@ -110,18 +124,29 @@ export default function Pulse() {
             );
           })}
         </section>
+
+        <section className="pu-lines" aria-label="지금 상황">
+          {P.lines.map((l) => <p key={l.text} className={l.tone}><i />{l.text}</p>)}
+        </section>
       </div>
 
-      <section className="pu-lines" aria-label="지금 상황">
-        {P.lines.map((l) => <p key={l.text} className={l.tone}><i />{l.text}</p>)}
+      <section className="pf-card pv-top" aria-label="숫자와 추이">
+        <div className="pf-tiles">
+          {TREND.map((t) => (
+            <button key={t.key} type="button" className={`pf-tile${trend === t.key ? " on" : ""}`} aria-pressed={trend === t.key} onClick={() => setTrend(t.key)}>
+              <span>{t.label}</span><b>{t.value(C, raw.daily)}</b><small>{t.sub(C)}</small>
+            </button>
+          ))}
+          <Link href="/v3/insights" className="pf-tile link"><span>한 달 운영비<i className="pv-go">↗</i></span><b>{won(C.cost.month)}</b><small>회원 1명당 {won(C.cost.perActive)}</small></Link>
+          <Link href="/v3/insights" className="pf-tile link"><span>최근 30일 매출<i className="pv-go">↗</i></span><b>{won(C.revenue.r30)}</b><small>{C.revenue.r30 ? `원가율 ${Math.round((C.cost.month / C.revenue.r30) * 100)}%` : "확인된 판매 없음"}</small></Link>
+        </div>
+        <div className="pv-chart">
+          <div className="pv-chart-h"><h2>{T.title}</h2><small>최근 30일 · 내부 계정 포함</small>
+            <Link href="/v3/platform" className="ed-btn sm gh">회원 · 이용에서 자세히</Link></div>
+          <Chart labels={last30.map((d) => `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`)} height={220} ariaLabel={`${T.title} 최근 30일`}
+                 series={[{ name: T.title, values: last30.map((d) => d[T.field]), area: true }]} fmt={(v) => `${Math.round(v).toLocaleString("ko-KR")}`} />
+        </div>
       </section>
-
-      <div className="pu-kpis">
-        <Link href="/v3/platform" className="in-kpi"><span>회원</span><b>{C.people.toLocaleString()}명</b><small>내부 계정 뺌 · 7일 접속 {C.active7}명</small></Link>
-        <Link href="/v3/platform" className="in-kpi"><span>유료 이용 중</span><b>{C.paidUsers}명</b><small>회원의 {Math.round(C.gauges.paidRate * 100)}%</small></Link>
-        <Link href="/v3/insights" className="in-kpi"><span>한 달 운영비</span><b>{won(C.cost.month)}</b><small>회원 1명당 {won(C.cost.perActive)}</small></Link>
-        <Link href="/v3/insights" className="in-kpi"><span>최근 30일 매출</span><b>{won(C.revenue.r30)}</b><small>{C.revenue.r30 ? `원가율 ${Math.round((C.cost.month / C.revenue.r30) * 100)}%` : "확인된 판매 없음"}</small></Link>
-      </div>
 
       <section className="pf-card pu-acts">
         <h2>오늘 연락할 회원 <small>{P.acts.length}명 · 결과를 누르면 팀 미션에 더해져요{canAct ? "" : " · 보기 전용 계정은 기록할 수 없어요"}</small></h2>
