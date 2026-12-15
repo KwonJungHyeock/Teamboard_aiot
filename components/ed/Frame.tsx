@@ -105,9 +105,11 @@ function useQueryNav() {
 interface Note { id: number; kind: ActivityKind; refType: string; refId: number | null; snippet: string; read: boolean; bundleCount: number; actorName: string | null; createdAt: string }
 
 /** 알림 하나가 가는 곳. 업무는 **보던 화면 위에** 상세 창으로 연다(`?task=`). 갈 곳이 없으면 `null` */
-function noteTarget(n: Note): { task: number } | { href: string } | null {
+function noteTarget(n: Note, lead: boolean): { task: number } | { href: string } | null {
   if (n.refType === "task" && n.refId) return { task: n.refId };
   if (n.refType === "monthly_report" && n.refId) return { href: `${V3_BASE}/report?r=${n.refId}` };
+  // 보고서 번호가 없는 월간 보고 알림 — 팀장에게 가는 마감 요약, 아직 안 낸 팀원에게 가는 독촉
+  if (n.refType === "monthly_report") return { href: lead ? `${V3_BASE}/report?tab=team` : `${V3_BASE}/report` };
   if (n.refType === "person" && n.refId) return { href: `${V3_BASE}/people/${n.refId}` };
   if (n.refType === "worklog") return { href: `${V3_BASE}/log` };
   if (n.refType === "stats") return { href: `${V3_BASE}/stats` };
@@ -117,7 +119,7 @@ function noteTarget(n: Note): { task: number } | { href: string } | null {
   return null;
 }
 
-function Bell({ onActivity }: { onActivity: () => void }) {
+function Bell({ lead, onActivity }: { lead: boolean; onActivity: () => void }) {
   const nav = useQueryNav();
   const router = useRouter();
   const [unread, setUnread] = useState(0);
@@ -139,7 +141,7 @@ function Bell({ onActivity }: { onActivity: () => void }) {
   const mark = (body: unknown) => fetch("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   const go = async (n: Note) => {
     if (!n.read) await mark({ id: n.id, action: "read" });
-    const t = noteTarget(n);
+    const t = noteTarget(n, lead);
     if (!t) { setNotes((await load()) ?? []); return; }   // 갈 곳 없는 옛 알림 — 읽음으로만
     setNotes(null); void load();
     if ("task" in t) nav({ task: String(t.task) });
@@ -535,7 +537,7 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
             <span className="lb">검색</span><kbd>{kbd}</kbd>
           </button>
           {agent && <Agent />}
-          <Bell onActivity={() => setActivity(true)} />
+          <Bell lead={user.lead} onActivity={() => setActivity(true)} />
           <ThemePill />
           <Account user={user} onHelp={() => setGuide(true)} />
         </div>
