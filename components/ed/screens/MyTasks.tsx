@@ -4,26 +4,30 @@
 //
 // 분류(우선순위 순): 수정 요청 있음 → 수정 필요 / 기한 지남 → 밀림 / 시작 전 → 할 일 / 나머지 → 진행 중.
 // 완료는 `완료` 토글을 켰을 때만 진행 중 타일 끝에 흐리게 붙는다.
-// 탭: 받은 일 = 담당이 나 / 맡긴 일 = 내가 만들고 담당이 남.
+// 탭: 내 일 = 담당이 나 / 맡긴 일 = 내가 만들고 담당이 남.
 // 체크리스트 = 하위 업무. 진척 막대는 하위 업무 완료 비율(없으면 진행 15% · 검토 90% 자리 표시).
+// 빠른 버튼(시작 · 완료 · 오늘로 · 검토 요청)은 마우스를 올리면 보이고, 터치 화면에서는 늘 보인다(2026-12 점검).
+// 완료 · 삭제 뒤에는 「되돌리기」(원래 상태로). 키보드 N = 새 업무 칸.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { addDays, catColor, diffDays, dMinus, isOnTask, mdw, mondayOf, priorityRank, todayKst, weekday, wd, type EdTask } from "@/lib/ed/core";
+import { addDays, catColor, diffDays, dMinus, isOnTask, isOver, md, mdw, mondayOf, priorityRank, RECUR_LABEL, todayKst, weekday, wd, type EdTask } from "@/lib/ed/core";
 import { PriBadge } from "../Pri";
 import Composer from "../Composer";
-import { deleteTask, patchTask, useMeta, useTasks, type Revision } from "../data";
+import { deleteTask, patchTask, restoreTask, useMeta, useTasks, type Revision } from "../data";
 import { api, emitChanged, useOnChanged, useToast } from "../ui";
 
 type Lane = "over" | "fix" | "doing" | "todo" | "done";
 type Tab = "mine" | "delegated";
 
 // 보류는 멈춰 둔 일 — 「지남」으로 재촉하지 않고 예정 칸에 「보류」 표시로 둔다(QA 5)
+// 「지남」은 lib/ed/core 의 isOver 한 기준(보류 · 완료 제외) — 팀원별 현황과 같은 수가 나온다
 const laneOf = (t: EdTask, rev: Revision | undefined, today: string): Lane =>
-  t.status === "done" ? "done" : rev ? "fix" : t.status === "hold" ? "todo" : t.dueDate && t.dueDate < today ? "over" : t.status === "todo" ? "todo" : "doing";
+  t.status === "done" ? "done" : rev ? "fix" : t.status === "hold" ? "todo" : isOver(t, today) ? "over" : t.status === "todo" ? "todo" : "doing";
 /** 보류 · 비공개 · 함께 표시 — 비공개는 나만 보는 업무, 함께는 주담당이 따로 있는 업무(0048) */
 const Marks = ({ t, me }: { t: EdTask; me?: number | null }) => (<>
   <PriBadge p={t.priority} />
   {me != null && t.assigneeId !== me && (t.memberIds ?? []).includes(me) && <em className="my-mk with" title="함께하는 업무">함께 · {t.assigneeName ?? "담당 없음"}</em>}
+  {t.recur && RECUR_LABEL[t.recur] && <em className="my-mk rc" title="반복 업무 — 완료하면 다음 회차가 생깁니다">↻ {RECUR_LABEL[t.recur]}</em>}
   {t.status === "hold" && <em className="my-mk hold">보류</em>}
   {t.visibility === "private" && <em className="my-mk pv">비공개</em>}
 </>);
@@ -48,7 +52,8 @@ export default function MyTasks() {
     try { const d = await api<{ received: InReq[] }>("/api/ed/requests"); setReqs(d.received.filter((r) => r.status === "pending")); } catch { /* 알림판만 비운다 */ }
   }, []);
   useEffect(() => { void loadReqs(); }, [loadReqs]);
-  useOnChanged(() => { void loadReqs(); });
+  // 업무 몇 건만 바뀐 신호면 요청 목록은 그대로 — 고칠 때마다 다시 받지 않는다
+  useOnChanged((d) => { if (!d.taskIds?.length) void loadReqs(); });
   const [toast, showToast] = useToast();
   const today = todayKst();
   const me = meta?.me.id ?? null;
@@ -62,6 +67,14 @@ export default function MyTasks() {
   const [mounted, setMounted] = useState(false);
   const [flash, setFlash] = useState(0);
   const [triage, setTriage] = useState<{ q: number[]; i: number; moved: number; done: number; del: number } | null>(null);
+  // 터치 화면(마우스 올리기가 없음) — 빠른 버튼을 늘 보인다
+  const [touch, setTouch] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia("(hover: none)");
+    const on = () => setTouch(m.matches);
+    on(); m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
 
   useEffect(() => {
     const a = setTimeout(() => setMounted(true), 60);
@@ -92,7 +105,7 @@ export default function MyTasks() {
   const lane = (k: Lane) => pool.filter((t) => laneOf(t, revOf.get(t.id), today) === k).sort(byDue);
   const over = lane("over"), fix = lane("fix"), doing = lane("doing"), todo = lane("todo"), done = lane("done");
   const alerts = [...over, ...fix];
-  // 받은 요청은 「받은 일」 탭에서만 — 「맡긴 일」은 내가 남에게 준 것이다
+  // 받은 요청은 「내 일」 탭에서만 — 「맡긴 일」은 내가 남에게 준 것이다
   const showReqs = tab === "mine" ? reqs : [];
   const openCount = pool.filter((t) => t.status !== "done").length;
   const tabCount = (k: Tab) => top.filter((t) => inTab(t, k) && t.status !== "done").length;
@@ -107,7 +120,14 @@ export default function MyTasks() {
       setLeaving((l) => { const n = { ...l }; delete n[id]; return n; });
     }, ms);
   };
-  const setStatus = async (id: number, status: string) => { local(id, { status }); await patchTask(id, { status }); };
+  const setStatus = async (id: number, status: string) => { local(id, { status }); return patchTask(id, { status }); };
+  /** 완료 — 「되돌리기」는 원래 상태로(시작 전이 아니라). 반복 업무면 다음 회차 소식도 */
+  const complete = async (t: EdTask) => {
+    const prev = t.status;
+    const r = await setStatus(t.id, "done");
+    showToast(r.next ? `완료 · 다음 회차 ${r.next.dueDate ? md(r.next.dueDate) : ""}` : "완료했습니다",
+      { label: "되돌리기", run: () => void setStatus(t.id, prev).catch((e) => showToast(e instanceof Error ? e.message : "되돌리지 못했습니다")) });
+  };
   const setDue = async (id: number, dueDate: string | null) => { local(id, { dueDate }); await patchTask(id, { dueDate }); };
   const fixDone = async (id: number) => {
     await api("/api/revisions", { method: "PATCH", body: { taskId: id } });
@@ -145,7 +165,10 @@ export default function MyTasks() {
       else if (a === "fri") { n.moved++; await setDue(id, fri); }
       else if (a === "next") { n.moved++; await setDue(id, nextWeek); }
       else if (a === "done") { n.done++; await setStatus(id, "done"); }
-      else if (a === "del") { n.del++; await deleteTask(id); }
+      else if (a === "del") {
+        n.del++; await deleteTask(id);
+        showToast("지웠습니다", { label: "되돌리기", run: () => void restoreTask(id).catch((e) => showToast(e instanceof Error ? e.message : "되살리지 못했습니다")) });
+      }
       setTriage({ ...n });
     } catch (e) { showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -230,7 +253,7 @@ export default function MyTasks() {
               <div className="qk" onClick={(e) => e.stopPropagation()}>
                 {isOver ? (<>
                   <button type="button" onClick={() => exit(t.id, "fly", () => setDue(t.id, today))}>오늘로</button>
-                  <button type="button" className="s" onClick={() => exit(t.id, "fly", () => setStatus(t.id, "done"))}>완료</button>
+                  <button type="button" className="s" onClick={() => exit(t.id, "fly", () => complete(t))}>완료</button>
                 </>) : (<>
                   <button type="button" onClick={() => open(t.id)}>보기</button>
                   {(t.assigneeId === me || r!.requesterId === me) &&
@@ -268,13 +291,14 @@ export default function MyTasks() {
                   <span className="tt">{t.title}</span><Marks t={t} me={me} />
                   <span className="d" style={{ color: isDone ? "var(--green)" : o !== null && o <= 1 ? "var(--amber)" : "var(--sub)" }}>{isDone ? "완료" : dLabel(t.dueDate, today)}</span>
                 </div>
-                {!hv ? (
+                {(!hv || touch) && (
                   <div className="bar"><i style={{ width: mounted ? `${(isDone ? 1 : p) * 100}%` : "0%", background: isDone ? "var(--green)" : review ? "var(--violet)" : "var(--accent)", transitionDelay: `${(0.3 + i * 0.08).toFixed(2)}s` }} /></div>
-                ) : (
+                )}
+                {(hv || touch) && (
                   <div className="qk" onClick={(e) => e.stopPropagation()}>
                     {isDone ? <button type="button" onClick={() => void setStatus(t.id, "doing")}>되돌리기</button> : (<>
                       <button type="button" onClick={() => void setStatus(t.id, review ? "doing" : "review")}>{review ? "진행으로" : "검토 요청"}</button>
-                      <button type="button" className="s" onClick={() => exit(t.id, "leave", () => setStatus(t.id, "done"), 520)}>완료</button>
+                      <button type="button" className="s" onClick={() => exit(t.id, "leave", () => complete(t), 520)}>완료</button>
                     </>)}
                   </div>
                 )}
@@ -324,7 +348,7 @@ export default function MyTasks() {
                     <div className="tt">{t.title}</div>
                     <div className="ct"><i style={{ background: catColor(t.areaName) }} />{t.areaName}{tab === "delegated" && t.assigneeName ? ` · ${t.assigneeName}` : ""}<Marks t={t} me={me} /></div>
                   </div>
-                  {hv && (
+                  {(hv || touch) && (
                     <div className="qk" onClick={(e) => e.stopPropagation()}>
                       <button type="button" onClick={() => void setDue(t.id, today)}>오늘로</button>
                       <button type="button" className="s" onClick={() => start(t.id)}>시작</button>
@@ -389,14 +413,14 @@ export default function MyTasks() {
           <div className="my-tabs" role="tablist">
             {(["mine", "delegated"] as Tab[]).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>
-                {k === "mine" ? "받은 일" : "맡긴 일"}<span className="tn">{ready ? tabCount(k) : ""}</span>
+                {k === "mine" ? "내 일" : "맡긴 일"}<span className="tn">{ready ? tabCount(k) : ""}</span>
               </button>
             ))}
           </div>
         </div>
         <button type="button" className={`my-done${showDone ? " on" : ""}`} aria-pressed={showDone} onClick={() => setShowDone((v) => !v)}>완료 {done.length}</button>
       </div>
-      <Composer variant="tokens" onAdded={(id) => void onAdded(id)} />
+      <Composer hotkey onAdded={(id) => void onAdded(id)} />
       {board}
       <div className="my-work">{doingSec}{todoSec}</div>
       {tri}

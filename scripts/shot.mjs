@@ -9,8 +9,8 @@
 //     node scripts/v3-charts-walk.mjs           # 재기만 한다 — 파일 안 건드림
 //     SHOT=1 node scripts/v3-charts-walk.mjs    # 캡처까지
 //
-// 캡처가 일인 도구(`capture-empty-states` · `measure-screens` · `motion-frames` ·
-// `shots-cmid` · `sweep-visual` · `goal-patch-fail-probe`)는 이 문을 지나지 않는다.
+// 캡처가 일인 도구(`measure-screens` · `motion-frames` ·
+// `goal-patch-fail-probe`)는 이 문을 지나지 않는다.
 // 그것들은 찍으라고 부르는 것이라 안 찍으면 할 일이 없다.
 export const SHOOTING = process.env.SHOT === "1";
 

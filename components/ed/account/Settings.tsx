@@ -1,6 +1,6 @@
 "use client";
 
-// 설정(팀장 · 관리자) — 가오픈 날짜 · 진척 편집자 · Notion 연결. 칸마다 따로 저장한다.
+// 설정(팀장 · 관리자) — 가오픈 날짜 · 진척 편집자 · Notion 연결 · 보고 파트 순서 · 전체 내려받기(관리자). 칸마다 따로 저장한다.
 // 기능은 옛 화면 그대로(/api/settings/platform · /api/notion/resource · /api/settings/notion-scope).
 import { useEffect, useState } from "react";
 
@@ -42,7 +42,38 @@ function ReportOrder() {
   );
 }
 
-export default function Settings() {
+/** 전체 내려받기(zip) — 관리자만. 서버가 다시 막는다(/api/settings/backup) */
+function Backup() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const run = async () => {
+    setBusy(true); setMsg(null);
+    const r = await fetch("/api/settings/backup", { cache: "no-store" }).catch(() => null);
+    if (!r?.ok) {
+      const d = r ? await r.json().catch(() => ({})) : {};
+      setBusy(false); setMsg({ ok: false, t: d.error ?? "내려받지 못했습니다" }); return;
+    }
+    const blob = await r.blob();
+    const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "teamboard.zip";
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setBusy(false); setMsg({ ok: true, t: "내려받았습니다 ✓" });
+  };
+  return (
+    <section className="ed-sec q q4">
+      <h2>전체 내려받기</h2>
+      <p className="me-faint" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
+        업무 · 문서 · 회의록 · 팀 보고 · 월간 보고 · 목표 · 고객상담을 CSV 파일로 묶어 zip 하나로 받습니다.
+        내가 화면에서 볼 수 있는 것만 담기고, 업무일지는 내 것만, 고객 연락처와 플랫폼 고객 데이터는 빠집니다.
+      </p>
+      <div><button type="button" className="ed-btn pri" disabled={busy} onClick={() => void run()}>{busy ? "만드는 중" : "zip 내려받기"}</button></div>
+      {msg && <div className={msg.ok ? "ed-ok" : "ed-err"} role="status">{msg.t}</div>}
+    </section>
+  );
+}
+
+export default function Settings({ admin = false }: { admin?: boolean }) {
   const [p, setP] = useState<Platform | null>(null);
   const [n, setN] = useState<NotionInfo | null>(null);
   const [scope, setScope] = useState<Scope | null>(null);
@@ -134,6 +165,7 @@ export default function Settings() {
             <Note k="scope" />
           </section>
           <ReportOrder />
+          {admin && <Backup />}
         </>
       )}
     </div>

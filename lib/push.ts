@@ -77,7 +77,7 @@ export async function notifyTest(actorId: number): Promise<{ sent: number; devic
   const subs = await query<{ id: number; endpoint: string; p256dh: string; auth: string }>(
     `SELECT id, endpoint, p256dh, auth FROM push_subscription WHERE actor_id = $1 AND disabled_at IS NULL`, [actorId]);
   const r = await Promise.all(subs.map((s) => sendOne(s, {
-    title: "알림이 켜졌습니다", body: "AI 로봇 플랫폼팀 통합업무관리 — 이 기기로 알림이 옵니다.", url: "/v3/control", tag: "test" })));
+    title: "알림이 켜졌습니다", body: "AI 로봇 플랫폼팀 통합업무관리 — 이 기기로 알림이 옵니다.", url: "/v3/calendar", tag: "test" })));
   return { sent: r.filter(Boolean).length, devices: subs.length };
 }
 
@@ -100,7 +100,7 @@ export async function pushMorningDue(today: string): Promise<number> {
     const n = Number(r.today_n), late = Number(r.late_n);
     const parts = [n ? `오늘 마감 ${n}건` : "", late ? `기한 지남 ${late}건` : ""].filter(Boolean);
     const got = await notify([r.actor_id], "due", {
-      title: parts.join(" · "), body: r.first ? `가장 급한 것: ${r.first}` : "", url: "/v3/tasks?mine=1", tag: `due-${today}`,
+      title: parts.join(" · "), body: r.first ? `가장 급한 것: ${r.first}` : "", url: "/v3/my", tag: `due-${today}`,
     }, 8000);
     if (got > 0) sent += got;
   }

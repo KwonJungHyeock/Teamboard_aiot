@@ -24,17 +24,18 @@ export async function GET(request: Request) {
     const scopeParam = url.searchParams.get("scope");
     const scope = scopeParam === "team" || scopeParam === "personal" ? scopeParam : undefined;
 
-    // 보관함 조회 (평면 목록)
+    // 보관함 조회 (평면 목록) — 팀 목표와 **내** 개인 목표만(남의 개인 목표 이름은 내주지 않는다 · 트리와 같은 규칙)
     if (url.searchParams.get("archived") === "1") {
       const archived = await query<{
-        id: number;
-        title: string;
-        period_type: string;
-        period_start: string;
+        id: number; title: string; period_type: string; period_start: string;
+        scope: string; owner_name: string | null; parent_title: string | null;
       }>(
-        `SELECT id, title, period_type, period_start::text FROM goal
-         WHERE is_active = false ${year ? `AND EXTRACT(YEAR FROM period_start) = ${Number(year)}` : ""}
-         ORDER BY period_start, id`
+        `SELECT g.id, g.title, g.period_type, g.period_start::text, g.scope, o.display_name AS owner_name, pg.title AS parent_title
+           FROM goal g LEFT JOIN actor o ON o.id = g.owner_actor_id LEFT JOIN goal pg ON pg.id = g.parent_id
+          WHERE g.is_active = false AND (g.scope = 'team' OR g.owner_actor_id = $1)
+            ${year ? `AND EXTRACT(YEAR FROM g.period_start) = ${Number(year)}` : ""}
+          ORDER BY g.updated_at DESC, g.id DESC LIMIT 300`,
+        [session.id]
       );
       return NextResponse.json({ archived });
     }

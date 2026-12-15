@@ -32,11 +32,11 @@ for (const [kind, b] of [["agenda", "업로드 한도 정하기"], ["agenda", "�
     body: JSON.stringify({ kind, body: b }) });
 
 const SCREENS = [
-  ["01-관제", "/v3/control"], ["02-대시보드", "/v3"], ["03-업무목록", "/v3/tasks"], ["04-업무상세", `/v3/tasks/${task}`],
-  ["05-새업무", "/v3/new"], ["06-목표", "/v3/goals"], ["07-목표상세", `/v3/goals/${goal}`], ["08-집계", "/v3/stats"],
-  ["09-팀", "/v3/team"], ["10-구성원", "/v3/members"], ["11-내정보", "/v3/me"], ["12-내기록", "/v3/log"],
+  ["01-관제", "/v3/control"], ["02-홈", "/v3/calendar"], ["03-업무목록", "/v3/tasks"], ["04-업무상세", `/v3/tasks/${task}`],
+  ["05-내업무", "/v3/my"], ["06-목표", "/v3/goals"], ["07-목표상세", `/v3/goals/${goal}`], ["08-집계", "/v3/stats"],
+  ["09-팀보고", "/v3/reports"], ["10-구성원", "/v3/members"], ["11-내정보", "/v3/me"], ["12-내기록", "/v3/log"],
   ["13-회의실", "/v3/room"], ["14-회의", `/v3/room/${mt.id}`], ["15-설정", "/v3/settings"], ["16-캘린더", "/v3/calendar"],
-  ["17-캘린더주", "/v3/calendar?v=week"], ["18-월간보고", "/v3/report"], ["19-막음", "/v3/not-yet?k=reports"],
+  ["17-캘린더주", "/v3/calendar?v=week"], ["18-월간보고", "/v3/report"], ["19-없어진기능", "/v3/not-yet?k=projects"],
 ];
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome", args: ["--no-sandbox", "--no-proxy-server"] });
 const errs = [];

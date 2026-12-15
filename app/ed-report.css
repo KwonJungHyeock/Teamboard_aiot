@@ -96,3 +96,21 @@
   .rep-ack .ed-input { width: 160px; }
 }
 @media (max-height: 699px) { .rep-doc { min-height: 480px; } }
+
+/* 2026-12 점검 — 월간 · 주간 단위, 마감 D-day, 팀원 보고 확인 머리줄 */
+.rep-unit button { padding: 6px 12px; font-weight: 600; }
+.rep-due { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--panel2); color: var(--sub); white-space: nowrap; }
+.rep-due.amber { background: color-mix(in oklch,var(--amber) 14%,transparent); color: var(--amber); }
+.rep-due.red { background: color-mix(in oklch,var(--red) 12%,transparent); color: var(--red); }
+.rep-foot .ed-btn.sm { padding: 8px 12px; }
+.rep-tw { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.rep-tbar { flex-shrink: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--elev1); }
+.rep-tbar .cnt { font-size: 13px; font-weight: 600; color: var(--sub); }
+.rep-tbar .sp { flex: 1; }
+.rep-dl { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--sub); }
+.rep-dl .ed-input { width: auto; padding: 6px 10px; font-size: 13px; }
+.rep-dl small { font-size: 12px; font-weight: 500; color: var(--faint); }
+.rep-read .rep-bar .ed-btn.sm { padding: 7px 10px; }
+@media (max-width: 979px) {
+  .rep-tbar .sp { display: none; }
+}

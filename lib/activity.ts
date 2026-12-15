@@ -44,3 +44,7 @@ export async function recentActivity(
     viewerId === undefined ? [limit] : [limit, viewerId]
   );
 }
+
+// 활동 기록의 상태 원문(todo · doing …)을 화면 말로 바꾼다 — LIVE 줄 · 최근 활동 창이 같은 말을 쓴다
+const STATUS_WORD: Record<string, string> = { proposed: "제안", todo: "시작 전", doing: "진행", review: "검토", done: "완료", dropped: "중단" };
+export const humanizeActivity = (m: string) => m.replace(/\b(proposed|todo|doing|review|done|dropped)\b/g, (w) => STATUS_WORD[w] ?? w);

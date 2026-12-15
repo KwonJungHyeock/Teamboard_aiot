@@ -17,7 +17,14 @@ export interface EdTask {
   goalSource?: string | null;
   /** 우선순위 urgent · high · mid · low — 보통(mid)은 표시하지 않는다 */
   priority?: string;
+  /** 반복(0057) — weekly · monthly. 완료하면 서버가 다음 회차를 만든다 */
+  recur?: string | null;
 }
+
+/** 반복(0057) — 없음 · 매주 · 매월 */
+export const RECUR_OPTS = [{ v: "", label: "없음" }, { v: "weekly", label: "매주" }, { v: "monthly", label: "매월" }] as const;
+export type RecurV = (typeof RECUR_OPTS)[number]["v"];
+export const RECUR_LABEL: Record<string, string> = { weekly: "매주", monthly: "매월" };
 
 /** 우선순위(0050) — 긴급 · 높음 · 보통 · 낮음. 보통은 배지를 그리지 않는다(대부분이 보통) */
 export const PRIORITY_OPTS = [
@@ -69,6 +76,13 @@ export function lookOf(t: { status: string; dueDate: string | null }, today = to
   if (t.status === "doing") return "doing";
   if (t.status === "review") return "review";
   return "todo";
+}
+/**
+ * 「지남」 한 가지 기준 — 화면마다 따로 세지 않는다(점검 2026-12).
+ * 완료 · 보류 · 중단은 지남이 아니다. 사람별로 셀 때는 `isOnTask`(주담당 + 함께하는 사람)로 거른다.
+ */
+export function isOver(t: { status: string; dueDate: string | null }, today = todayKst()): boolean {
+  return t.status !== "dropped" && t.status !== "proposed" && lookOf(t, today) === "over";
 }
 export const LOOK_LABEL: Record<Look, string> = { over: "지남", doing: "진행", review: "검토", todo: "시작 전", hold: "보류", done: "완료" };
 export const LOOK_COLOR: Record<Look, string> = {
@@ -143,12 +157,24 @@ export function dueFromWord(w: string, today = todayKst()): string | null {
   return null;
 }
 export interface Parsed { title: string; who: string | null; due: string | null; tag: string | null }
-export function parseLine(text: string): Parsed {
-  const w = text.match(/@(\S+)/), d = text.match(/~(\S+)/), g = text.match(/#(\S+)/);
-  return {
-    title: text.replace(/[@~#]\S+/g, "").replace(/\s+/g, " ").trim(),
-    who: w ? w[1] : null, due: d ? d[1] : null, tag: g ? g[1] : null,
-  };
+// 낱말 맨 앞의 @ · ~ · # 만 문법이다 — 메일 주소(a@b.com)나 낱말 가운데의 기호는 건드리지 않는다
+const TOKEN = /(^|\s)([@~#])(\S+)/g;
+/**
+ * 등록창 한 줄 → 제목 + 문법 후보. 제목에서는 **알아본 낱말만** 뺀다(점검 2026-12).
+ * `known` 을 안 주면 모두 후보로만 돌려주고 제목은 그대로 둔다 — 못 알아본 「#2차」 · 「~까지」가 말없이 사라지지 않게.
+ */
+export function parseLine(text: string, known?: { who?: boolean; due?: boolean; tag?: boolean }): Parsed {
+  let who: string | null = null, due: string | null = null, tag: string | null = null;
+  for (const m of Array.from(text.matchAll(TOKEN))) {
+    if (m[2] === "@" && who === null) who = m[3];
+    else if (m[2] === "~" && due === null) due = m[3];
+    else if (m[2] === "#" && tag === null) tag = m[3];
+  }
+  const drop = (sym: string, word: string | null, ok?: boolean) => (ok && word !== null ? `${sym}${word}` : null);
+  const gone = [drop("@", who, known?.who), drop("~", due, known?.due), drop("#", tag, known?.tag)].filter(Boolean) as string[];
+  let title = text;
+  for (const g of gone) title = title.replace(new RegExp(`(^|\\s)${g.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`), "$1");
+  return { title: title.replace(/\s+/g, " ").trim(), who, due, tag };
 }
 
 /** 한글 조합 중 Enter 는 무시한다 */

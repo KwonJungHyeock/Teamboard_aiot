@@ -204,3 +204,50 @@
   .cal-ev.cl { margin-left: 0; } .cal-ev.cr { margin-right: 0; }
   .cal-ev > * { display: none; }
 }
+
+/* ── 홈 점검(2026-12): 칸 안 업무 줄은 버튼(누르면 업무 열기) · 상담 연락 · 지금 할 것 · 달력 앱 연결 ── */
+button.cal-it { width: 100%; border: 0; margin: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; border-radius: 6px; color: inherit; }
+button.cal-it:hover { background: var(--panel2); }
+button.cal-it:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cal-it.con i { border-radius: 2px; transform: rotate(45deg) scale(.85); }
+.cal-it.con span { font-weight: 500; color: var(--sub); }
+.cal-card.con { box-shadow: var(--elev1), inset 3px 0 0 var(--pc,var(--teal)); }
+.cal-card.con .tt { font-weight: 500; }
+.cal-row.cal-con { color: inherit; }
+.cal-row.cal-con:hover { text-decoration: none; }
+.cal-row.cal-con .cal-esw i { border-radius: 2px; transform: rotate(45deg) scale(.8); background: var(--pc,var(--teal)); }
+.cal-empty b { display: block; font-size: 13px; font-weight: 700; color: var(--sub); }
+.cal-empty span { display: block; margin-top: 4px; line-height: 1.5; }
+.cal-now { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; box-shadow: 0 -1px 0 var(--line); }
+.cal-nowr { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 6px; margin: 0 -6px; border-radius: 8px; color: var(--ink); }
+a.cal-nowr:hover { text-decoration: none; background: var(--surface); }
+.cal-nowr .tt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-nowr .tt em { font-style: normal; color: var(--accent); }
+.cal-nowr.live .tt i { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+.cal-nowr .go { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--accent); }
+.cal-nowr button.go { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 9px; color: #fff; background: var(--accent); }
+.cal-nowr .w { flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--faint); }
+.cal-evgo { align-self: flex-start; }
+.cal-evd small, .ed-field small { font-weight: 500; color: var(--faint); margin-left: 4px; }
+.cal-feedw { position: relative; }
+.cal-feed { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(340px, calc(100vw - 32px)); padding: 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--elev3, var(--elev1));
+  display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--sub); }
+.cal-feed b { font-size: 14px; color: var(--ink); }
+.cal-feed p { margin: 0; }
+.cal-feed strong { color: var(--ink); font-weight: 700; }
+.cal-feed small { font-size: 12px; color: var(--faint); }
+.cal-feed .ed-input { font-size: 12px; }
+.cal-feedb { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* 휴대폰 — 「내 업무 · 지금 할 것」 요약을 달력 위로. 날짜 패널은 달력 아래 한 카드로 */
+@media (max-width: 719px) {
+  .cal-main { display: flex; flex-direction: column; gap: 0; }
+  .cal-day { display: contents; }
+  .cal-my { order: -1; margin: 0 0 16px; background: var(--surface); box-shadow: var(--elev1); }
+  .cal-sec { margin-bottom: 16px; }
+  .cal-dh { background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: var(--elev1); }
+  .cal-dl { flex: none; overflow: visible; background: var(--surface); padding-bottom: 8px; }
+  .cal-df { background: var(--surface); border-radius: 0 0 22px 22px; }
+  .cal-c .cal-it { pointer-events: none; width: auto; }
+  .cal-feed { right: auto; left: 0; }
+}

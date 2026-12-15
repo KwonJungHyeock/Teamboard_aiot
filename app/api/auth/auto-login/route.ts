@@ -3,7 +3,7 @@
 // 사용: /api/auth/auto-login?e=<email/id>&pw=<password>  (없으면 로그인 화면으로).
 // 비밀번호를 바꾸면 기존 링크는 즉시 무효화된다.
 import { NextResponse } from "next/server";
-import { authenticate, createSessionToken, SESSION_COOKIE } from "@/lib/auth";
+import { authenticate, createSessionToken, SESSION_COOKIE, SESSION_COOKIE_OPTS } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,12 +22,6 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/login?reason=autofail`);
   }
   const res = NextResponse.redirect(`${origin}/`);
-  res.cookies.set(SESSION_COOKIE, createSessionToken(user), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+  res.cookies.set(SESSION_COOKIE, createSessionToken(user), SESSION_COOKIE_OPTS);
   return res;
 }

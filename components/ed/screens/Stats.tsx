@@ -2,9 +2,10 @@
 
 // 성과 분석 (DESIGN.md 5.8 · stats.dc.html) — 분석 관제. 숫자는 `/api/ed/stats` 가 센다.
 // 색은 accent · accent 45% · faint · green · red 만. 지속 움직임은 「오늘」 점의 ping 하나.
+// 가장 큰 카드는 「고른 달 기한 업무 소진 추이」(2026-12 — 지난 가오픈 기준 카드를 바꿨다). 그래프는 마우스를 올리거나 눌러서(터치) 수치를 본다.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addDays, diffDays, md } from "@/lib/ed/core";
+import { addDays, md } from "@/lib/ed/core";
 import { api } from "../ui";
 import { downloadXlsx } from "@/lib/ed/xlsx";
 import type { StatsData } from "@/lib/ed/stats";
@@ -97,7 +98,7 @@ export default function Stats({ initialMonth }: { initialMonth: string }) {
   const lmax = Math.max(1, ...data.cycle.buckets);
   const agTot = data.aging.buckets.reduce((a, b) => a + b, 0);
 
-  // ── 가오픈 추이 ─────────────────────────────────────
+  // ── 이 달 기한 업무 소진 추이 ───────────────────────
   const b = data.burn, N = b.days, TD = b.todayIdx, SC = Math.max(1, b.scope);
   const X = (d: number) => +(20 + (d / N) * 600).toFixed(1), Y = (r: number) => +(200 - (r / SC) * 180).toFixed(1);
   const rem = (d: number) => b.remaining[Math.min(d, TD)] ?? b.scope;
@@ -118,10 +119,11 @@ export default function Stats({ initialMonth }: { initialMonth: string }) {
   const ticks = [0, Math.round(N / 4), Math.round(N / 2)]
     .filter((d, i, a) => a.indexOf(d) === i && Math.abs(d - TD) >= near && N - d >= near)
     .map((d) => ({ d, label: md(addDays(b.start, d)), strong: false }));
-  if (!b.past && N - TD >= near / 2) ticks.push({ d: TD, label: "오늘", strong: true });
-  ticks.push({ d: N, label: `가오픈 ${md(b.open)}`, strong: true });
+  if (data.live && N - TD >= near / 2) ticks.push({ d: TD, label: "오늘", strong: true });
+  ticks.push({ d: N, label: `말일 ${md(b.end)}`, strong: true });
   const hoverPt = hd === null ? null : { x: X(hd), y: Y(rem(hd)), label: `${md(addDays(b.start, hd))} · ${rem(hd)}건 남음` };
-  const onChart = (e: React.MouseEvent) => {
+  /** 마우스는 올리면, 터치는 누르거나 끌면 그 날의 수치 */
+  const onChart = (e: React.PointerEvent) => {
     const el = chart.current; if (!el) return;
     const rc = el.getBoundingClientRect();
     const d = Math.round((((e.clientX - rc.left) / rc.width) * 640 - 20) / 600 * N);
@@ -132,18 +134,18 @@ export default function Stats({ initialMonth }: { initialMonth: string }) {
     { v: cu(rem(TD)), unit: "건", label: "남은 업무", dot: "var(--accent)" },
     { v: cu(b.rate, 1), unit: "건/일", label: "완료 속도", dot: "var(--green)" },
     { v: cu(b.need, 1), unit: "건/일", label: "필요 속도", dot: "var(--faint)" },
-    { v: cu(fcEnd), unit: "건", label: "가오픈 때 남음", dot: "var(--red)" },
+    { v: cu(b.past ? rem(TD) : fcEnd), unit: "건", label: b.past ? "말일에 남음" : "말일에 남음(예상)", dot: "var(--red)" },
   ];
 
-  // ── 이 달 기한 · 가오픈 구분 ────────────────────────
+  // ── 이 달 기한 · 지금 미완 업무 기한 구분 ───────────
   const units: { color: string; ring: boolean; label: string }[] = [];
   ST.forEach((s) => { for (let n = 0; n < data.monthDue[s.k]; n++) units.push({ color: s.k === "todo" ? "transparent" : s.color, ring: s.k === "todo", label: s.label }); });
-  const L = data.launch;
+  const L = data.dueSplit, mo = Number(month.slice(5, 7));
   const launch = [
-    { label: "가오픈 이전", n: L.before, color: "var(--accent)" },
-    { label: "가오픈 이후", n: L.after, color: "var(--review)" },
+    { label: `${mo}월 전`, n: L.before, color: "var(--red)" },
+    { label: `${mo}월`, n: L.inMonth, color: "var(--accent)" },
+    { label: `${mo}월 뒤`, n: L.after, color: "var(--review)" },
     { label: "기한 없음", n: L.none, color: "color-mix(in oklch, var(--faint) 45%, var(--panel2))" },
-    { label: "완료", n: L.done, color: "var(--green)" },
   ];
 
   // ── 교차표 ──────────────────────────────────────────
@@ -245,16 +247,17 @@ export default function Stats({ initialMonth }: { initialMonth: string }) {
       <div className="st-mid">
         <section className="st-card st-bd q" style={{ animationDelay: ".2s" }}>
           <div className="st-bdh">
-            <span className="st-t">가오픈 잔여 업무 추이</span>
-            <span className="st-od tn">{md(b.open)}</span>
-            <span className="st-dd tn">{b.past ? `D+${diffDays(data.today, b.open)}` : dLeft === 0 ? "D-day" : `D-${dLeft}`}</span>
+            <span className="st-t">{mo}월 기한 업무 소진 추이</span>
+            <span className="st-od tn">{b.scope}건</span>
+            <span className="st-dd tn">{b.past ? "끝난 달" : b.future ? "시작 전" : dLeft === 0 ? "말일" : `말일까지 ${dLeft}일`}</span>
             <div className="st-bdl">
               <span><i className="dot" />계획 잔여</span>
               <span><i className="ln" />실제 잔여</span>
               <span><i className="dot red" />현재 속도 예상</span>
             </div>
           </div>
-          <div className="st-chart" ref={chart} onMouseMove={onChart} onMouseLeave={() => setHd(null)}>
+          <div className="st-chart" ref={chart} onPointerMove={onChart} onPointerDown={onChart}
+               onPointerLeave={(e) => { if (e.pointerType === "mouse") setHd(null); }}>
             {ai && (
               <div className="st-ai">
                 <span className="st-ait"><span>✦</span>AI 분석</span>
@@ -273,11 +276,11 @@ export default function Stats({ initialMonth }: { initialMonth: string }) {
               <path d={area} className="st-area" style={{ opacity: mounted ? 1 : 0 }} />
               <path d={ideal} className="st-ideal" />
               <path key={`a${month}`} d={act} pathLength={1} className="st-act" style={{ strokeDashoffset: mounted ? 0 : 1 }} />
-              {!b.past && <path d={fc} className="st-fc" style={{ opacity: mounted ? 1 : 0 }} />}
+              {data.live && <path d={fc} className="st-fc" style={{ opacity: mounted ? 1 : 0 }} />}
               <line x1={X(TD)} x2={X(TD)} y1="20" y2="200" style={{ stroke: "url(#bdToday)", strokeWidth: 1.5 }} />
-              {!b.past && <circle cx={X(TD)} cy={Y(rem(TD))} r="6" className="st-ping" style={{ opacity: mounted ? 1 : 0 }} />}
+              {data.live && <circle cx={X(TD)} cy={Y(rem(TD))} r="6" className="st-ping" style={{ opacity: mounted ? 1 : 0 }} />}
               <circle cx={X(TD)} cy={Y(rem(TD))} r="5" className="st-now" style={{ opacity: mounted ? 1 : 0 }} />
-              {!b.past && <circle cx="620" cy={Y(fcEnd)} r="4" className="st-fce" style={{ opacity: mounted ? 1 : 0 }} />}
+              {data.live && <circle cx="620" cy={Y(fcEnd)} r="4" className="st-fce" style={{ opacity: mounted ? 1 : 0 }} />}
               <circle cx="620" cy="200" r="3.5" style={{ fill: "var(--faint)", opacity: 0.8 }} />
               <line x1={hoverPt?.x ?? 0} x2={hoverPt?.x ?? 0} y1="20" y2="200" className="st-cross" style={{ opacity: hoverPt ? 0.35 : 0 }} />
               <circle cx={hoverPt?.x ?? 0} cy={hoverPt?.y ?? 0} r="4.5" className="st-hdot" style={{ opacity: hoverPt ? 1 : 0 }} />
@@ -307,7 +310,7 @@ export default function Stats({ initialMonth }: { initialMonth: string }) {
           </div>
           <div className="st-hr" />
           <div className="st-col" style={{ gap: 10 }}>
-            <span className="st-t">가오픈 기준 구분</span>
+            <span className="st-t">지금 미완 업무 · 기한 구분</span>
             <div className={`st-split${launch.some((l) => l.n) ? "" : " empty"}`} style={{ height: 10 }}>
               {launch.some((l) => l.n) && launch.map((l, i) => <i key={l.label} style={{ flexGrow: mounted ? Math.max(l.n, 0.001) : i === 0 ? 1 : 0.001, background: l.color, transitionDelay: `${(0.2 + i * 0.1).toFixed(2)}s` }} />)}
             </div>

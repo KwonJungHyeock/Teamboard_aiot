@@ -28,7 +28,7 @@
 //
 // ── 무엇을 검사기로 치는가 ──────────────────────────────────────
 //
-// 이름으로 고른다 — `*-walk` · `*-audit` · `*-probe` · `repro-*` · `member-boundary`.
+// 이름으로 고른다 — `*-walk` · `*-audit` · `*-probe` · `member-boundary`.
 // 옛 러너는 「단언이 있어 보이는 파일」을 다 돌려서 **조사용 스크립트 둘**
 // (`a3-orphan-tasks` 읽기 조사 · `md024-purge-demo` 데모 삭제 — 드라이런이 기본이라
 // 지운 것은 없었다)이 섞여 있었다. 데이터를 지우는 스크립트가 전량에 끼면 안 된다.
@@ -96,11 +96,11 @@ const KNOWN_RED = {
 };
 
 /* ── 검사기 고르기 ─────────────────────────────────────────────── */
-const IS_CHECKER = /(-walk|-audit|-probe)\.mjs$|^repro-.*\.mjs$|^member-boundary\.mjs$/;
+const IS_CHECKER = /(-walk|-audit|-probe)\.mjs$|^member-boundary\.mjs$/;
 let checkers = fs.readdirSync(path.join(REPO, "scripts")).filter((f) => IS_CHECKER.test(f)).sort();
 /*
  * **은퇴한 검사기** — 머리(앞 40줄)에 `// ── 은퇴 ──` 줄이 있는 파일. 전량에서 뺀다.
- * 068 §C-3 에서 처음 생겼다(`repro-0033` · `repro-0035`). 이유는 각 파일 머리에 있다.
+ * 068 §C-3 에서 처음 생겼다. 이유는 각 파일 머리에 있다.
  * 조용히 빠지면 빠진 줄 모른다 — **뺀 수와 이름을 매 판 찍는다.**
  */
 const RETIRED = /^\/\/ ── 은퇴 ──/m;
@@ -231,19 +231,11 @@ async function warm() {
   const tok = mintAdmin();
   const hit = (u) => fetch(`${BASE}${u}`, { headers: { cookie: `tb_session=${tok}` }, redirect: "manual",
     signal: AbortSignal.timeout(60000) }).then((r) => r.arrayBuffer()).catch(() => null);
-  for (const u of ["/", "/tasks", "/goals", "/projects", "/calendar", "/open-due", "/members",
-                   "/settings", "/signals", "/notes", "/activity", "/api/tasks", "/api/goals"]) await hit(u);
-  // v3 화면은 스위치가 켜져야 컴파일된다. **켰다가 원래대로** 되돌린다.
-  const before = sql(`SELECT value FROM config WHERE key='ui_v3_enabled'`);
-  sql(`INSERT INTO config (key, value) VALUES ('ui_v3_enabled', to_jsonb(true))
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
-  try {
-    for (const u of ["/v3", "/v3/tasks", "/v3/goals", "/v3/members", "/v3/me", "/v3/team",
-                     "/v3/stats", "/v3/new", "/v3/not-yet", "/v3/calendar"]) await hit(u);
-  } finally {
-    if (before === "") sql(`DELETE FROM config WHERE key='ui_v3_enabled'`);
-    else sql(`UPDATE config SET value = '${before}'::jsonb WHERE key='ui_v3_enabled'`);
-  }
+  // 옛 주소 몇 개(지금 화면으로 넘어간다)와 지금 메뉴 화면 전부. 화면 스위치는 2026-10 에 없어졌다
+  for (const u of ["/", "/tasks", "/goals", "/members", "/settings", "/reports", "/api/tasks", "/api/goals",
+                   "/v3/calendar", "/v3/my", "/v3/requests", "/v3/tasks", "/v3/control", "/v3/tidy", "/v3/room",
+                   "/v3/log", "/v3/report", "/v3/reports", "/v3/goals", "/v3/stats", "/v3/docs", "/v3/platform",
+                   "/v3/consult", "/v3/me", "/v3/members", "/v3/settings", "/v3/not-yet"]) await hit(u);
 }
 function sql(q) {
   return execFileSync("psql", [env.DATABASE_URL, "-At", "-c", q], { encoding: "utf8" }).trim();

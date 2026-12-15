@@ -73,32 +73,93 @@ export async function dropGoal(g: { id: number; label: string }): Promise<boolea
   return true;
 }
 
-/** 모든 업무(하위 포함) + 열린 수정 요청. `ed:changed` 가 오면 다시 읽는다 */
-export function useTasks(query = ""): { tasks: EdTask[] | null; revisions: Revision[]; reload: () => Promise<void>; setTasks: React.Dispatch<React.SetStateAction<EdTask[] | null>> } {
+/** 완료한 지 이만큼 지난 업무는 목록에 기본으로 받지 않는다(점검 2026-12). 「모두 보기」는 `allDone` */
+export const DONE_DAYS = 60;
+
+/**
+ * 모든 업무(하위 포함) + 열린 수정 요청. `ed:changed` 가 오면 다시 읽는다.
+ *   · 바뀐 업무 번호가 실려 오면(`taskIds`) 그 업무만 다시 받아 끼운다 — 한 칸 고칠 때 전체를 다시 받지 않는다.
+ *   · 오래된 완료 업무는 기본으로 받지 않는다(`allDone` 이면 모두).
+ */
+export function useTasks(query = "", opts?: { allDone?: boolean }): {
+  tasks: EdTask[] | null; revisions: Revision[]; truncated: boolean; reload: () => Promise<void>; setTasks: React.Dispatch<React.SetStateAction<EdTask[] | null>>;
+} {
   const [tasks, setTasks] = useState<EdTask[] | null>(null);
   const [revisions, setRev] = useState<Revision[]>([]);
+  const [truncated, setTrunc] = useState(false);
+  const allDone = !!opts?.allDone;
+  const qs = useCallback((extra: string) => {
+    const p = new URLSearchParams(query.replace(/^\?/, ""));
+    if (!allDone && !p.has("parent")) p.set("doneDays", String(DONE_DAYS));
+    new URLSearchParams(extra).forEach((v, k) => p.set(k, v));
+    const s = p.toString();
+    return s ? `?${s}` : "";
+  }, [query, allDone]);
   const reload = useCallback(async () => {
     const [t, r] = await Promise.all([
-      api<{ tasks: EdTask[] }>(`/api/tasks${query}`),
+      api<{ tasks: EdTask[]; truncated?: boolean }>(`/api/tasks${qs("")}`),
       api<{ revisions: Revision[] }>("/api/revisions").catch(() => ({ revisions: [] })),
     ]);
-    setTasks(t.tasks); setRev(r.revisions);
-  }, [query]);
+    setTasks(t.tasks); setRev(r.revisions); setTrunc(!!t.truncated);
+  }, [qs]);
+  /** 몇 건만 — 받은 행은 바꿔 끼우고, 물었는데 안 온 번호(지웠거나 안 보이게 됨)는 뺀다 */
+  const refreshSome = useCallback(async (ids: number[]) => {
+    const t = await api<{ tasks: EdTask[] }>(`/api/tasks${qs(`ids=${ids.join(",")}`)}`);
+    const got = new Map(t.tasks.map((x) => [x.id, x]));
+    setTasks((xs) => {
+      if (!xs) return xs;
+      const asked = new Set(ids);
+      const seen = new Set<number>();
+      const next: EdTask[] = [];
+      for (const x of xs) {
+        const n = got.get(x.id);
+        if (n) { next.push(n); seen.add(x.id); } else if (!asked.has(x.id)) next.push(x);
+      }
+      for (const [id, n] of Array.from(got)) if (!seen.has(id)) next.push(n);
+      return next;
+    });
+  }, [qs]);
   useEffect(() => { void reload(); }, [reload]);
-  useOnChanged(() => { void reload(); });
-  return { tasks, revisions, reload, setTasks };
+  useOnChanged((d) => {
+    const ids = d.taskIds?.filter((n) => Number.isInteger(n) && n > 0) ?? [];
+    if (ids.length && ids.length <= 50) void refreshSome(ids).catch(() => reload());
+    else void reload();
+  });
+  return { tasks, revisions, truncated, reload, setTasks };
 }
 
-export async function patchTask(id: number, body: Record<string, unknown>, quiet = false): Promise<void> {
-  await api(`/api/tasks/${id}`, { method: "PATCH", body });
-  if (!quiet) emitChanged();
+/** 업무 고치기. 서버가 돌려준 것(반복 업무의 다음 회차 등)을 그대로 돌려준다 */
+export async function patchTask(id: number, body: Record<string, unknown>, quiet = false): Promise<{ ok?: boolean; next?: { id: number; dueDate: string | null } | null }> {
+  const r = await api<{ ok?: boolean; next?: { id: number; dueDate: string | null } | null }>(`/api/tasks/${id}`, { method: "PATCH", body });
+  if (!quiet) emitChanged({ taskIds: r.next ? [id, r.next.id] : [id] });
+  return r;
 }
 export async function createTask(body: Record<string, unknown>): Promise<{ id: number }> {
   const d = await api<{ id?: number; task?: { id: number } }>("/api/tasks", { method: "POST", body });
-  emitChanged();
-  return { id: d.id ?? d.task?.id ?? 0 };
+  const id = d.id ?? d.task?.id ?? 0;
+  emitChanged(id ? { taskIds: [id] } : undefined);
+  return { id };
 }
-export async function deleteTask(id: number): Promise<void> {
+export async function deleteTask(id: number, quiet = false): Promise<void> {
   await api(`/api/tasks/${id}`, { method: "PATCH", body: { isActive: false } });
+  if (!quiet) emitChanged({ taskIds: [id] });
+}
+/** 지운 업무 되살리기 — 지운 뒤 「되돌리기」 */
+export async function restoreTask(id: number, quiet = false): Promise<void> {
+  await api(`/api/tasks/${id}`, { method: "PATCH", body: { isActive: true } });
+  if (!quiet) emitChanged({ taskIds: [id] });
+}
+/** 업무 요청 보내기(수락을 거친다) — 등록 창 · 한 줄 등록창에서 담당을 남으로 골랐을 때 「요청으로 보내기」 */
+export async function sendRequest(body: { toId: number; title: string; priority?: string; dueDate?: string | null; body?: string }): Promise<void> {
+  await api("/api/ed/requests", { method: "POST", body });
   emitChanged();
+}
+
+/** 마지막으로 고른 카테고리 — 이 브라우저에만 기억한다(빠른 등록이 「기타」로 쌓이지 않게) */
+const LAST_AREA = "ed-last-area";
+export function lastArea(): number | null {
+  try { const n = Number(localStorage.getItem(LAST_AREA)); return Number.isInteger(n) && n > 0 ? n : null; } catch { return null; }
+}
+export function rememberArea(id: number | null | undefined) {
+  try { if (id) localStorage.setItem(LAST_AREA, String(id)); } catch { /* 기억 못 해도 등록은 된다 */ }
 }

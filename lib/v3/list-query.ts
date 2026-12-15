@@ -31,10 +31,9 @@
 // 않는다(051 §B). 그래서 「내 항목」만 켠 결과와 「담당 ▾ 에서 나」를 고른
 // 결과가 **같은 id 집합**이다(§C-26). 두 길이 같은 함수를 지나가므로 같다.
 import {
-  applyFilters, activeChips, isDueSel, GROUPS,
+  applyFilters, activeChips, isDueSel, GROUPS, kstDate,
   type Query, type DueSel, type TaskRow, type ChipView,
 } from "./tasks";
-import { kstDate } from "./today";
 
 /** 주소에 쓰는 이름. **한 곳에 모아 둔다** — 화면과 CSV 가 같은 글자를 읽는다. */
 export const KEYS = {

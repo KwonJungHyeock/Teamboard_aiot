@@ -54,10 +54,11 @@
 
 @media (max-width: 900px) {
   .cs-row.hd { display: none; }
-  .cs-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "w s" "b b" "d n"; row-gap: 6px; }
+  .cs-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "w w s" "b b b" "d o n"; row-gap: 6px; }
   .cs-row .w { grid-area: w; } .cs-row .s { grid-area: s; align-items: flex-end; } .cs-row .b { grid-area: b; }
   .cs-row .d { grid-area: d; flex-direction: row; gap: 6px; align-items: baseline; } .cs-row .n { grid-area: n; text-align: right; }
-  .cs-row .o { display: none; }
+  .cs-row .o { grid-area: o; font-size: 12.5px; font-weight: 600; color: var(--sub); }
+  .cs-row .o.none { color: var(--amber); }
   .cs-q { width: 100%; order: 5; }
 }
 @media (max-width: 560px) {
@@ -65,3 +66,10 @@
   .cs-grid .cs-wide { grid-column: auto; }
   .cs-two { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 내 담당 · 업무 링크 (2026-12) */
+.cs-mine { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 11px; color: var(--sub); background: var(--panel2); display: inline-flex; align-items: center; gap: 6px; }
+.cs-mine:hover { color: var(--ink); }
+.cs-mine.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.cs-mine i { font-style: normal; font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 8px; background: var(--surface); }
+.cs-tlink { font-weight: 700; color: var(--accent); }

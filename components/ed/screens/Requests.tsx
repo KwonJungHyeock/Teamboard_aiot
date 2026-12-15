@@ -4,13 +4,14 @@
 //   받은 요청: 수락하면 내 업무가 된다 · 거절은 사유 한 줄(선택)
 //   보낸 요청: 대기 중이면 취소 · 수락된 뒤엔 그 업무의 진행 상태가 보인다
 //   `?to=ID` 로 열면 그 사람에게 쓰는 창이 바로 뜬다(팀원별 현황에서).
+//   쓰는 창은 업무 등록 창(AddModal)의 「요청으로 보내기」와 같은 것이다(2026-12 점검: 등록 방법을 하나로).
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ago, dMinus, mdw, STATUS_LABEL, todayKst, type PriorityV, type Status } from "@/lib/ed/core";
+import { ago, dMinus, mdw, STATUS_LABEL, todayKst, type Status } from "@/lib/ed/core";
 import { patchTask, useMeta } from "../data";
-import { DateIn } from "../AddModal";
-import { PriBadge, PriPick } from "../Pri";
-import { api, emitChanged, Modal, Seg, useOnChanged, useToast } from "../ui";
+import AddModal from "../AddModal";
+import { PriBadge } from "../Pri";
+import { api, emitChanged, Seg, useOnChanged, useToast } from "../ui";
 
 interface Req {
   id: number; fromId: number; fromName: string; toId: number; toName: string; title: string; body: string;
@@ -93,8 +94,8 @@ export default function Requests() {
       )}
 
       {compose !== null && meta && (
-        <Compose me={meta.me.id} people={meta.people} to={compose} onClose={() => setCompose(null)}
-                 onSent={async (name) => { setCompose(null); setTab("out"); await load(); emitChanged(); show(`${name} 님에게 요청했습니다`); }} />
+        <AddModal preset={{ kind: "task", send: "request", who: compose === "" || compose === meta.me.id ? undefined : compose }} onClose={() => setCompose(null)}
+                  onDone={(msg) => { setTab("out"); void load(); emitChanged(); show(msg); }} />
       )}
       {toast}
     </div>
@@ -170,72 +171,5 @@ function Item({ r, side, act, move }: {
         </div>
       )}
     </div>
-  );
-}
-
-function Compose({ me, people, to, onClose, onSent }: {
-  me: number; people: { id: number; name: string }[]; to: number | ""; onClose: () => void; onSent: (name: string) => void;
-}) {
-  const others = people.filter((p) => p.id !== me);
-  const [who, setWho] = useState<number | "">(others.some((p) => p.id === to) ? to : "");
-  const [title, setTitle] = useState("");
-  const [pri, setPri] = useState<PriorityV>("mid");
-  const [due, setDue] = useState("");
-  const [body, setBody] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const ok = who !== "" && !!title.trim() && !busy;
-
-  const send = async () => {
-    if (!ok) return;
-    setBusy(true); setErr("");
-    try {
-      await api("/api/ed/requests", { method: "POST", body: { toId: who, title: title.trim(), priority: pri, dueDate: due || null, body: body.trim() } });
-      onSent(others.find((p) => p.id === who)?.name ?? "");
-    } catch (e) { setErr(e instanceof Error ? e.message : "보내지 못했습니다"); setBusy(false); }
-  };
-
-  return (
-    <Modal onClose={onClose} label="업무 요청" width={520}>
-      <div className="am-h">
-        <b className="rq-mt">업무 요청</b>
-        <span style={{ flex: 1 }} />
-        <button type="button" className="ed-x" onClick={onClose} aria-label="닫기">✕</button>
-      </div>
-      <div className="am-b">
-        <div className="am-f">
-          <span>누구에게</span>
-          <div className="am-radios" role="radiogroup" aria-label="받는 사람">
-            {others.map((p) => (
-              <label key={p.id} className={`am-radio${who === p.id ? " on" : ""}`}>
-                <input type="radio" name="rq-to" checked={who === p.id} onChange={() => setWho(p.id)} />
-                <span>{p.name}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-        <input className="ed-input am-title" autoFocus={to !== ""} value={title} maxLength={200} placeholder="무엇을 부탁할까요?" aria-label="요청 내용"
-               onChange={(e) => setTitle(e.target.value)}
-               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
-        <div className="am-f">
-          <span>우선순위</span>
-          <PriPick full value={pri} onChange={setPri} />
-        </div>
-        <div className="am-f">
-          <span>기한 <small>선택</small></span>
-          <div className="am-dates">
-            <DateIn label="기한" value={due} min={todayKst()} onChange={setDue} />
-            {due && <button type="button" className="ed-btn sm gh" onClick={() => setDue("")}>기한 없음</button>}
-          </div>
-        </div>
-        <textarea className="ed-input" rows={3} value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} placeholder="자세한 내용 (선택)" aria-label="자세한 내용" />
-        {err && <div className="ed-err">{err}</div>}
-      </div>
-      <div className="am-foot">
-        <span style={{ flex: 1 }} />
-        <button type="button" className="ed-btn sm" onClick={onClose}>취소</button>
-        <button type="button" className="ed-btn sm pri" disabled={!ok} onClick={() => void send()}>{busy ? "보내는 중…" : "요청 보내기"}</button>
-      </div>
-    </Modal>
   );
 }

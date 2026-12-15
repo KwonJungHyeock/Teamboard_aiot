@@ -59,7 +59,7 @@
 .td-sec h2 { display: flex; align-items: baseline; gap: 8px; margin: 10px 6px 6px; font-size: 14px; font-weight: 800; }
 .td-sec h2 small { font-size: 12px; font-weight: 500; color: var(--faint); }
 .td-sec h2 .tn { font-size: 12px; color: var(--accent); }
-.td-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px 170px; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px; border-radius: 10px; }
+.td-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 110px 170px; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px; border-radius: 10px; }
 .td-row:hover { background: var(--panel2); }
 .td-row .tt { min-width: 0; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; font: inherit; font-size: 13.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td-row .tt:hover { color: var(--accent); }
@@ -68,4 +68,19 @@
 .td-row .fx .ed-input { padding: 7px 10px; font-size: 12.5px; }
 .td-row .fx .cb-in { padding-right: 26px; }
 .td-done { padding: 14px; font-size: 13px; color: var(--green); font-weight: 600; }
-@media (max-width: 720px) { .td-row { grid-template-columns: minmax(0, 1fr); } .td-row .fx { justify-content: flex-start; } }
+@media (max-width: 720px) {
+  .td-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+  .td-row .who, .td-row .fx { grid-column: 2; }
+  .td-row .fx { justify-content: flex-start; flex-wrap: wrap; }
+}
+/* 2026-12 점검 — 묶음마다 모두 고르기 → 한 번에 고치기 · 50건 넘으면 더 보기 */
+.td-ck, .td-all { display: grid; place-items: center; width: 24px; height: 24px; cursor: pointer; }
+.td-ck input, .td-all input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--accent); }
+.td-sec h2 .td-all { align-self: center; margin-left: -2px; }
+.td-row.on { background: color-mix(in oklch, var(--accent) 7%, transparent); }
+.td-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 4px 6px; padding: 8px 10px; border-radius: 14px; background: color-mix(in oklch, var(--accent) 7%, var(--panel2)); min-width: 0; }
+.td-bulk > b { font-size: 13px; font-weight: 700; color: var(--accent); margin-right: 4px; white-space: nowrap; }
+.td-bulk .ed-input { padding: 7px 10px; font-size: 12.5px; width: auto; max-width: 100%; }
+.td-bulk .cb-in { padding-right: 26px; }
+.td-more { align-self: flex-start; margin: 6px 4px 0; border: 0; cursor: pointer; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); padding: 6px; }
+@media (hover: none) { .td-ck, .td-all { width: 32px; height: 32px; } .td-ck input, .td-all input { width: 20px; height: 20px; } }

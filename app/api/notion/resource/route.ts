@@ -1,6 +1,6 @@
 // Notion 연동 관리·문서 생성 (MD-P-2026-012 §B·D) — 토큰은 이 서버 라우트 안에서만 쓰인다.
 import { NextResponse } from "next/server";
-import { requireSession, requireLead } from "@/lib/auth";
+import { requireSession, requireLiveLeadOrAdmin } from "@/lib/auth";
 import { visibleTaskSql } from "@/lib/visibility";
 import { queryOne } from "@/lib/db";
 import { jsonError } from "@/lib/api";
@@ -31,7 +31,7 @@ export async function GET() {
 /** [연결 테스트] — 실제로 /users/me 를 호출해 확인한다. */
 export async function PUT() {
   try {
-    requireLead();
+    await requireLiveLeadOrAdmin();
     return NextResponse.json(await testConnection());
   } catch (error) {
     return jsonError(error);
@@ -41,7 +41,7 @@ export async function PUT() {
 /** 상위 페이지 지정 (§D) — 여기 아래에 문서가 만들어진다. */
 export async function PATCH(request: Request) {
   try {
-    const session = requireLead();
+    const session = await requireLiveLeadOrAdmin({ write: true });
     const body = await request.json();
     const raw = String(body.parentPageId ?? "").trim();
     if (!raw) {

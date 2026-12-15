@@ -15,6 +15,7 @@
 import { kpiRate } from "./goals";
 import { query, queryOne } from "./db";
 import { kstToday } from "./home";
+import { listSubmitted } from "./monthly";
 
 export type ReportKind = "month" | "quarter" | "year";
 export type Part = "platform" | "rnd" | "etc";
@@ -241,4 +242,18 @@ export async function tasksByIds(ids: number[]): Promise<Map<number, RTask>> {
   if (!ids.length) return new Map();
   const rows = await query<TaskRow>(`SELECT ${TASK_COLS} ${TASK_FROM} WHERE t.id = ANY($1::int[]) AND t.visibility = 'team'`, [ids]);
   return new Map(rows.map((r) => [r.id, toTask(r)]));
+}
+
+// ── 팀원 월간 보고 ──────────────────────────────────────────────
+/**
+ * 그 기간의 달마다 팀원이 **낸** 개인 월간 보고 — 팀장이 팀 보고 편집 칸에서 한 줄씩 옮겨 넣는다(2026-12).
+ * 쓰는 중인 보고는 주지 않는다(lib/monthly.ts 와 같은 규칙). 팀장만 부른다(라우트가 막는다).
+ */
+export async function memberMonthly(kind: ReportKind, start: string): Promise<{ id: number; month: string; actorId: number; name: string; body: string; submittedAt: string | null; read: boolean }[]> {
+  const months = kind === "month" ? [start.slice(0, 7)] : Array.from({ length: kind === "quarter" ? 3 : 12 }, (_, i) => addMonths(start, i).slice(0, 7));
+  const out = [];
+  for (const m of months) {
+    for (const r of await listSubmitted(m)) out.push({ id: r.id, month: m, actorId: r.actorId, name: r.name, body: r.body, submittedAt: r.submittedAt, read: !!r.leadReadAt });
+  }
+  return out;
 }

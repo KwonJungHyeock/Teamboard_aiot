@@ -38,7 +38,7 @@ export interface WorklogCategory {
 }
 
 /** 새 카테고리에 차례로 돌려 주는 색 — 공간 모드(예시안 D)의 영역 색과 같은 결 */
-export const CATEGORY_COLORS = ["#2348B8", "#0E6E63", "#A22767", "#C77B0A", "#5B3FC0", "#9A4A12", "#1F8A55", "#3E4A60"];
+const CATEGORY_COLORS = ["#2348B8", "#0E6E63", "#A22767", "#C77B0A", "#5B3FC0", "#9A4A12", "#1F8A55", "#3E4A60"];
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -256,54 +256,19 @@ export async function deleteEntry(ownerId: number, id: number): Promise<boolean>
   return !!row;
 }
 
-export async function renameCategory(ownerId: number, id: number, input: { name?: unknown; color?: unknown }): Promise<boolean> {
-  const sets: string[] = [];
-  const vals: unknown[] = [id, ownerId];
-  if (input.name !== undefined) {
-    const name = String(input.name ?? "").trim().slice(0, 30);
-    if (!name) throw new WorklogInputError("카테고리 이름이 비었습니다.");
-    vals.push(name); sets.push(`name = $${vals.length}`);
-  }
-  if (input.color !== undefined) {
-    const color = String(input.color ?? "");
-    if (!CATEGORY_COLORS.includes(color)) throw new WorklogInputError("고를 수 있는 색이 아닙니다.");
-    vals.push(color); sets.push(`color = $${vals.length}`);
-  }
-  if (sets.length === 0) throw new WorklogInputError("바꿀 것이 없습니다.");
-  try {
-    const row = await queryOne<{ id: number }>(
-      `UPDATE work_log_category SET ${sets.join(", ")}
-        WHERE id = $1 AND owner_actor_id = $2 AND is_active RETURNING id`,
-      vals
-    );
-    return !!row;
-  } catch (e) {
-    if ((e as { code?: string }).code === "23505") throw new WorklogInputError("같은 이름의 카테고리가 이미 있습니다.");
-    throw e;
-  }
-}
-
-/**
- * 카테고리를 지우면 **숨긴다.** 그 카테고리로 적은 기록은 「분류 없음」이 된다 —
- * 기록이 같이 사라지면 한 달 치가 날아간다.
- */
-export async function hideCategory(ownerId: number, id: number): Promise<boolean> {
-  const row = await queryOne<{ id: number }>(
-    `UPDATE work_log_category SET is_active = false
-      WHERE id = $1 AND owner_actor_id = $2 AND is_active RETURNING id`,
+/** 지운 줄 되살리기 — 화면의 「되돌리기」 */
+export async function restoreEntry(ownerId: number, id: number): Promise<WorklogEntry | null> {
+  const row = await queryOne<Row>(
+    `UPDATE work_log SET is_active = true, updated_at = now()
+      WHERE id = $1 AND owner_actor_id = $2 AND NOT is_active RETURNING ${COLS}`,
     [id, ownerId]
   );
-  if (!row) return false;
-  await query(
-    `UPDATE work_log SET category_id = NULL, updated_at = now()
-      WHERE category_id = $1 AND owner_actor_id = $2`,
-    [id, ownerId]
-  );
-  return true;
+  return row ? toEntry(row) : null;
 }
 
 /**
  * 그 달에 **내가 끝낸 업무** — 업무일지 스트림 · 월간 보고 재료에 「완료」 줄로 함께 보인다(2026-10 리디자인).
+ * 주담당뿐 아니라 **함께 맡은 사람**(task_member)에게도 보인다(2026-12).
  * work_log 에 따로 적지 않는다(읽을 때 합친다). 카테고리는 업무의 영역(area) 이름.
  */
 export interface DoneTask { id: number; title: string; areaName: string; completedAt: string; loggedOn: string }
@@ -312,7 +277,8 @@ export async function doneTasksOfMonth(ownerId: number, month: string): Promise<
     `SELECT t.id, t.title, ar.name AS area_name, t.completed_at::text,
             (t.completed_at AT TIME ZONE 'Asia/Seoul')::date::text AS day
        FROM task t JOIN area ar ON ar.id = t.area_id
-      WHERE t.is_active AND t.assignee_id = $1 AND t.status = 'done' AND t.completed_at IS NOT NULL
+      WHERE t.is_active AND t.status = 'done' AND t.completed_at IS NOT NULL
+        AND (t.assignee_id = $1 OR EXISTS (SELECT 1 FROM task_member m WHERE m.task_id = t.id AND m.actor_id = $1 AND m.is_active))
         AND (t.completed_at AT TIME ZONE 'Asia/Seoul')::date >= $2::date
         AND (t.completed_at AT TIME ZONE 'Asia/Seoul')::date < ($2::date + interval '1 month')
       ORDER BY t.completed_at DESC LIMIT 300`,

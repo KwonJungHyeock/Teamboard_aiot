@@ -1,15 +1,17 @@
 "use client";
 
-// 업무 현황 (DESIGN.md 5.2 · monitor-v8-home.dc.html) — 등록창 → 이번 주 레일 → [내 업무 | 팀] → LIVE 티커(프레임).
-// 업무 숫자는 `/api/tasks`(하위 업무 제외)에서 센다. 팀원 · 목표 미니바는 `/api/ed/control`.
+// 팀원별 현황 (DESIGN.md 5.2 · monitor-v8-home.dc.html) — 제목 → 이번 주 레일 → 팀 표 → LIVE 티커(프레임).
+// 2026-12 점검: 등록창 · 「내 업무」 칸은 뺐다(「내 업무」 탭과 겹치고 건수도 달랐다). 업무 맡기기는 팀원 드로어 → 등록 창.
+// 업무 숫자는 `/api/tasks`(하위 업무 제외)에서 센다 — 「지남」은 lib/ed/core 의 isOver(보류 · 완료 제외),
+// 사람별은 주담당 + 함께하는 사람(isOnTask). 「내 업무」 화면과 같은 기준이다. 팀원 · 목표 미니바는 `/api/ed/control`.
 // 계속 움직이는 것은 지남 칸 배지 펄스 하나(팀원 점 breathe 는 모션 표준의 「조용한 팀원」).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { addDays, ago, diffDays, initial, isEnter, md, todayKst, wd, type EdTask } from "@/lib/ed/core";
-import Composer from "../Composer";
-import { patchTask, useMeta, useTasks } from "../data";
-import { api, Check, Drawer, useOnChanged } from "../ui";
+import { addDays, ago, diffDays, initial, isEnter, isOnTask, isOver as overOf, md, todayKst, wd, type EdTask } from "@/lib/ed/core";
+import AddModal, { type AddPreset } from "../AddModal";
+import { useMeta, useTasks } from "../data";
+import { api, Drawer, useOnChanged, useToast } from "../ui";
 
 interface MonPerson { id: number; name: string; lastSeen: string | null; feed: { message: string; at: string }[] }
 interface MonGoal { id: number; level: "year" | "quarter" | "month"; title: string; progress: number; expect: number }
@@ -29,9 +31,8 @@ export default function Monitor() {
   const [mon, setMon] = useState<MonData | null>(null);
   const [weekOpen, setWeekOpen] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
-  const [preset, setPreset] = useState<{ who: number; k: number } | null>(null);
-  const [justDone, setJustDone] = useState<Set<number>>(new Set());
-  const [newId, setNewId] = useState<number | null>(null);
+  const [adding, setAdding] = useState<AddPreset | null>(null);
+  const [toast, showToast] = useToast();
   const [flash, setFlash] = useState<Record<number, number>>({});
   const [anim, setAnim] = useState(false);
   // 하루 한 줄 · 상태(0039) — 팀 표에 보이고, 내 행 드로어에서 정한다. Claude 의 set_today 도 같은 값을 쓴다
@@ -61,7 +62,10 @@ export default function Monitor() {
 
   const loadMon = useCallback(async () => { setMon(await api<MonData>("/api/ed/control").catch(() => null)); }, []);
   useEffect(() => { void loadMon(); const t = setTimeout(() => setAnim(true), 150); return () => clearTimeout(t); }, [loadMon]);
-  useOnChanged(() => { void loadMon(); });
+  // 고칠 때마다 팀 현황을 바로 다시 받지 않는다 — 몰아서 한 번(업무 목록은 useTasks 가 고친 건만 받는다)
+  const monTimer = useRef<ReturnType<typeof setTimeout>>();
+  useOnChanged(() => { clearTimeout(monTimer.current); monTimer.current = setTimeout(() => void loadMon(), 1500); });
+  useEffect(() => () => clearTimeout(monTimer.current), []);
 
   // 새 활동 → 그 팀원 행에 하이라이트 한 번 (rowA/rowB 번갈아)
   useEffect(() => {
@@ -82,46 +86,26 @@ export default function Monitor() {
 
   const top = useMemo(() => (tasks ?? []).filter((t) => !t.parentTaskId && t.status !== "dropped" && t.status !== "proposed"), [tasks]);
   const open = useMemo(() => top.filter((t) => t.status !== "done"), [top]);
-  const isOver = (t: EdTask) => t.status !== "done" && !!t.dueDate && t.dueDate < today;
+  const isOver = (t: EdTask) => overOf(t, today);
   const weekEnd = addDays(today, 6);
   const inWeek = (t: EdTask) => t.status !== "done" && !!t.dueDate && t.dueDate >= today && t.dueDate <= weekEnd;
 
   // ── 이번 주 레일: 지남 + 오늘부터 7일 ──
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const overList = open.filter(isOver).sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1));
-  const dayList = (d: string) => top.filter((t) => t.dueDate === d && (t.status !== "done" || justDone.has(t.id)));
+  const dayList = (d: string) => top.filter((t) => t.dueDate === d && t.status !== "done");
   const faces = (ts: EdTask[]) => {
     const seen: string[] = [];
     for (const t of ts) { const n = t.assigneeName ?? "?"; if (!seen.includes(n)) seen.push(n); }
     return seen.slice(0, 4);
   };
 
-  // ── 내 업무 ──
-  const me = meta?.me.id;
-  const mine = top.filter((t) => t.assigneeId === me && (t.status !== "done" || justDone.has(t.id)))
-    .sort((a, b) => (a.dueDate ?? "9999") < (b.dueDate ?? "9999") ? -1 : (a.dueDate ?? "9999") > (b.dueDate ?? "9999") ? 1 : a.id - b.id);
-  const goalLine = (t: EdTask) => {
-    const g = meta?.goals.find((x) => t.goalIds.includes(x.id));
-    return g ? `${LEVEL[g.periodType as keyof typeof LEVEL] ?? ""} · ${g.title}` : "";
-  };
-  const due = (t: EdTask): { text: string; tone: "red" | "amber" | "" } => {
-    if (!t.dueDate) return { text: "—", tone: "" };
-    const n = diffDays(t.dueDate, today);
-    if (n < 0) return { text: `${-n}일 지남`, tone: "red" };
-    if (n === 0) return { text: "오늘", tone: "amber" };
-    return { text: md(t.dueDate), tone: "" };
-  };
-  const toggle = async (t: EdTask) => {
-    const done = t.status !== "done";
-    setJustDone((s) => { const n = new Set(s); if (done) n.add(t.id); else n.delete(t.id); return n; });
-    try { await patchTask(t.id, { status: done ? "done" : "todo" }); } catch { /* 다시 읽으면 제자리 */ }
-  };
   const openTask = (id: number) => router.push(`${path}?task=${id}`, { scroll: false });
 
   // ── 팀 ──
   const now = Date.now();
   const members = (mon?.people ?? []).map((p) => {
-    const ts = open.filter((t) => t.assigneeId === p.id);
+    const ts = open.filter((t) => isOnTask(t, p.id));
     const over = ts.filter(isOver), week = ts.filter(inWeek);
     const ordered = [...over.sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1)), ...week.sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1)),
       ...ts.filter((t) => !isOver(t) && !inWeek(t))];
@@ -176,9 +160,9 @@ export default function Monitor() {
 
   return (
     <>
-      <div className="mon-comp">
-        <Composer variant="chips" presetWho={preset?.who ?? null} autoFocusKey={preset?.k}
-                  onAdded={(id) => { setNewId(id); setPreset(null); }} />
+      <div className="mon-head">
+        <h1 className="ed-h1">팀원별 현황</h1>
+        <span className="mon-sub">지남 · 이번 주 · 진행 — 주담당과 함께하는 업무를 같이 셉니다</span>
       </div>
 
       <section className="mon-week q q1">
@@ -195,25 +179,6 @@ export default function Monitor() {
       </section>
 
       <div className="mon-grid">
-        <section className="mon-mine q q2">
-          <div className="mon-sh"><h2>내 업무</h2><span className="tn">{mine.filter((t) => t.status !== "done").length}</span></div>
-          <div className="mon-well">
-            {tasks === null ? null : mine.length === 0 ? <div className="ed-empty" style={{ padding: "10px 8px" }}>진행 중인 일 없음</div> : mine.map((t) => {
-              const done = t.status === "done";
-              const d = done ? { text: "완료", tone: "" as const } : due(t);
-              const g = goalLine(t);
-              return (
-                <div key={t.id} className={`mon-my${done ? " done" : ""}${t.id === newId ? " new" : ""}`} onClick={() => openTask(t.id)} role="button" tabIndex={0}
-                     onKeyDown={(e) => { if (e.key === "Enter") openTask(t.id); }}>
-                  <Check on={done} onClick={() => void toggle(t)} />
-                  <div className="bd"><div className="tt">{t.title}</div>{g && <div className="gl">{g}</div>}</div>
-                  <span className={`mon-due ${d.tone}`}>{d.text}</span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
         <section className="mon-team q q3">
           <div className="mon-sh team">
             <h2>팀</h2>
@@ -318,7 +283,7 @@ export default function Monitor() {
             </div>
           </div>
           <div className="df">
-            <button type="button" className="ed-btn pri lg" style={{ flex: 1 }} onClick={() => { setPreset({ who: selM.id, k: Date.now() }); setSel(null); }}>업무 맡기기</button>
+            <button type="button" className="ed-btn pri lg" style={{ flex: 1 }} onClick={() => { setAdding({ kind: "task", who: selM.id, send: selM.id === meta?.me.id ? undefined : "assign" }); setSel(null); }}>업무 맡기기</button>
             <Link className="ed-btn lg" style={{ flex: 1, color: "var(--ink)" }} href={`/v3/tasks?who=${selM.id}`}>전체 업무</Link>
           </div>
         </Drawer>
@@ -340,6 +305,9 @@ export default function Monitor() {
           )}
         </Drawer>
       )}
+      {adding && <AddModal preset={adding} onClose={() => setAdding(null)}
+                           onDone={(msg, id) => showToast(msg, id ? { label: "열기", run: () => openTask(id) } : undefined)} />}
+      {toast}
     </>
   );
 }

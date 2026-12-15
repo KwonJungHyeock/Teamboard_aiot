@@ -338,3 +338,9 @@
   .dc-prose pre, .dc-prose table, .dc-prose img, .dc-embed { break-inside: avoid; }
   .dc-dbscroll { overflow: visible; }
 }
+
+/* 겹침 안내(2026-12) — 시트 열 · 본문 새 판 */
+.dc-conflict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; padding: 10px 14px; border-radius: 12px; font-size: 13px; color: var(--ink); background: color-mix(in srgb, var(--amber) 14%, var(--panel2)); }
+.dc-conflict span { flex: 1; min-width: 200px; }
+.dc-banner button.gh { background: transparent; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
+.dc-banner button:disabled { opacity: .6; cursor: default; }
