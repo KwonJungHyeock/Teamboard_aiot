@@ -16,6 +16,8 @@ import { kstToday } from "@/lib/home";
 import { visibleTaskSql, isVisibility } from "@/lib/visibility";
 import { areaProjectError } from "@/lib/area-project-server";
 import { countableSql, doneSql, taskProgress } from "@/lib/progress";
+import { isRecur } from "@/lib/task-recur";
+import { recomputeGoalChain } from "@/lib/goals";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +25,8 @@ export const dynamic = "force-dynamic";
 const STATUSES = ["proposed", "todo", "doing", "review", "hold", "done", "dropped"] as const;
 const PRIORITIES = ["urgent", "high", "mid", "low"] as const;
 const WORK_TYPES = ["team", "personal", "routine"] as const;
+/** 목록 한 번에 받는 상한 — 넘으면 `truncated: true` */
+const LIST_MAX = 3000;
 
 export interface TaskListRow {
   id: number;
@@ -65,6 +69,8 @@ export interface TaskListRow {
   /** §C — "직접 정한 순서" 의 값 */
   sortOrder: number;
   childCount: number;
+  /** 반복(0057) — weekly · monthly */
+  recur: string | null;
 }
 
 export async function GET(request: Request) {
@@ -100,6 +106,9 @@ export async function GET(request: Request) {
     // 체크리스트(하위 업무)만 — 업무 상세 드로어가 쓴다 (2026-10 리디자인)
     const parent = url.searchParams.get("parent");
     if (parent && /^\d+$/.test(parent)) add("t.parent_task_id = ?", Number(parent));
+    // 몇 건만 다시 받기 — 화면이 한 건을 고친 뒤 그 건만 받아 끼운다(점검 2026-12). 상위 · 하위는 아래 §A3 규칙대로 따라온다
+    const ids = (url.searchParams.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 200);
+    if (ids.length) add("t.id = ANY(?::int[])", ids);
 
     if (status && (STATUSES as readonly string[]).includes(status)) {
       add("t.status = ?", status);
@@ -131,6 +140,12 @@ export async function GET(request: Request) {
       where.push("t.due_date IS NULL");
     }
     if (blocked === "1") where.push("t.blocked = true");
+    // 오래된 완료는 기본 목록에서 뺀다 — `?doneDays=60` 이면 완료한 지 60일 넘은 업무는 안 온다(점검 2026-12).
+    // 3000건 상한에 걸려 기한 없는 업무가 조용히 빠지던 자리다. 상한에 걸리면 `truncated` 로 알린다.
+    const doneDays = Number(url.searchParams.get("doneDays"));
+    if (Number.isInteger(doneDays) && doneDays > 0 && doneDays <= 3650) {
+      add("NOT (t.status IN ('done','dropped') AND COALESCE(t.completed_at, t.dropped_at, t.updated_at) < now() - (? || ' days')::interval)", String(doneDays));
+    }
     // §C1 「내가 막는 것」 타일이 여는 목록 — 이 업무를 원인으로 **남이** 막혀 있는 것.
     // 028 §B2 역방향 차단을 목록 조건으로 쓰는 첫 자리다. 새 개념이 아니다.
     if (url.searchParams.get("blocking") === "1") {
@@ -207,6 +222,7 @@ export async function GET(request: Request) {
       created_at: string;
       updated_at: string;
       goal_source: string | null;
+      recur: string | null;
     }>(
       `SELECT t.id, t.title, t.description, t.status, t.priority, t.origin,
               t.project_id, p.name AS project_name, p.color_key,
@@ -232,7 +248,7 @@ export async function GET(request: Request) {
               (SELECT count(*)::int FROM task ck
                 WHERE ck.parent_task_id = t.id AND ${countableSql("ck")}
                   AND ${doneSql("ck")}) AS child_done,
-              t.completed_at::text, t.created_at::text, t.updated_at::text, t.goal_source
+              t.completed_at::text, t.created_at::text, t.updated_at::text, t.goal_source, t.recur
        FROM task t
        LEFT JOIN project p ON p.id = t.project_id
        JOIN area ar ON ar.id = t.area_id
@@ -251,7 +267,7 @@ export async function GET(request: Request) {
                           AND ${visibleTaskSql(viewerParam, "pa")} AND (${asAlias("pa")})) )
        GROUP BY t.id, p.name, p.color_key, ar.name, a.display_name, c.display_name
        ORDER BY ${ORDER_BY[sortKey]}
-       LIMIT 3000`,
+       LIMIT ${LIST_MAX + 1}`,
       params
     );
 
@@ -282,7 +298,8 @@ export async function GET(request: Request) {
     );
 
     // 룩업 데이터(담당·프로젝트·목표)는 GET /api/meta/selectors로 분리됨 (Phase 8 D-3).
-    const tasks: TaskListRow[] = rows.map((r) => ({
+    const truncated = rows.length > LIST_MAX;
+    const tasks: TaskListRow[] = rows.slice(0, LIST_MAX).map((r) => ({
       id: r.id,
       title: r.title,
       description: r.description,
@@ -324,9 +341,12 @@ export async function GET(request: Request) {
       createdAt: r.created_at,
       updatedAt: r.updated_at,
       goalSource: r.goal_source,
+      recur: r.recur,
     }));
     return NextResponse.json({
       tasks,
+      // 상한(LIST_MAX)에 걸려 잘렸으면 화면이 「일부만 보임」을 알린다 — 말없이 빠지지 않게
+      truncated,
       inbox: inboxRows.map((r) => ({
         id: r.id,
         title: r.title,
@@ -435,6 +455,30 @@ export async function POST(request: Request) {
     const apErr = await areaProjectError(areaId, projectId);
     if (apErr) return NextResponse.json({ error: apErr }, { status: 400 });
 
+    // ── 목표 — 만들 때 한 번에 (점검 2026-12) ─────────────────────────
+    // 예전에는 화면이 업무를 만든 뒤 PATCH 로 따로 붙였고, 그게 실패해도 「등록됨」만 보였다.
+    // 이제 **만들기 전에** 붙일 수 있는 목표인지 보고, 안 되면 업무도 만들지 않고 사유를 돌려준다.
+    // 규칙은 PATCH(목표 바꾸기)와 같다 — 분기 · 월 목표만, 개인 업무는 내 개인 목표에만, 남의 개인 목표에는 못 붙인다.
+    const goalIds = Array.isArray(payload.goalIds)
+      ? (Array.from(new Set(payload.goalIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))) as number[]).slice(0, 5)
+      : [];
+    if (goalIds.length) {
+      if (parentTaskId !== null) return NextResponse.json({ error: "체크리스트 항목은 목표에 직접 붙일 수 없습니다." }, { status: 400 });
+      const okGoals = await query<{ id: number }>(
+        `SELECT g.id FROM goal g WHERE g.id = ANY($1::int[]) AND g.is_active = true
+            AND g.period_type IN ('quarter', 'month')
+            AND ($2 = 'team' OR (g.scope = 'personal' AND g.owner_actor_id = $3))
+            AND (g.scope <> 'personal' OR g.owner_actor_id = $3)`,
+        [goalIds, visibility, session.id]);
+      if (okGoals.length !== goalIds.length) {
+        return NextResponse.json({ error: visibility === "private"
+          ? "「나만」 업무는 내 개인 목표에만 붙일 수 있습니다. 목표를 다시 골라 주세요."
+          : "고른 목표에 붙일 수 없습니다(지웠거나 연간 목표 · 남의 개인 목표). 목표를 다시 골라 주세요." }, { status: 400 });
+      }
+    }
+    // 반복(0057) — 최상위 업무만
+    const recur = isRecur(payload.recur) && parentTaskId === null ? payload.recur : null;
+
     const task = await queryOne<{ id: number }>(
       // goal_source 를 **명시**한다. 컬럼 기본값은 아직 'inherited' 이고(§A5 — 컬럼은 안 건드린다),
       // 상속이 사라진 뒤로 새 업무가 그 역사적 값을 갖게 두면 안 된다 (MD-P-2026-030 §A4).
@@ -443,11 +487,11 @@ export async function POST(request: Request) {
       //   "직접 정한 순서" 로 보면 그 업무들이 **가장 앞**에 몰린다 — 새것이 위로 오는
       //   뒤집힌 순서다. 새로 만드는 것부터 형제 중 최대값+1 로 둔다.
       //   형제 기준은 parent_task_id 다 (§C3 — 순서는 같은 부모 안에서만 뜻이 있다).
-      `INSERT INTO task (project_id, area_id, work_type, title, description, status, assignee_id, start_date, due_date, priority, origin, created_by, visibility, goal_source, parent_task_id, sort_order)
+      `INSERT INTO task (project_id, area_id, work_type, title, description, status, assignee_id, start_date, due_date, priority, origin, created_by, visibility, goal_source, parent_task_id, sort_order, recur)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'human',$11,$12,$13,$14,
                COALESCE((SELECT max(s.sort_order) + 1 FROM task s
                           WHERE s.is_active = true
-                            AND s.parent_task_id IS NOT DISTINCT FROM $14), 1))
+                            AND s.parent_task_id IS NOT DISTINCT FROM $14), 1), $15)
        RETURNING id`,
       [
         projectId,
@@ -464,8 +508,15 @@ export async function POST(request: Request) {
         visibility,
         NEW_TASK_GOAL_SOURCE,
         parentTaskId,
+        recur,
       ]
     );
+    if (goalIds.length) {
+      for (const g of goalIds) {
+        await query(`INSERT INTO goal_task (goal_id, task_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [g, task!.id]);
+      }
+      for (const g of goalIds) await recomputeGoalChain(g);
+    }
     // 함께하는 사람(0048) — 팀 공개 최상위 업무만. 주담당은 빼고, 있는 구성원만
     if (Array.isArray(payload.memberIds) && visibility === "team" && parentTaskId === null) {
       const ids = Array.from(new Set(payload.memberIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0 && n !== assigneeId))).slice(0, 10) as number[];
@@ -493,7 +544,8 @@ export async function POST(request: Request) {
     if (assigneeId !== session.id) {
       await pushNotify([assigneeId], "assign", {
         title: `${session.name.replace(/ \(Claude\)$/, "")} 님이 업무를 맡겼습니다`, body: title,
-        url: `/v3/tasks/${task!.id}`, tag: `assign-${task!.id}`,
+        // 앱 안 알림과 같은 곳 — 내 업무 위에 상세(점검 2026-12)
+        url: `/v3/my?task=${task!.id}`, tag: `assign-${task!.id}`,
       });
     }
     return NextResponse.json({ id: task!.id });
