@@ -145,3 +145,10 @@
 .my-mk.hold { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
 .my-mk.with { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .my-mk.pv { box-shadow: inset 0 0 0 1px var(--line); color: var(--faint); }
+/* 2026-12 점검 — 반복 표시 · 손가락 화면에서는 빠른 단추가 늘 보인다 */
+.my-mk.rc { background: color-mix(in oklch, var(--violet) 12%, transparent); color: var(--violet); }
+@media (hover: none) {
+  .my-tile .qk, .my-chip .qk { animation: none; }
+  .my-tile .qk button { padding: 9px 8px; background: var(--surface); box-shadow: var(--elev1); }
+  .my-chip .qk button { padding: 9px 12px; }
+}

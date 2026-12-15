@@ -1,0 +1,48 @@
+/* 업무 도구 공통 — 한 줄 등록(Composer) · 등록 창(AddModal) · 업무 서랍(TaskDrawer)
+   2026-12 점검: 등록 방법을 하나로 · 기한 추천 · 받는 사람에게 「바로 맡기기 / 요청으로 보내기」 · 파일 · 댓글 */
+
+/* 한 줄 등록 */
+.cp-wrap { position: relative; z-index: 5; flex-shrink: 0; display: flex; flex-direction: column; min-width: 0; }
+.cp-hint { position: absolute; left: 14px; right: 14px; top: calc(100% + 6px); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  padding: 8px 12px; border-radius: 14px; background: var(--surface); box-shadow: var(--elev2); font-size: 12.5px; color: var(--sub); min-width: 0; }
+.cp-send { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.cp-send b { font-weight: 700; color: var(--ink); white-space: nowrap; }
+.cp-send .ed-seg button { padding: 5px 10px; font-size: 12.5px; }
+.cp-send em { font-style: normal; color: var(--faint); }
+.cp-due { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cp-due::before { content: "기한"; margin-right: 4px; font-weight: 700; color: var(--faint); }
+.cp-due button { border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--panel2); color: var(--sub); white-space: nowrap; }
+.cp-due button:hover, .cp-due button:focus-visible { color: var(--amber); background: color-mix(in oklch,var(--amber) 12%,var(--panel2)); }
+.cp-syn { min-width: 0; color: var(--faint); line-height: 1.7; }
+.cp-syn code { font-family: inherit; font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--panel2); color: var(--sub); }
+
+/* 등록 창 — 보내는 방법 */
+.am-send .ed-seg { align-self: flex-start; max-width: 100%; }
+
+/* 업무 서랍 */
+.tdr-sm { font-size: 12px; font-weight: 500; color: var(--faint); margin-left: 6px; }
+.tdr-fh .tn, .tdr-cm > span .tn { font-style: normal; font-size: 12px; font-weight: 700; color: var(--faint); margin-left: 4px; }
+.tdr-files { gap: 6px; }
+.tdr-file { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tdr-file a { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 12px; background: var(--panel2); box-shadow: var(--sunken); color: var(--ink); }
+.tdr-file a:hover { text-decoration: none; background: color-mix(in oklch,var(--accent) 8%,var(--panel2)); }
+.tdr-file b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tdr-file em { font-style: normal; font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tdr-file .rm { flex-shrink: 0; width: 30px; height: 30px; border: 0; cursor: pointer; border-radius: 10px; background: transparent; color: var(--faint); font-size: 12px; }
+.tdr-file .rm:hover { color: var(--red); background: color-mix(in oklch,var(--red) 10%,transparent); }
+.tdr-none { font-size: 13px; color: var(--faint); }
+.tdr-cm { gap: 8px; }
+.tdr-c { display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; border-radius: 12px; background: var(--panel2); min-width: 0; }
+.tdr-c.mine { background: color-mix(in oklch,var(--accent) 7%,var(--panel2)); }
+.tdr-c .h { display: flex; align-items: baseline; gap: 8px; }
+.tdr-c .h b { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.tdr-c .h em { font-style: normal; font-size: 11.5px; color: var(--faint); }
+.tdr-c p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tdr-say { display: flex; gap: 6px; align-items: center; }
+.tdr-say .ed-input { flex: 1; min-width: 0; padding: 8px 12px; font-size: 13px; }
+
+@media (max-width: 719px) {
+  .cp-hint { left: 0; right: 0; }
+  .cp-send em, .cp-syn { display: none; }
+}
+@media (hover: none) { .tdr-file .rm { width: 40px; height: 40px; } }
