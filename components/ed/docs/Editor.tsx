@@ -6,37 +6,61 @@
 //   글자를 고르면 서식 메뉴(굵게 · 기울임 · 밑줄 · 취소선 · 형광 · 코드 · 링크)
 //   표 안에 있으면 위에 표 도구(줄 · 열 더하기 · 지우기)
 //   노션 · 구글 문서에서 복사한 내용은 제목 · 목록 · 표 모양 그대로 붙는다
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { Extension, type Editor as TEditor, type Range } from "@tiptap/core";
 import { EditorContent, ReactRenderer, useEditor, useEditorState, type JSONContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
+import { NodeSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import Highlight from "@tiptap/extension-highlight";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
+import Image from "@tiptap/extension-image";
+import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
+import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { todayKst } from "@/lib/ed/core";
+import { Callout, DbEmbed, MoveBlock } from "./blocks";
+import { sizeText, type Uploaded } from "./upload";
 
 interface SlashItem { key: string; label: string; hint: string; mark: string; words: string; run: (e: TEditor, r: Range) => void }
 
-function slashItems(onSubpage?: (e: TEditor, r: Range) => void): SlashItem[] {
+/** 「/」 메뉴가 부르는 바깥 일 — 파일 고르기 · 표 페이지 만들기 · 하위 페이지 */
+interface Ctx { subpage?: (e: TEditor, r: Range) => void; image?: (e: TEditor, r: Range) => void; file?: (e: TEditor, r: Range) => void; db?: (e: TEditor, r: Range) => void }
+
+/** 커서가 맨 바깥 빈 문단에 있으면 그 문단 위치 — 「+」를 띄울 자리 */
+function plusPos(e: TEditor): number | null {
+  if (!e.isEditable || !e.isFocused) return null;
+  const { $from, empty } = e.state.selection;
+  if (!empty || $from.depth !== 1 || $from.parent.type.name !== "paragraph" || $from.parent.content.size) return null;
+  return $from.before();
+}
+
+function slashItems(ctx: Ctx): SlashItem[] {
   const at = (e: TEditor, r: Range) => e.chain().focus().deleteRange(r);
   const items: SlashItem[] = [
     { key: "p", label: "본문", hint: "그냥 글", mark: "가", words: "본문 글 text paragraph", run: (e, r) => at(e, r).setParagraph().run() },
-    { key: "h1", label: "제목 1", hint: "큰 제목 · # 띄어쓰기", mark: "H1", words: "제목 heading h1 큰", run: (e, r) => at(e, r).setNode("heading", { level: 1 }).run() },
-    { key: "h2", label: "제목 2", hint: "중간 제목 · ## 띄어쓰기", mark: "H2", words: "제목 heading h2 중간", run: (e, r) => at(e, r).setNode("heading", { level: 2 }).run() },
-    { key: "h3", label: "제목 3", hint: "작은 제목 · ### 띄어쓰기", mark: "H3", words: "제목 heading h3 작은", run: (e, r) => at(e, r).setNode("heading", { level: 3 }).run() },
+    { key: "h1", label: "제목 1", hint: "큰 주제 · # 띄어쓰기", mark: "H1", words: "제목 주제 heading h1 큰", run: (e, r) => at(e, r).setNode("heading", { level: 1 }).run() },
+    { key: "h2", label: "제목 2", hint: "중간 주제 · ## 띄어쓰기", mark: "H2", words: "제목 주제 heading h2 중간", run: (e, r) => at(e, r).setNode("heading", { level: 2 }).run() },
+    { key: "h3", label: "제목 3", hint: "작은 주제 · ### 띄어쓰기", mark: "H3", words: "제목 주제 heading h3 작은", run: (e, r) => at(e, r).setNode("heading", { level: 3 }).run() },
+  ];
+  if (ctx.image) items.push({ key: "img", label: "이미지", hint: "사진 · 캡처 올리기 (붙여넣기 · 끌어놓기도 됨)", mark: "🖼", words: "이미지 사진 그림 image photo picture 캡처", run: ctx.image });
+  items.push({ key: "table", label: "표", hint: "간단한 3 × 3 표", mark: "▦", words: "표 table 테이블", run: (e, r) => at(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() });
+  if (ctx.db) items.push({ key: "db", label: "데이터베이스", hint: "열 종류 · 정렬 · 구글 시트 붙여넣기 되는 표", mark: "▤", words: "데이터베이스 표 시트 database db sheet 엑셀", run: ctx.db });
+  items.push(
     { key: "ul", label: "글머리 목록", hint: "- 띄어쓰기", mark: "•", words: "목록 글머리 bullet list ul", run: (e, r) => at(e, r).toggleBulletList().run() },
     { key: "ol", label: "번호 목록", hint: "1. 띄어쓰기", mark: "1.", words: "번호 목록 numbered ordered ol", run: (e, r) => at(e, r).toggleOrderedList().run() },
     { key: "todo", label: "할 일 목록", hint: "[] 띄어쓰기", mark: "☑", words: "할일 체크 체크리스트 todo task check", run: (e, r) => at(e, r).toggleTaskList().run() },
-    { key: "quote", label: "인용", hint: "> 띄어쓰기", mark: "❝", words: "인용 quote 강조", run: (e, r) => at(e, r).toggleBlockquote().run() },
+    { key: "toggle", label: "토글", hint: "접었다 펴는 칸", mark: "▸", words: "토글 접기 펼치기 toggle details", run: (e, r) => at(e, r).setDetails().run() },
+    { key: "callout", label: "강조 상자", hint: "💡 눈에 띄는 안내", mark: "💡", words: "강조 상자 callout 안내 팁 알림", run: (e, r) => at(e, r).wrapIn("callout").run() },
+    { key: "quote", label: "인용", hint: "> 띄어쓰기", mark: "❝", words: "인용 quote", run: (e, r) => at(e, r).toggleBlockquote().run() },
     { key: "code", label: "코드", hint: "``` 입력", mark: "</>", words: "코드 code", run: (e, r) => at(e, r).toggleCodeBlock().run() },
     { key: "hr", label: "구분선", hint: "--- 입력", mark: "—", words: "구분선 줄 divider hr line", run: (e, r) => at(e, r).setHorizontalRule().run() },
-    { key: "table", label: "표", hint: "3 × 3 표", mark: "▦", words: "표 table 테이블", run: (e, r) => at(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-    { key: "date", label: "오늘 날짜", hint: todayKst(), mark: "📅", words: "날짜 오늘 date today", run: (e, r) => at(e, r).insertContent(`${todayKst()} `).run() },
-  ];
-  if (onSubpage) items.push({ key: "sub", label: "하위 페이지", hint: "이 페이지 아래에 새 페이지", mark: "📄", words: "페이지 하위 page sub", run: (e, r) => onSubpage(e, r) });
+  );
+  if (ctx.file) items.push({ key: "file", label: "파일 첨부", hint: "PDF · 엑셀 · 한글 · 영상 (50MB까지)", mark: "📎", words: "파일 첨부 file attach pdf 엑셀", run: ctx.file });
+  items.push({ key: "date", label: "오늘 날짜", hint: todayKst(), mark: "📅", words: "날짜 오늘 date today", run: (e, r) => at(e, r).insertContent(`${todayKst()} `).run() });
+  if (ctx.subpage) items.push({ key: "sub", label: "하위 페이지", hint: "이 페이지 아래에 새 페이지", mark: "📄", words: "페이지 하위 page sub", run: ctx.subpage });
   return items;
 }
 
@@ -48,11 +72,11 @@ const SlashList = forwardRef<{ onKeyDown: (p: SuggestionKeyDownProps) => boolean
     onKeyDown: ({ event }) => {
       if (event.key === "ArrowDown") { setI((x) => (x + 1) % Math.max(1, props.items.length)); return true; }
       if (event.key === "ArrowUp") { setI((x) => (x - 1 + props.items.length) % Math.max(1, props.items.length)); return true; }
-      if (event.key === "Enter") { pick(i); return true; }
+      if (event.key === "Enter") { if (!props.items.length) return false; pick(i); return true; }
       return false;
     },
   }));
-  if (!props.items.length) return <div className="dc-slash"><div className="dc-slash-none">맞는 블록이 없습니다</div></div>;
+  if (!props.items.length) return /\s/.test(props.query) ? null : <div className="dc-slash"><div className="dc-slash-none">맞는 블록이 없습니다</div></div>;
   return (
     <div className="dc-slash" role="listbox" aria-label="블록 고르기">
       {props.items.map((it, n) => (
@@ -65,17 +89,19 @@ const SlashList = forwardRef<{ onKeyDown: (p: SuggestionKeyDownProps) => boolean
   );
 });
 
-function slashExtension(getSubpage: () => ((e: TEditor, r: Range) => void) | undefined) {
+function slashExtension(getCtx: () => Ctx) {
   return Extension.create({
     name: "slashCommand",
     addProseMirrorPlugins() {
       return [Suggestion<SlashItem>({
-        editor: this.editor, char: "/", allowSpaces: false,
+        editor: this.editor, char: "/", allowSpaces: true,   // 「/제목 2」처럼 띄어 써도 찾는다
         // 코드 칸 안에서는 「/」가 그냥 글자다
         allow: ({ editor }) => !editor.isActive("codeBlock"),
         items: ({ query }) => {
-          const q = query.trim().toLowerCase();
-          return slashItems(getSubpage()).filter((it) => !q || it.label.toLowerCase().includes(q) || it.words.toLowerCase().includes(q));
+          const flat = (t: string) => t.toLowerCase().replace(/\s+/g, "");
+          const q = flat(query);
+          if (query.length > 24) return [];
+          return slashItems(getCtx()).filter((it) => !q || flat(it.label).includes(q) || flat(it.words).includes(q));
         },
         command: ({ editor, range, props }) => props.run(editor, range),
         render: () => {
@@ -111,13 +137,23 @@ function slashExtension(getSubpage: () => ((e: TEditor, r: Range) => void) | und
 
 export interface EditorHandle { editor: TEditor | null }
 
-export default function DocEditor({ content, editable, onChange, onSubpage, onReady, onNavigate }: {
+const COLORS = [
+  { v: "", label: "기본" }, { v: "#e5484d", label: "빨강" }, { v: "#d98a06", label: "주황" }, { v: "#1fa971", label: "초록" },
+  { v: "#2f5bea", label: "파랑" }, { v: "#7c3aed", label: "보라" }, { v: "#8b93a3", label: "회색" },
+];
+
+export default function DocEditor({ content, editable, onChange, onSubpage, onReady, onNavigate, onUpload, onMakeDb, onNotice }: {
   content: JSONContent | null; editable: boolean; onChange: (json: JSONContent) => void;
   /** 앱 안 링크(/v3/…)를 눌렀을 때 — 화면을 다시 읽지 않고 옮긴다 */
   onNavigate?: (href: string) => void;
   /** 「/하위 페이지」 — 새 페이지를 만들고 그 주소를 돌려준다 */
   onSubpage?: () => Promise<{ id: number; title: string } | null>;
   onReady?: (e: TEditor) => void;
+  /** 이미지 · 파일 올리기 — 주소를 돌려준다 */
+  onUpload?: (f: File) => Promise<Uploaded>;
+  /** 페이지 안 데이터베이스 — 아래에 표 페이지를 만들고 번호를 돌려준다 */
+  onMakeDb?: () => Promise<number | null>;
+  onNotice?: (msg: string) => void;
 }) {
   // 편집기 확장은 처음 한 번만 만들어진다 — 바뀌는 함수는 ref 로 넘긴다
   const subRef = useRef(onSubpage);
@@ -127,41 +163,103 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
   // 사람이 손대기 전의 변경(불러온 내용을 편집기가 다듬는 것)은 저장하지 않는다 —
   // 안 그러면 페이지를 열기만 해도 저장돼, 같이 보던 사람이 「먼저 고쳤다」로 막힌다
   const touched = useRef(false);
+  // 메뉴는 편집기 바깥 고정 상자에 붙인다 — 편집 영역이 다시 붙으면서 메뉴가 같이 사라지는 것 막기
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const menuHost = () => wrapRef.current ?? document.body;
   const touch = () => { touched.current = true; return false; };
+  const upRef = useRef(onUpload); upRef.current = onUpload;
+  const dbRef = useRef(onMakeDb); dbRef.current = onMakeDb;
+  const noteRef = useRef(onNotice); noteRef.current = onNotice;
+  /** 파일들을 올려서 pos(없으면 커서)에 넣는다 — 그림은 이미지로, 나머지는 첨부 줄로 */
+  const insertFiles = async (e: TEditor, files: File[], pos?: number) => {
+    if (!upRef.current || !files.length) return;
+    touched.current = true;
+    noteRef.current?.(files.length > 1 ? `${files.length}개 올리는 중` : "올리는 중");
+    let at = pos;
+    for (const f of files) {
+      try {
+        const u = await upRef.current(f);
+        const node = u.type.startsWith("image/") && u.type !== "image/svg+xml"
+          ? { type: "image", attrs: { src: u.url, alt: u.name } }
+          : { type: "paragraph", content: [{ type: "text", text: `📎 ${u.name} · ${sizeText(u.size)}`, marks: [{ type: "link", attrs: { href: `${u.url}?dl=1` } }] }] };
+        // 그림이 골라져 있으면 그 자리를 덮어쓰지 말고 바로 뒤에 넣는다
+        if (at === undefined && e.state.selection instanceof NodeSelection) at = e.state.selection.to;
+        if (at === undefined) e.chain().focus().insertContent(node).run();
+        else { e.chain().focus().insertContentAt(at, node).run(); at = e.state.selection.to; }
+      } catch (err) { noteRef.current?.(err instanceof Error ? err.message : "올리지 못했습니다"); return; }
+    }
+    noteRef.current?.("올렸습니다");
+  };
+  const pick = (accept: string) => new Promise<File[]>((ok) => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = true;
+    i.onchange = () => ok(Array.from(i.files ?? [])); i.click();
+  });
   const editor = useEditor({
     immediatelyRender: false,
     editable,
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true, defaultProtocol: "https" } }),
       TaskList, TaskItem.configure({ nested: true }),
+      Image.configure({ resize: { enabled: true, directions: ["left", "right", "bottom-right", "bottom-left"], minWidth: 80, alwaysPreserveAspectRatio: true } }),
+      Details.configure({ persist: true }), DetailsSummary, DetailsContent,
+      TextStyle, Color,
+      Callout, DbEmbed, MoveBlock,
       TableKit.configure({ table: { resizable: true } }),
       Highlight,
       Placeholder.configure({
-        placeholder: ({ node }) => (node.type.name === "heading" ? "제목" : "「/」를 누르면 블록을 고를 수 있습니다"),
+        placeholder: ({ node }) => (node.type.name === "heading" ? "주제" : node.type.name === "detailsSummary" ? "토글 제목" : "「/」 또는 왼쪽 + 로 제목 · 표 · 이미지 · 데이터베이스 넣기"),
         showOnlyCurrent: true,
       }),
-      slashExtension(() => (subRef.current ? async (e: TEditor, r: Range) => {
-        e.chain().focus().deleteRange(r).run();
-        const made = await subRef.current?.();
-        if (made) e.chain().focus().insertContent([{ type: "text", text: `📄 ${made.title || "새 페이지"}`, marks: [{ type: "link", attrs: { href: `/v3/docs/${made.id}` } }] }, { type: "text", text: " " }]).run();
-      } : undefined)),
+      slashExtension(() => ({
+        subpage: subRef.current ? async (e: TEditor, r: Range) => {
+          e.chain().focus().deleteRange(r).run();
+          const made = await subRef.current?.();
+          if (made) e.chain().focus().insertContent([{ type: "text", text: `📄 ${made.title || "새 페이지"}`, marks: [{ type: "link", attrs: { href: `/v3/docs/${made.id}` } }] }, { type: "text", text: " " }]).run();
+        } : undefined,
+        image: upRef.current ? async (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); await insertFiles(e, await pick("image/*")); } : undefined,
+        file: upRef.current ? async (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); await insertFiles(e, await pick("*/*")); } : undefined,
+        db: dbRef.current ? async (e: TEditor, r: Range) => {
+          e.chain().focus().deleteRange(r).run();
+          const id = await dbRef.current?.();
+          if (id) e.chain().focus().insertContent([{ type: "dbEmbed", attrs: { pageId: id } }, { type: "paragraph" }]).run();
+        } : undefined,
+      })),
     ],
     content: content && Object.keys(content).length ? content : undefined,
     onUpdate: ({ editor: e }) => { if (touched.current) onChange(e.getJSON()); },
     editorProps: {
       attributes: { class: "dc-prose", spellcheck: "false" },
       handleDOMEvents: { keydown: touch, mousedown: touch, paste: touch, drop: touch, beforeinput: touch, compositionstart: touch },
+      // 그림 · 파일 붙여넣기 · 끌어놓기 → 올려서 넣는다
+      handlePaste: (view, event) => {
+        const files = Array.from(event.clipboardData?.files ?? []);
+        if (!files.length || !upRef.current || !view.editable) return false;
+        event.preventDefault();
+        const ed = edRef.current; if (ed) void insertFiles(ed, files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = Array.from((event as DragEvent).dataTransfer?.files ?? []);
+        if (moved || !files.length || !upRef.current || !view.editable) return false;
+        event.preventDefault();
+        const pos = view.posAtCoords({ left: (event as DragEvent).clientX, top: (event as DragEvent).clientY })?.pos;
+        const ed = edRef.current; if (ed) void insertFiles(ed, files, pos);
+        return true;
+      },
       // 앱 안 링크(하위 페이지 등)는 눌러서 바로 옮긴다. 바깥 링크는 고치는 중이면 Ctrl/⌘ 와 함께 눌러 새 탭으로
       handleClickOn: (view, _pos, _node, _np, event) => {
         const a = (event.target as HTMLElement).closest("a");
         if (!a) return false;
         const href = a.getAttribute("href") ?? "";
+        if (href.startsWith("/api/")) { window.open(href, "_blank", "noopener"); return true; }   // 첨부 내려받기
         if (href.startsWith("/")) { if (navRef.current) navRef.current(href); else window.location.assign(href); return true; }
         if (/^https?:/i.test(href) && (!view.editable || event.metaKey || event.ctrlKey)) { window.open(href, "_blank", "noopener"); return true; }
         return false;
       },
     },
   });
+  const edRef = useRef<TEditor | null>(null);
+  edRef.current = editor;
   useEffect(() => { if (editor) onReady?.(editor); }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { editor?.setEditable(editable); }, [editor, editable]);
   // v3 은 커서가 움직여도 다시 그리지 않는다 — 표 도구 · 서식 메뉴가 쓰는 상태만 따로 구독한다
@@ -171,8 +269,20 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
       table: e.isActive("table"), bold: e.isActive("bold"), italic: e.isActive("italic"), underline: e.isActive("underline"),
       strike: e.isActive("strike"), highlight: e.isActive("highlight"), code: e.isActive("code"), link: e.isActive("link"),
       h1: e.isActive("heading", { level: 1 }), h2: e.isActive("heading", { level: 2 }),
+      color: (e.getAttributes("textStyle").color as string | undefined) ?? "",
+      plusAt: plusPos(e),
     } : null,
   });
+  // 빈 줄 왼쪽 「+」 — 위치는 그려진 뒤 그 줄 높이에서 잰다
+  const [plusTop, setPlusTop] = useState<number | null>(null);
+  const plusAt = st?.plusAt ?? null;
+  useLayoutEffect(() => {
+    if (!editor || plusAt === null || !wrapRef.current) { setPlusTop(null); return; }
+    const dom = editor.view.nodeDOM(plusAt) as HTMLElement | null;
+    if (!dom?.getBoundingClientRect) { setPlusTop(null); return; }
+    const r = dom.getBoundingClientRect(), w = wrapRef.current.getBoundingClientRect();
+    setPlusTop(r.top - w.top + r.height / 2 - 13);
+  }, [editor, plusAt]);
   if (!editor || !st) return <div className="dc-prose dc-loading">불러오는 중</div>;
 
   const inTable = st.table;
@@ -188,7 +298,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
   );
 
   return (
-    <div className="dc-ed">
+    <div className="dc-ed" ref={wrapRef}>
       {editable && inTable && (
         <div className="dc-tbar" role="toolbar" aria-label="표 도구">
           <span>표</span>
@@ -201,7 +311,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
         </div>
       )}
       {editable && (
-        <BubbleMenu editor={editor} className="dc-bubble"
+        <BubbleMenu editor={editor} className="dc-bubble" appendTo={menuHost}
                     shouldShow={({ editor: e, from, to }) => from !== to && !e.isActive("codeBlock") && !e.isActive("image")}>
           {mk("B", st.bold, () => editor.chain().focus().toggleBold().run(), "굵게 (Ctrl+B)")}
           {mk("I", st.italic, () => editor.chain().focus().toggleItalic().run(), "기울임 (Ctrl+I)")}
@@ -211,9 +321,23 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
           {mk("<>", st.code, () => editor.chain().focus().toggleCode().run(), "코드")}
           {mk("링크", st.link, setLink, "링크 (주소 붙이기)")}
           <i className="sep" />
+          {COLORS.map((c) => (
+            <button key={c.v || "none"} type="button" className={`sw${st.color === c.v ? " on" : ""}`} title={`글자 색 · ${c.label}`} aria-label={`글자 색 ${c.label}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => (c.v ? editor.chain().focus().setColor(c.v).run() : editor.chain().focus().unsetColor().run())}>
+              <span style={{ background: c.v || "var(--bg)" }} />
+            </button>
+          ))}
+          <i className="sep" />
           {mk("H1", st.h1, () => editor.chain().focus().toggleHeading({ level: 1 }).run(), "제목 1")}
           {mk("H2", st.h2, () => editor.chain().focus().toggleHeading({ level: 2 }).run(), "제목 2")}
         </BubbleMenu>
+      )}
+      {editable && plusTop !== null && (
+        <div className="dc-plus" style={{ top: plusTop }}>
+          <button type="button" title="블록 넣기 (제목 · 표 · 이미지 · 데이터베이스 …)" aria-label="블록 넣기"
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => { touched.current = true; editor.chain().focus().insertContent("/").run(); }}>+</button>
+        </div>
       )}
       <EditorContent editor={editor} />
     </div>
