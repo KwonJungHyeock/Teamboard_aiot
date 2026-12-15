@@ -1,8 +1,11 @@
 // 회의 하나 — 읽기 · 항목 올리기 · 모두에게 띄우기(PATCH { present: 항목 번호 | null }). 읽을 때마다 「여기 있다」를 남긴다(열린 회의일 때만).
+// 연 사람 · 팀장: 이름 고치기(PATCH { title }) · 지우기(DELETE, 소프트) · 되살리기(PATCH { restore: true }).
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { jsonError } from "@/lib/api";
-import { addItem, getMeeting, heartbeat, MeetingError, setPresent } from "@/lib/meeting";
+import { isLeadUser } from "@/lib/task-permission";
+import { viaClaude } from "@/lib/claude-guard";
+import { addItem, deleteMeeting, getMeeting, heartbeat, MeetingError, renameMeeting, restoreMeeting, setPresent } from "@/lib/meeting";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,8 +45,28 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const id = idOf(params.id);
     if (!id) return new NextResponse(null, { status: 404 });
     const p = await request.json().catch(() => ({}));
+    if ("title" in p || p.restore === true) {
+      if (viaClaude(session)) return NextResponse.json({ error: "회의 이름 고치기 · 되살리기는 앱 화면에서 해 주세요." }, { status: 403 });
+      if (p.restore === true) await restoreMeeting(id, session.id, isLeadUser(session));
+      else await renameMeeting(id, session.id, isLeadUser(session), p.title);
+      return NextResponse.json({ ok: true });
+    }
     if (!("present" in p)) return NextResponse.json({ error: "할 수 없는 일입니다." }, { status: 400 });
     await setPresent(id, session.id, p.present);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    if (error instanceof MeetingError) return NextResponse.json({ error: error.message }, { status: error.status });
+    return jsonError(error);
+  }
+}
+
+export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
+  try {
+    const session = requireSession();
+    const id = idOf(params.id);
+    if (!id) return new NextResponse(null, { status: 404 });
+    if (viaClaude(session)) return NextResponse.json({ error: "회의 지우기는 앱 화면에서 해 주세요." }, { status: 403 });
+    await deleteMeeting(id, session.id, isLeadUser(session));
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof MeetingError) return NextResponse.json({ error: error.message }, { status: error.status });

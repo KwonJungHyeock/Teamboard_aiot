@@ -1,4 +1,5 @@
 // 회의록 내보내기 — PDF(브라우저 인쇄 → 「PDF로 저장」) · Word(.doc) · 텍스트(.txt).
+// 회의 화면의 「회의 기록 저장」 하나가 쓴다(2026-12 점검 — 저장 단추 · 인쇄 코드를 한 벌로).
 // 서버를 거치지 않는다: 화면이 이미 가진 회의 · 회의록 · (고르면) 내 메모로 문서를 만든다.
 // Word 는 HTML 문서를 .doc 로 내려받게 한다 — Word · 한글 · Google 문서가 그대로 연다.
 
@@ -10,7 +11,7 @@ export interface MinutesDoc {
   notes: string;             // 함께 쓴 회의록 본문
   agenda: { body: string; done: boolean }[];
   decisions: string[];
-  actions: { body: string; who: string; done: boolean }[];
+  actions: { body: string; who: string; done: boolean; due?: string }[];
   links: { body: string; url: string | null }[];
   memo?: string;             // 내 메모(고른 경우만)
   files?: { name: string; who: string; size: string }[];   // 올린 자료(고른 경우만)
@@ -34,7 +35,7 @@ export function minutesHtml(d: MinutesDoc, forWord = false): string {
     d.notes.trim() ? section("회의록", `<div class="notes">${esc(d.notes.trim())}</div>`) : "",
     section("안건", list(d.agenda.map((a) => `${a.done ? "✓ " : ""}${esc(a.body)}`))),
     section("결정 사항", list(d.decisions.map(esc))),
-    section("할 일", list(d.actions.map((a) => `${a.done ? "✓ " : ""}${esc(a.body)} <span class="w">— ${esc(a.who)}</span>`))),
+    section("할 일", list(d.actions.map((a) => `${a.done ? "✓ " : ""}${esc(a.body)} <span class="w">— ${esc(a.who)}${a.due ? ` · ${esc(a.due)}까지` : ""}</span>`))),
     d.files?.length ? section("자료", list(d.files.map((f) => `${esc(f.name)} <span class="w">— ${esc(f.who)} · ${esc(f.size)}</span>`))) : "",
     d.links.length ? section("링크", list(d.links.map((l) => (l.url ? `<a href="${esc(l.url)}">${esc(l.body)}</a>` : esc(l.body))))) : "",
     d.chat?.length ? section("채팅 기록", `<table class="chat">${d.chat.map((c) => `<tr><th>${esc(c.at)}</th><td><b>${esc(c.who)}</b> ${esc(c.body)}</td></tr>`).join("")}</table>`) : "",
@@ -66,7 +67,7 @@ export function minutesText(d: MinutesDoc): string {
   const block = (t: string, xs: string[]) => { L.push(`■ ${t}`, ...(xs.length ? xs.map((x) => `- ${x}`) : ["(없음)"]), ""); };
   block("안건", d.agenda.map((a) => `${a.done ? "[완료] " : ""}${a.body}`));
   block("결정 사항", d.decisions);
-  block("할 일", d.actions.map((a) => `${a.done ? "[완료] " : ""}${a.body} — ${a.who}`));
+  block("할 일", d.actions.map((a) => `${a.done ? "[완료] " : ""}${a.body} — ${a.who}${a.due ? ` · ${a.due}까지` : ""}`));
   if (d.files?.length) block("자료", d.files.map((f) => `${f.name} — ${f.who} · ${f.size}`));
   if (d.links.length) block("링크", d.links.map((l) => (l.url && l.url !== l.body ? `${l.body} (${l.url})` : l.body)));
   if (d.chat?.length) block("채팅 기록", d.chat.map((c) => `${c.at} ${c.who}: ${c.body}`));
@@ -81,9 +82,12 @@ function download(name: string, type: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-/** PDF — 새 창에 문서를 띄우고 인쇄 창을 연다(대상: 「PDF로 저장」). 팝업이 막히면 false */
-export function printMinutes(d: MinutesDoc): boolean {
-  const w = window.open("", "_blank");
+/**
+ * PDF — 새 창에 문서를 띄우고 인쇄 창을 연다(대상: 「PDF로 저장」). 팝업이 막히면 false.
+ * 문서를 만들기 전에 기다릴 일이 있으면 창을 먼저 열어 `w` 로 넘긴다(기다린 뒤에 열면 팝업이 막힌다).
+ */
+export function printMinutes(d: MinutesDoc, opened?: Window | null): boolean {
+  const w = opened ?? window.open("", "_blank");
   if (!w) return false;
   w.document.open();
   w.document.write(minutesHtml(d).replace("</body>", `<script>window.onload=()=>setTimeout(()=>window.print(),200)</script></body>`));
