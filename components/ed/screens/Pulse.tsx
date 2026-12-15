@@ -94,7 +94,7 @@ export default function Pulse() {
         <section className="lw w4" aria-label="오늘의 팀 미션">
           <h2>오늘 팀 미션</h2>
           <div className="lw-big"><Num v={String(P.todayContacts)} /><small> / {P.mission}명</small></div>
-          <div className="lw-pips" aria-hidden="true">{Array.from({ length: Math.min(P.mission, 20) }, (_, i) => <i key={i} className={i < P.todayContacts ? "on" : ""} style={{ animationDelay: `${i * 60}ms` }} />)}</div>
+          <div className="lw-pips" aria-hidden="true">{Array.from({ length: Math.min(P.mission, 20) }, (_, i) => <i key={i} className={i < P.todayContacts ? "on" : ""} />)}</div>
           <p className="lw-say">{ring >= 1 ? "달성! 내일도 이어 가면 연속 기록이 늘어요." : `${P.mission - P.todayContacts}명 남았어요. 아래 목록에서 결과만 눌러 주세요.`}</p>
           <div className="lw-foot">
             <div className="pu-week" aria-label="최근 7일 미션">

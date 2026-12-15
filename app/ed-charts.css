@@ -17,8 +17,6 @@
 .cx-gauge .tip { transform-box: view-box; transform-origin: 100px 100px; transition: transform .95s cubic-bezier(.22, 1, .36, 1); }
 .cx-gauge .tip .dot { fill: var(--g); stroke: var(--surface-solid, #fff); stroke-width: 2; }
 .cx-gauge .tip .halo { fill: var(--g); opacity: .18; }
-.cx-gauge.on .tip .halo { animation: cx-halo 2.4s ease-in-out 1s infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes cx-halo { 50% { opacity: .05; transform: scale(1.5); } }
 .cx-gauge > b { margin-top: -38px; font-size: 30px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); }
 .cx-gauge figcaption { margin-top: 8px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; font-size: 13.5px; font-weight: 700; color: var(--ink); }
 .cx-gauge small { font-size: 12px; color: var(--faint); line-height: 1.4; }
@@ -26,18 +24,21 @@
 /* 작은 추이선 */
 .cx-spark { display: block; width: 100%; height: 34px; overflow: visible; }
 .cx-spark .cx-line { stroke-width: 1.8; }
-@media (prefers-reduced-motion: no-preference) { .cx-spark { animation: cx-fade .8s ease .3s both; } }
 
-/* 그리기 효과: 선은 왼쪽부터 그려지고, 면은 스며들고, 막대는 아래서 자란다 */
+/* 그리기 효과: 선은 왼쪽부터 그려지고, 면은 스며들고, 막대는 아래서 자란다
+   (디자인 규칙: 무한 반복 없음 · fill-mode both/forwards 없음 — 끝 상태가 기본값이고 keyframes 는 from 만) */
+.cx-line.draw { stroke-dasharray: 1; stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .cx-line.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: cx-draw 1s cubic-bezier(.22, 1, .36, 1) forwards; }
-  .cx-area { opacity: 0; animation: cx-fade .8s ease .35s forwards; }
-  .cx-end { opacity: 0; animation: cx-fade .3s ease .9s forwards; }
-  .cx-bar { transform-box: fill-box; transform-origin: bottom; animation: cx-grow .7s cubic-bezier(.22, 1, .36, 1) both; }
-  .cx-brow i b, .pf-hbar i b, .pf-funnel i b, .lw-bar i { transform-origin: left; animation: cx-growx .8s cubic-bezier(.22, 1, .36, 1) both; }
+  .cx-line.draw { animation: cx-draw 1s cubic-bezier(.22, 1, .36, 1); }
+  .cx-area { animation: cx-fade-late 1.1s ease; }
+  .cx-end { animation: cx-fade-end 1.2s ease; }
+  .cx-spark { animation: cx-fade-late 1.1s ease; }
+  .cx-bar { transform-box: fill-box; transform-origin: bottom; animation: cx-grow .7s cubic-bezier(.22, 1, .36, 1); }
+  .cx-brow i b, .pf-hbar i b, .pf-funnel i b, .lw-bar i { transform-origin: left; animation: cx-growx .8s cubic-bezier(.22, 1, .36, 1); }
 }
-@keyframes cx-draw { to { stroke-dashoffset: 0; } }
-@keyframes cx-fade { to { opacity: 1; } }
+@keyframes cx-draw { from { stroke-dashoffset: 1; } }
+@keyframes cx-fade-late { 0%, 30% { opacity: 0; } }
+@keyframes cx-fade-end { 0%, 75% { opacity: 0; } }
 @keyframes cx-grow { from { transform: scaleY(0); } }
 @keyframes cx-growx { from { transform: scaleX(0); } }
 .cx-end { stroke: var(--surface-solid, #fff); stroke-width: 2; }

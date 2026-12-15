@@ -211,16 +211,10 @@ a.lw.link:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-lin
 }
 
 /* ── 세부 효과 ──────────────────────────────────────────────────── */
-/* 위젯이 위에서부터 차례로 떠오른다 */
+/* 위젯이 살짝 떠오르며 나타난다 (지연 · fill-mode 없이) */
 @media (prefers-reduced-motion: no-preference) {
-  .ed-page.lin :is(.lw, .pf-card, .pf-tile, .in-kpi, .cx-gauge, .pv-chart) { animation: lw-in .55s cubic-bezier(.22, 1, .36, 1) both; }
-  .ed-page.lin .pf-card.pv-top { animation: none; }
-  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(2) { animation-delay: .04s; }
-  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(3) { animation-delay: .08s; }
-  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(4) { animation-delay: .12s; }
-  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(5) { animation-delay: .16s; }
-  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(n+6) { animation-delay: .2s; }
-  .ed-page.lin .pf-card .in-kpi { animation: none; }
+  .ed-page.lin :is(.lw, .pf-card, .pf-tile, .in-kpi, .cx-gauge, .pv-chart) { animation: lw-in .5s cubic-bezier(.22, 1, .36, 1); }
+  .ed-page.lin .pf-card.pv-top, .ed-page.lin .pf-card .in-kpi { animation: none; }
 }
 @keyframes lw-in { from { opacity: 0; transform: translateY(8px); } }
 
@@ -238,7 +232,7 @@ a.lw.link:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-lin
 .lw-pips { display: flex; gap: 5px; flex-wrap: wrap; }
 .lw-pips i { width: 22px; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--ink2) 9%, transparent); }
 .lw-pips i.on { background: var(--green); }
-@media (prefers-reduced-motion: no-preference) { .lw-pips i.on { animation: lw-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; } }
+@media (prefers-reduced-motion: no-preference) { .lw-pips i.on { animation: lw-pop .5s cubic-bezier(.34, 1.56, .64, 1); } }
 @keyframes lw-pop { from { transform: scaleX(.2); opacity: 0; } }
 
 /* 게이지: 위젯 안 크기 */
