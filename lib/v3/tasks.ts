@@ -2,8 +2,90 @@
 //
 // 화면 안에 두지 않는 이유는 「오늘」과 같다: 검사기가 같은 함수를 못 부르면
 // 「화면이 자기가 그린 것을 그렸다」밖에 확인 못 한다.
-import { daysLate, weekEnd, STALE_DAYS, type TodayTask } from "./today";
 import type { AreaView } from "./category";
+
+// ── 옛 「오늘」 화면(lib/v3/today.ts)에서 옮겨 온 것 — 그 화면은 없어졌고 이것들만 남아 쓰인다 ──
+
+/** `/api/tasks` 가 주는 것 중 이 화면이 쓰는 칸만. */
+export interface TodayTask {
+  id: number;
+  title: string;
+  status: string;
+  dueDate: string | null;
+  assigneeName: string | null;
+  areaId: number | null;
+  completedAt: string | null;
+  parentTaskId: number | null;
+  /** 담당자 거르개가 쓴다 (051 §B). 이름이 아니라 **번호로** 거른다 — 동명이인. */
+  assigneeId: number | null;
+  /** 링크 미리보기가 여기서 URL 을 뽑는다 (051 §C). **본문은 안 고친다.** */
+  description: string;
+  /*
+   * ── 권한 두 칸 (066 §C-2) ────────────────────────────────────
+   * 목록과 CSV 가 **같은 함수**로 권한을 묻기 위해 행이 들고 다닌다
+   * (`lib/v3/list-query.ts` 의 `visibleTo`). SQL 이 이미 걸렀으므로 화면에서는
+   * 아무것도 안 걸러지는 것이 정상이다 — 그물이 비는 것이 정상이고
+   * 그물이 없는 것이 사고다.
+   */
+  visibility: string;
+  /** 개인 업무의 주인. 담당이 아니라 **만든 사람**이다 (025 §A2). */
+  createdById: number | null;
+  /**
+   * 달린 목표들 (067 §B-8). `/api/tasks` 가 **이미 주는 칸**이다 —
+   * 목표 상세가 업무를 따로 고르지 않고 이 목록에서 고르기 위해 들고 다닌다.
+   */
+  goalIds: number[];
+  /** 실효 진척(`taskProgress`). 되돌리기가 **원래 값**을 다시 보낼 때 쓴다 (073 §A) */
+  progress?: number;
+  /** 집계 대상 하위 수. 있으면 진척은 하위로 계산된다 — 손 값을 되돌릴 일이 없다 (073 §A) */
+  childCounted?: number;
+}
+
+/** 이번 주 일요일(KST). 오늘이 일요일이면 오늘이다. */
+export function weekEnd(today: string): string {
+  const d = new Date(`${today}T00:00:00Z`);
+  const dow = d.getUTCDay();                 // 0=일
+  d.setUTCDate(d.getUTCDate() + (dow === 0 ? 0 : 7 - dow));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * 「오래 밀린 일」의 경계. 이보다 더 지난 것은 오늘 할 일이 아니다.
+ *
+ * 지시자 정정(044 §A): 두 달 밀린 업무는 **오늘 할 일이 아니라 기한을 다시
+ * 정할 일**이다. 043 에서는 지난 것을 전부 「오늘 할 일」에 넣었고, 그러면
+ * 12건 중 11건이 코랄이 되어 **강조가 배경이 된다.**
+ */
+export const STALE_DAYS = 7;
+
+/**
+ * `due` 가 `today` 보다 **며칠 지났는가**. 안 지났으면 0 이하.
+ *
+ * 둘 다 `YYYY-MM-DD` 인 날짜값이라 UTC 자정으로 정규화해 빼면 **달력 날짜
+ * 차이**가 그대로 나온다. 밀리초를 나누는 것이 아니라 날짜를 세는 것이다.
+ */
+export function daysLate(due: string, today: string): number {
+  return Math.round(
+    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86400000
+  );
+}
+
+/**
+ * 타임스탬프를 **KST 달력 날짜**로. 글자를 잘라 쓰지 않는다.
+ *
+ * 처음엔 `completedAt.slice(0, 10)` 이었다. `/api/tasks` 는 UTC 로 주므로
+ * **KST 09:00 이전에 마친 업무가 「어제」로 읽혀 오늘 목록에서 사라졌다.**
+ * 검사기가 「오늘 마침 0행」으로 잡았다. 시각이 붙은 값을 날짜로 볼 때는
+ * 어느 시간대의 달력인지 정하고 봐야 한다.
+ */
+export function kstDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(ms));
+}
 
 /** 목록이 쓰는 칸. `/api/tasks` 가 주는 것 중 이만큼만. */
 export type TaskRow = TodayTask;
