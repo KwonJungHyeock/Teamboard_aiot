@@ -4,7 +4,7 @@
 //
 // 분류(우선순위 순): 수정 요청 있음 → 수정 필요 / 기한 지남 → 밀림 / 시작 전 → 할 일 / 나머지 → 진행 중.
 // 완료는 `완료` 토글을 켰을 때만 진행 중 타일 끝에 흐리게 붙는다.
-// 탭: 받은 일 = 담당이 나 / 맡긴 일 = 내가 만들고 담당이 남.
+// 탭: 내 일 = 담당이 나 / 맡긴 일 = 내가 만들고 담당이 남.
 // 체크리스트 = 하위 업무. 진척 막대는 하위 업무 완료 비율(없으면 진행 15% · 검토 90% 자리 표시).
 // 빠른 버튼(시작 · 완료 · 오늘로 · 검토 요청)은 마우스를 올리면 보이고, 터치 화면에서는 늘 보인다(2026-12 점검).
 // 완료 · 삭제 뒤에는 「되돌리기」(원래 상태로). 키보드 N = 새 업무 칸.
@@ -105,7 +105,7 @@ export default function MyTasks() {
   const lane = (k: Lane) => pool.filter((t) => laneOf(t, revOf.get(t.id), today) === k).sort(byDue);
   const over = lane("over"), fix = lane("fix"), doing = lane("doing"), todo = lane("todo"), done = lane("done");
   const alerts = [...over, ...fix];
-  // 받은 요청은 「받은 일」 탭에서만 — 「맡긴 일」은 내가 남에게 준 것이다
+  // 받은 요청은 「내 일」 탭에서만 — 「맡긴 일」은 내가 남에게 준 것이다
   const showReqs = tab === "mine" ? reqs : [];
   const openCount = pool.filter((t) => t.status !== "done").length;
   const tabCount = (k: Tab) => top.filter((t) => inTab(t, k) && t.status !== "done").length;
@@ -413,7 +413,7 @@ export default function MyTasks() {
           <div className="my-tabs" role="tablist">
             {(["mine", "delegated"] as Tab[]).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>
-                {k === "mine" ? "받은 일" : "맡긴 일"}<span className="tn">{ready ? tabCount(k) : ""}</span>
+                {k === "mine" ? "내 일" : "맡긴 일"}<span className="tn">{ready ? tabCount(k) : ""}</span>
               </button>
             ))}
           </div>
