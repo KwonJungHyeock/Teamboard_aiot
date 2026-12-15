@@ -60,10 +60,10 @@ export default function Consults() {
     downloadXlsx(`고객상담_${today}`, [{ name: "고객상담", rows, widths: [11, 7, 16, 15, 9, 48, 36, 7, 9, 11, 8, 9] }]);
   };
 
-  if (err) return <div className="ed-page cs"><h1 className="ed-h1">고객상담</h1><div className="ed-err">{err}</div></div>;
+  if (err) return <div className="ed-page cs lin"><h1 className="ed-h1">고객상담</h1><div className="ed-err">{err}</div></div>;
 
   return (
-    <div className="ed-page cs">
+    <div className="ed-page cs lin">
       <div className="cs-head">
         <h1 className="ed-h1">고객상담</h1>
         <Seg value={filter} onChange={setFilter}

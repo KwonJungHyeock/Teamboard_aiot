@@ -9,26 +9,79 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 export type Tone = "good" | "mid" | "bad" | "none";
 export const TONE_LABEL: Record<Tone, string> = { good: "좋음", mid: "주의", bad: "나쁨", none: "—" };
 
+// ── 숫자 올라가기 ──────────────────────────────────────────────────
+// 글자 속 첫 숫자(쉼표 · 소수 · 부호 포함)를 0에서 목표까지 0.9초 동안 올린다. 앞뒤 글자는 그대로.
+// 움직임 줄이기 설정이면 바로 최종값.
+const NUM_RE = /-?\d[\d,]*(\.\d+)?/;
+export function Num({ v, ms = 900 }: { v: string; ms?: number }) {
+  const [shown, setShown] = useState(v);
+  const prev = useRef<number | null>(null);
+  useEffect(() => {
+    const m = v.match(NUM_RE);
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!m || reduce) { setShown(v); return; }
+    const target = Number(m[0].replace(/,/g, "")), dec = m[1] ? m[1].length - 1 : 0, comma = m[0].includes(",") || Math.abs(target) >= 1000;
+    const from = prev.current ?? 0; prev.current = target;
+    if (from === target) { setShown(v); return; }
+    const fmt = (x: number) => (comma ? x.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : x.toFixed(dec));
+    const t0 = performance.now(); let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
+      setShown(v.replace(NUM_RE, fmt(from + (target - from) * e)));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [v, ms]);
+  return <>{shown}</>;
+}
+
 // ── 반원 게이지 ────────────────────────────────────────────────────
+// 눈금 41개가 왼쪽부터 차례로 켜지고, 끝점(빛나는 점)이 호를 따라 돈다. 목표 눈금은 길고 진하게.
+const TICKS = 41;
 export function Gauge({ label, value, display, sub, tone, marks }: {
   label: string; value: number | null; display: string; sub: string; tone: Tone;
   /** 0~1 위치에 눈금(목표 등) */
   marks?: { at: number; label: string }[];
 }) {
   const v = value === null ? 0 : Math.max(0, Math.min(1, value));
-  const pt = (f: number, r = 52) => { const a = Math.PI * (1 - f); return [64 + r * Math.cos(a), 64 - r * Math.sin(a)]; };
-  const [x, y] = pt(v);
+  const [on, setOn] = useState(false);
+  useEffect(() => { const r = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(r); }, []);
+  const at = (f: number, r: number) => { const a = Math.PI * (1 - f); return [100 + r * Math.cos(a), 100 - r * Math.sin(a)]; };
+  const lit = value === null ? -1 : Math.round(v * (TICKS - 1));
   return (
-    <figure className={`cx-gauge ${tone}`} aria-label={`${label} ${value === null ? "값 없음" : display} · ${TONE_LABEL[tone]}`}>
-      <svg viewBox="0 0 128 76" aria-hidden="true">
-        <path d="M12 64 A52 52 0 0 1 116 64" className="trk" />
-        {value !== null && v > 0.005 && <path d={`M12 64 A52 52 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} className="val" />}
-        {marks?.map((m) => { const [a, b] = pt(m.at, 61), [c, d] = pt(m.at, 43); return <line key={m.label} x1={a} y1={b} x2={c} y2={d} className="mk" />; })}
+    <figure className={`cx-gauge ${tone}${on ? " on" : ""}`} aria-label={`${label} ${value === null ? "값 없음" : display} · ${TONE_LABEL[tone]}`}>
+      <svg viewBox="0 0 200 112" aria-hidden="true">
+        {Array.from({ length: TICKS }, (_, i) => {
+          const f = i / (TICKS - 1), [x1, y1] = at(f, 70), [x2, y2] = at(f, 86);
+          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className={`tk${i <= lit ? " lit" : ""}`} style={{ transitionDelay: `${(i / TICKS) * 0.85}s` }} />;
+        })}
+        {marks?.map((m) => { const [a, b] = at(m.at, 62), [c, d] = at(m.at, 94); return <line key={m.label} x1={a} y1={b} x2={c} y2={d} className="mk"><title>{m.label}</title></line>; })}
+        {value !== null && (
+          <g className="tip" style={{ transform: `rotate(${on ? v * 180 : 0}deg)` }}>
+            <circle cx={22} cy={100} r={9} className="halo" /><circle cx={22} cy={100} r={4.5} className="dot" />
+          </g>
+        )}
       </svg>
-      <b>{display}</b>
+      <b><Num v={display} /></b>
       <figcaption><span>{label}</span>{value !== null && tone !== "none" && <em className={`cx-chip ${tone}`}>{TONE_LABEL[tone]}</em>}</figcaption>
       <small>{sub}</small>
     </figure>
+  );
+}
+
+// ── 작은 추이선 (숫자 위젯 아래) ─────────────────────────────────────
+export function Spark({ values, color = 1 }: { values: number[]; color?: 1 | 2 | 3 | 4 }) {
+  const id = useId().replace(/:/g, "");
+  if (values.length < 2) return null;
+  const max = Math.max(1e-9, ...values), W = 120, H = 32;
+  const pts = values.map((x, i) => `${((i / (values.length - 1)) * W).toFixed(1)},${(H - 3 - (x / max) * (H - 6)).toFixed(1)}`);
+  return (
+    <svg className="cx-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id={`${id}s`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" className={`cx-s${color}`} stopOpacity=".25" /><stop offset="1" className={`cx-s${color}`} stopOpacity="0" /></linearGradient></defs>
+      <path d={`M0,${H} L${pts.join(" L")} L${W},${H} Z`} fill={`url(#${id}s)`} />
+      <polyline points={pts.join(" ")} className={`cx-line cx-k${color}`} />
+    </svg>
   );
 }
 /** 값 → 상태. good 기준이 bad 보다 크면 「높을수록 좋음」 */
@@ -120,8 +173,9 @@ export function Chart({ labels, series, kind = "line", height = 180, fmt = (v) =
           if (!pts.length) return null;
           return (
             <g key={k}>
-              {s.area && <path d={`M${xAt(0)},${T + ih} L${pts.join(" L")} L${xAt(s.values.length - 1)},${T + ih} Z`} fill={`url(#${id}g${k})`} />}
-              <polyline points={pts.join(" ")} className={`cx-line cx-k${s.color ?? k + 1}${s.dashed ? " dash" : ""}`} />
+              {s.area && <path key={`a${s.name}`} className="cx-area" d={`M${xAt(0)},${T + ih} L${pts.join(" L")} L${xAt(s.values.length - 1)},${T + ih} Z`} fill={`url(#${id}g${k})`} />}
+              <polyline key={`${s.name}${s.values.length}`} points={pts.join(" ")} pathLength={s.dashed ? undefined : 1} className={`cx-line cx-k${s.color ?? k + 1}${s.dashed ? " dash" : " draw"}`} />
+              {!s.dashed && <circle key={`e${s.name}`} cx={xAt(s.values.length - 1)} cy={yAt(s.values[s.values.length - 1])} r={3.5} className={`cx-end cx-f${s.color ?? k + 1}`} />}
             </g>
           );
         })}

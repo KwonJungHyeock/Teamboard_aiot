@@ -12,7 +12,7 @@ import {
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 import { api, Drawer, Modal, Seg, useToast } from "../ui";
-import { Term } from "../charts";
+import { Chart, Num, Term } from "../charts";
 import { GLOSS } from "@/lib/platform-glossary";
 import { Glossary } from "../platform-help";
 
@@ -80,8 +80,8 @@ export default function Platform() {
     void load();
   };
 
-  if (err) return <div className="ed-page pf"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-err">{err}</div></div>;
-  if (!v) return <div className="ed-page pf"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-empty">불러오는 중</div></div>;
+  if (err) return <div className="ed-page pf lin"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-err">{err}</div></div>;
+  if (!v) return <div className="ed-page pf lin"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-empty">불러오는 중</div></div>;
 
   const adminBar = v.me.admin && (
     <div className="pf-admin">
@@ -97,7 +97,7 @@ export default function Platform() {
 
   if (!v.latest) {
     return (
-      <div className="ed-page pf">
+      <div className="ed-page pf lin">
         <div className="pf-head"><h1 className="ed-h1">회원 · 이용</h1><span className="pf-sp" />{adminBar}</div>
         <div className="pf-empty">
           <b>아직 받은 플랫폼 데이터가 없습니다.</b>
@@ -116,7 +116,7 @@ export default function Platform() {
   const now = Date.parse(v.latest.takenAt);
   const staleDays = Math.floor((Date.now() - now) / DAY);
   return (
-    <div className="ed-page pf">
+    <div className="ed-page pf lin">
       <div className="pf-head">
         <h1 className="ed-h1">회원 · 이용</h1>
         <span className="pf-when" title={`받은 때 ${mdhm(v.latest.receivedAt)}${v.latest.receivedBy ? ` · ${v.latest.receivedBy}` : ""}`}>
@@ -206,9 +206,11 @@ const TierChip = ({ t, score }: { t: ClassTier; score?: number }) => (
 );
 const StateChip = ({ s }: { s: PassState }) => <span className={`pf-st ${s}`}>{PASS_STATE_LABEL[s]}</span>;
 
+type Trend = "signups" | "active" | "passes";
 // ── 한눈에 ───────────────────────────────────────────────────────
 function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => void }) {
   const { people, score } = useDerived(v, now);
+  const [trend, setTrend] = useState<Trend>("signups");
   const T = useMemo(() => summarize(v, v.cfg, now), [v, now]);
   // 지난 수집과 비교 — 저장된 숫자는 내부 계정을 뺀 것이라 뺄 때만 견준다
   const P = v.cfg === v.internal ? v.prev?.totals : undefined;
@@ -248,41 +250,50 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
   for (const p of v.passes) if (passLive(passState(p, now))) passHolders.set(p.kitId, (passHolders.get(p.kitId) ?? new Set()).add(p.userId));
   const kits = v.kits.filter((k) => k.sAll > 0 || passHolders.has(k.id)).sort((a, b) => b.s30 - a.s30 || (passHolders.get(b.id)?.size ?? 0) - (passHolders.get(a.id)?.size ?? 0));
 
-  const tile = (label: string, val: number, sub: React.ReactNode, onClick?: () => void, d?: React.ReactNode, warn?: boolean) => {
+  // 숫자 줄: 앞 셋은 누르면 아래 그래프가 바뀌고(Plausible 방식), 뒤 셋은 해당 목록으로 간다
+  const tile = (label: string, val: number, sub: React.ReactNode, opt: { pick?: Trend; go?: Tab; d?: React.ReactNode; warn?: boolean }) => {
     const g = GLOSS.find((x) => x.term === label);
+    const act = opt.pick ? () => setTrend(opt.pick!) : opt.go ? () => onTab(opt.go!) : undefined;
     return (
-      <div className={`pf-tile${warn ? " warn" : ""}${onClick ? " link" : ""}`} onClick={onClick} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined}
-           onKeyDown={(e) => { if (onClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } }}>
-        <span>{g ? <Term term={label} plain={g.plain} src={g.src} /> : label}</span><b>{n(val)}{d}</b><small>{sub}</small>
+      <div className={`pf-tile link${opt.warn ? " warn" : ""}${opt.pick && trend === opt.pick ? " on" : ""}`} onClick={act} role="button" tabIndex={0}
+           aria-pressed={opt.pick ? trend === opt.pick : undefined}
+           onKeyDown={(e) => { if (act && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); act(); } }}>
+        <span>{g ? <Term term={label} plain={g.plain} src={g.src} /> : label}{opt.go && <i className="pv-go">↗</i>}</span><b><Num v={n(val)} />{opt.d}</b><small>{sub}</small>
       </div>
     );
   };
+  const day = (d: string) => `${d.slice(5, 7)}.${d.slice(8, 10)}`;
+  const TR: Record<Trend, { title: string; sub: string; labels: string[]; values: number[]; kind: "line" | "bar"; go: Tab; goLabel: string }> = {
+    signups: { title: "주별 가입", sub: "최근 16주 · 내부 계정 뺌", labels: weeks.map((w) => w.label), values: weeks.map((w) => w.v), kind: "bar", go: "people", goLabel: "회원 목록" },
+    active: { title: "하루 접속자", sub: "최근 30일 · 내부 계정 포함", labels: last30.map((d) => day(d.d)), values: last30.map((d) => d.active), kind: "line", go: "people", goLabel: "회원 목록" },
+    passes: { title: "하루 이용권 지급", sub: "최근 30일 · 내부 계정 포함", labels: last30.map((d) => day(d.d)), values: last30.map((d) => d.passes), kind: "line", go: "passes", goLabel: "이용권 목록" },
+  };
+  const G = TR[trend];
   return (
     <>
-      <div className="pf-tiles">
-        {tile("가입 회원", T.users, `최근 7일 +${T.signups7}명`, () => onTab("people"), <Delta now={T.users} prev={P?.users} />)}
-        {tile("최근 7일 접속", T.active7, `30일 ${n(T.active30)}명`, () => onTab("people"), <Delta now={T.active7} prev={P?.active7} />)}
-        {tile("이용 중 이용권", T.passLive, `유료 ${n(T.paidLive)}`, () => onTab("passes"), <Delta now={T.passLive} prev={P?.passLive} />)}
-        {tile("2주 안 만료", T.soon, "연장 연락 대상", () => onTab("passes"), undefined, T.soon > 0)}
-        {tile("받고 시작 안 함", T.before, "시작 기한 안내 대상", () => onTab("passes"), undefined, T.before > 0)}
-        {tile("활발한 회원", T.hot, drop ? `지난주보다 떨어진 회원 ${drop}명` : "활성지수 60 이상", () => onTab("people"), <Delta now={T.hot} prev={P?.hot} />)}
-      </div>
+      <section className="pf-card pv-top" aria-label="숫자와 추이">
+        <div className="pf-tiles">
+          {tile("가입 회원", T.users, `최근 7일 +${T.signups7}명`, { pick: "signups", d: <Delta now={T.users} prev={P?.users} /> })}
+          {tile("최근 7일 접속", T.active7, `30일 ${n(T.active30)}명`, { pick: "active", d: <Delta now={T.active7} prev={P?.active7} /> })}
+          {tile("이용 중 이용권", T.passLive, `유료 ${n(T.paidLive)}`, { pick: "passes", d: <Delta now={T.passLive} prev={P?.passLive} /> })}
+          {tile("2주 안 만료", T.soon, "연장 연락 대상", { go: "passes", warn: T.soon > 0 })}
+          {tile("받고 시작 안 함", T.before, "시작 기한 안내 대상", { go: "passes", warn: T.before > 0 })}
+          {tile("활발한 회원", T.hot, drop ? `지난주보다 떨어진 회원 ${drop}명` : "활성지수 60 이상", { go: "people", d: <Delta now={T.hot} prev={P?.hot} /> })}
+        </div>
+        <div className="pv-chart">
+          <div className="pv-chart-h"><h2>{G.title}</h2><small>{G.sub}</small>
+            <button type="button" className="ed-btn sm gh" onClick={() => onTab(G.go)}>{G.goLabel} 보기</button></div>
+          <Chart labels={G.labels} kind={G.kind} height={220} ariaLabel={`${G.title} ${G.sub}`} series={[{ name: G.title, values: G.values, area: true }]} />
+        </div>
+      </section>
 
       <div className="pf-grid">
-        <section className="pf-card wide">
-          <h2>주별 가입 <small>최근 16주</small></h2>
-          <Bars data={weeks} unit="명" />
-        </section>
-        <section className="pf-card">
-          <h2>하루 접속자 <small>최근 30일 · 내부 계정 포함</small></h2>
-          <Bars data={last30.map((d) => ({ k: d.d, label: `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`, v: d.active }))} unit="명" h={100} />
-        </section>
         <section className="pf-card">
           <h2>하루 수업 <small>최근 30일 · 내부 계정 포함</small></h2>
-          <Bars data={last30.map((d) => ({ k: d.d, label: `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`, v: d.sessions, tip: `${d.d.slice(5, 7)}.${d.d.slice(8, 10)} · 수업 ${d.sessions}회 · 교사 ${d.teachers}명` }))} unit="회" h={100} />
+          <Chart labels={last30.map((d) => day(d.d))} kind="bar" height={170} ariaLabel="하루 수업 최근 30일" series={[{ name: "수업", values: last30.map((d) => d.sessions) }]} />
         </section>
         <section className="pf-card">
-          <h2>이용 흐름</h2>
+          <h2>이용 흐름 <small>가입한 회원이 어디까지 왔나</small></h2>
           <div className="pf-funnel">
             {funnel.map((f, i) => (
               <div key={f.label}>
@@ -296,7 +307,9 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
         <section className="pf-card">
           <h2>가입 유형</h2>
           <HBars rows={types} />
-          <h2 className="mt">로그인 방식</h2>
+        </section>
+        <section className="pf-card">
+          <h2>로그인 방식</h2>
           <HBars rows={methods} />
         </section>
         <section className="pf-card wide">

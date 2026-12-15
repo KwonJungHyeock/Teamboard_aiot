@@ -4,7 +4,7 @@
 //   비용: Vercel 자동 + 관리자가 넣는 고정비(AWS 등) / 매출: 판매 이용권 × 관리자가 넣는 플랜 가격
 //   계산은 lib/platform-calc.ts 한 곳 — 숫자 옆 「?」에 어떻게 셌는지 적는다
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bars, Chart, Gauge, Split, toneOf } from "../charts";
+import { Bars, Chart, Gauge, Num, Split, toneOf } from "../charts";
 import { computeUnit, costAt, type Unit } from "@/lib/platform-unit";
 import { compute, type Calc, type CalcInput, type CostData, type FixedCost, type PriceRow, type Settings, type Targets, type WebProj } from "@/lib/platform-calc";
 import { readXlsx } from "@/lib/ed/xlsx-read";
@@ -60,11 +60,11 @@ export default function Insights() {
   const calc = useMemo<Calc | null>(() => (input ? compute(input) : null), [input]);
   const unit = useMemo<Unit | null>(() => (input && calc ? computeUnit(input, calc, web) : null), [input, calc, web]);
 
-  if (err) return <div className="ed-page pf"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-empty">계산하는 중</div></div>;
+  if (err) return <div className="ed-page pf lin"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-err">{err}</div></div>;
+  if (!raw || !ins) return <div className="ed-page pf lin"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-empty">계산하는 중</div></div>;
   if (!raw.latest || !calc) {
     return (
-      <div className="ed-page pf">
+      <div className="ed-page pf lin">
         <h1 className="ed-h1">비용 · 매출 분석</h1>
         <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>「플랫폼 데이터」에 데이터가 들어오면 비용 · 매출 · 활성지수를 계산해 여기에 보여 줍니다.</p></div>
       </div>
@@ -74,7 +74,7 @@ export default function Insights() {
   const U: Unit | null = unit;
   const needPrices = R.unpriced.length > 0 || (Object.keys(ins.settings.prices).length === 0 && !(ins.settings.priceRows ?? []).length);
   return (
-    <div className="ed-page pf in">
+    <div className="ed-page pf in lin">
       <div className="pf-head">
         <h1 className="ed-h1">비용 · 매출 분석</h1>
         <span className="pf-when">플랫폼 {kst(raw.latest.takenAt)} 기준{ins.cost.fetchedAt ? ` · Vercel 비용 ${kst(ins.cost.fetchedAt)}` : ""} · 매일 새벽 4시 갱신</span>
@@ -238,7 +238,7 @@ export default function Insights() {
 
 // ── 그림 조각 ──────────────────────────────────────────────────────
 const Kpi = ({ label, v, how, tone }: { label: string; v: string; how: string; tone?: "good" | "bad" }) => (
-  <div className={`in-kpi${tone ? ` ${tone}` : ""}`} title={how}><span>{label}</span><b>{v}</b><small>{how}</small></div>
+  <div className={`in-kpi${tone ? ` ${tone}` : ""}`} title={how}><span>{label}</span><b><Num v={v} /></b><small>{how}</small></div>
 );
 const Step = ({ k, v, note, strong }: { k: string; v: string; note?: string; strong?: boolean }) => (
   <div className={`in-step${strong ? " strong" : ""}`}><span>{k}</span><b>{v}</b>{note && <small>{note}</small>}</div>

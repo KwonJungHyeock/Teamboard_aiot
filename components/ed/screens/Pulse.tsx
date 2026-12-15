@@ -11,6 +11,7 @@ import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/pl
 import { api, Modal, useToast } from "../ui";
 import { Glossary } from "../platform-help";
 import { RequestUpload } from "../request-upload";
+import { Chart, Num, Spark } from "../charts";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -22,6 +23,16 @@ const RESULTS: { v: string; label: string }[] = [
   { v: "done", label: "연락함" }, { v: "noanswer", label: "부재" }, { v: "interested", label: "관심 있음" }, { v: "bought", label: "구매함" }, { v: "declined", label: "거절" },
 ];
 const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}원`;
+// 숫자 줄에서 누르면 아래 그래프가 그 숫자의 하루 추이로 바뀐다
+type TrendKey = "signups" | "active" | "sessions" | "passes";
+type Calc = ReturnType<typeof compute>;
+const sum30 = (d: PfDay[], f: TrendKey) => d.slice(-30).reduce((a, x) => a + x[f], 0);
+const TREND: { key: TrendKey; field: TrendKey; label: string; title: string; value: (c: Calc, d: PfDay[]) => string; sub: (c: Calc) => string }[] = [
+  { key: "signups", field: "signups", label: "회원", title: "하루 가입", value: (c) => `${c.people.toLocaleString()}명`, sub: () => "내부 계정 뺌" },
+  { key: "active", field: "active", label: "최근 7일 접속", title: "하루 접속자", value: (c) => `${c.active7}명`, sub: (c) => `회원의 ${Math.round((c.active7 / Math.max(1, c.people)) * 100)}%` },
+  { key: "sessions", field: "sessions", label: "30일 수업", title: "하루 수업", value: (_c, d) => `${sum30(d, "sessions").toLocaleString()}회`, sub: () => "수업을 연 횟수" },
+  { key: "passes", field: "passes", label: "유료 이용 중", title: "하루 이용권 지급", value: (c) => `${c.paidUsers}명`, sub: (c) => `회원의 ${Math.round(c.gauges.paidRate * 100)}%` },
+];
 const kst = (iso: string) => { const s = new Date(Date.parse(iso) + 9 * 3_600_000).toISOString(); return `${s.slice(5, 7)}.${s.slice(8, 10)} ${s.slice(11, 16)}`; };
 
 export default function Pulse() {
@@ -31,6 +42,7 @@ export default function Pulse() {
   const [err, setErr] = useState("");
   const [goalOpen, setGoalOpen] = useState(false);
   const [party, setParty] = useState(0);
+  const [trend, setTrend] = useState<TrendKey>("signups");
   const [toast, show] = useToast();
   const load = useCallback(async () => {
     try {
@@ -48,13 +60,15 @@ export default function Pulse() {
   const C = useMemo(() => (input ? compute(input) : null), [input]);
   const P = useMemo(() => (input && C ? computePulse(input, C, cs) : null), [input, C, cs]);
 
-  if (err) return <div className="ed-page pf pu"><h1 className="ed-h1">요약</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf pu"><h1 className="ed-h1">요약</h1><div className="ed-empty">불러오는 중</div></div>;
+  if (err) return <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1><div className="ed-err">{err}</div></div>;
+  if (!raw || !ins) return <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1><div className="ed-empty">불러오는 중</div></div>;
   if (!raw.latest || !C || !P) return (
-    <div className="ed-page pf pu"><h1 className="ed-h1">요약</h1>
+    <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1>
       <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>매일 새벽 4시 플랫폼 수집기가 보내면 여기에 오늘의 목표와 연락할 회원이 나타납니다.</p></div></div>
   );
   const canAct = raw.me.canConsult;
+  const last30 = raw.daily.slice(-30);
+  const T = TREND.find((t) => t.key === trend) ?? TREND[0];
   const ring = Math.min(1, P.todayContacts / Math.max(1, P.mission));
   const stale = Math.floor((Date.now() - Date.parse(raw.latest.takenAt)) / 86_400_000);
   const onLogged = (wasBelow: boolean, nowCount: number) => {
@@ -63,7 +77,7 @@ export default function Pulse() {
   };
 
   return (
-    <div className="ed-page pf pu">
+    <div className="ed-page pf pu lin">
       <div className="pf-head">
         <h1 className="ed-h1">요약</h1>
         <span className={`pf-when${stale >= 2 ? " warn" : ""}`}>{kst(raw.latest.takenAt)} 기준 · {raw.latest.source === "collector" ? "수집기 정상" : "올린 파일"} · 매일 새벽 4시 갱신{stale >= 2 ? ` · ${stale}일 지남` : ""}</span>
@@ -75,81 +89,95 @@ export default function Pulse() {
         <RequestUpload big kits={raw.kits} internal={raw.internal} onDone={(t) => { show(t); void load(); }} />
       )}
 
-      <div className="pu-hero">
-        <section className="pu-mission" aria-label="오늘의 팀 미션">
-          <svg viewBox="0 0 120 120" className="pu-ring" aria-hidden="true">
-            <circle cx="60" cy="60" r="50" className="trk" />
-            <circle cx="60" cy="60" r="50" className={`val${ring >= 1 ? " done" : ""}`} strokeDasharray={`${ring * 314} 314`} transform="rotate(-90 60 60)" />
-          </svg>
-          <div className="pu-ring-in"><b>{P.todayContacts}<small>/{P.mission}</small></b><span>오늘 연락</span></div>
-          <div className="pu-mtext">
-            <h2>{ring >= 1 ? "오늘 팀 미션 달성!" : `오늘 팀 미션: 회원 ${P.mission}명 연락`}</h2>
-            <p>{ring >= 1 ? "내일도 이어 가면 연속 기록이 늘어요." : `${P.mission - P.todayContacts}명 남았어요. 아래 「오늘 연락할 회원」에서 결과만 눌러 주세요.`}</p>
-            <div className="pu-streak"><b>🔥 {P.streak}일 연속</b><small>최고 {P.best}일 · 주말은 쉬어도 끊기지 않아요</small></div>
+      {/* Linear Insights 결: 위젯 하나 = 질문 하나 · 큰 제목 · 큰 숫자 · 표는 칸 선 · 색은 상태에만 */}
+      <div className="lw-grid">
+        <section className="lw w4" aria-label="오늘의 팀 미션">
+          <h2>오늘 팀 미션</h2>
+          <div className="lw-big"><Num v={String(P.todayContacts)} /><small> / {P.mission}명</small></div>
+          <div className="lw-pips" aria-hidden="true">{Array.from({ length: Math.min(P.mission, 20) }, (_, i) => <i key={i} className={i < P.todayContacts ? "on" : ""} />)}</div>
+          <p className="lw-say">{ring >= 1 ? "달성! 내일도 이어 가면 연속 기록이 늘어요." : `${P.mission - P.todayContacts}명 남았어요. 아래 목록에서 결과만 눌러 주세요.`}</p>
+          <div className="lw-foot">
             <div className="pu-week" aria-label="최근 7일 미션">
               {P.week.map((w) => <span key={w.d} className={w.hit ? "hit" : w.n ? "part" : ""} title={`${w.d.slice(5)} · ${w.n}건`}><i />{["일", "월", "화", "수", "목", "금", "토"][new Date(`${w.d}T00:00:00Z`).getUTCDay()]}</span>)}
             </div>
+            <small>🔥 {P.streak}일 연속 · 최고 {P.best}일</small>
           </div>
         </section>
 
-        <section className="pu-goals" aria-label="이번 달 팀 목표">
-          <div className="pu-goals-h"><h2>이번 달 팀 목표</h2><small>{P.day}일째 · {P.left}일 남음</small>
-            {ins.admin && <button type="button" className="ed-btn sm" onClick={() => setGoalOpen(true)}>목표 정하기</button>}</div>
+        <section className="lw w8" aria-label="이번 달 팀 목표">
+          <h2>이번 달 팀 목표 <small>{P.day}일째 · {P.left}일 남음</small>
+            {ins.admin && <button type="button" className="ed-btn sm gh" onClick={() => setGoalOpen(true)}>목표 정하기</button>}</h2>
           {P.goals.length === 0 ? (
-            <div className="pu-nogoal">아직 월 목표가 없어요. {ins.admin ? "「목표 정하기」에서 새 가입 · 무료권 시작 · 유료 이용권 · 매출 목표를 정하면 하루 몫과 앞섬/뒤처짐이 보여요." : "관리자가 목표를 정하면 여기에 나타나요."}</div>
-          ) : P.goals.map((g) => {
-            const f = (v: number) => (g.money ? won(v) : `${Math.round(v).toLocaleString()}${g.unit}`);
-            const pctDone = Math.min(1, g.done / g.goal), pctPace = Math.min(1, g.pace / g.goal);
-            return (
-              <div key={g.key} className={`pu-goal ${g.done >= g.goal ? "win" : g.ahead ? "ahead" : "behind"}`}>
-                <div className="t"><b>{g.label}</b><span>{f(g.done)} <small>/ {f(g.goal)}</small></span>
-                  <em className={`cx-chip ${g.done >= g.goal ? "good" : g.ahead ? "good" : "mid"}`}>{g.done >= g.goal ? "달성" : g.ahead ? "앞섬" : "뒤처짐"}</em></div>
-                <div className="bar"><i style={{ width: `${pctDone * 100}%` }} /><s style={{ left: `${pctPace * 100}%` }} title={`오늘까지 페이스 ${f(g.pace)}`} /></div>
-                <small>{g.done >= g.goal ? "이번 달 목표를 채웠어요 🎉" : `오늘 몫 ${f(Math.ceil(g.todayNeed))} · 오늘 ${f(g.today)} · 페이스 ${f(g.pace)}`}</small>
-              </div>
-            );
-          })}
-        </section>
-      </div>
-
-      <section className="pu-lines" aria-label="지금 상황">
-        {P.lines.map((l) => <p key={l.text} className={l.tone}><i />{l.text}</p>)}
-      </section>
-
-      <div className="pu-kpis">
-        <Link href="/v3/platform" className="in-kpi"><span>회원</span><b>{C.people.toLocaleString()}명</b><small>내부 계정 뺌 · 7일 접속 {C.active7}명</small></Link>
-        <Link href="/v3/platform" className="in-kpi"><span>유료 이용 중</span><b>{C.paidUsers}명</b><small>회원의 {Math.round(C.gauges.paidRate * 100)}%</small></Link>
-        <Link href="/v3/insights" className="in-kpi"><span>한 달 운영비</span><b>{won(C.cost.month)}</b><small>회원 1명당 {won(C.cost.perActive)}</small></Link>
-        <Link href="/v3/insights" className="in-kpi"><span>최근 30일 매출</span><b>{won(C.revenue.r30)}</b><small>{C.revenue.r30 ? `원가율 ${Math.round((C.cost.month / C.revenue.r30) * 100)}%` : "확인된 판매 없음"}</small></Link>
-      </div>
-
-      <section className="pf-card pu-acts">
-        <h2>오늘 연락할 회원 <small>{P.acts.length}명 · 결과를 누르면 팀 미션에 더해져요{canAct ? "" : " · 보기 전용 계정은 기록할 수 없어요"}</small></h2>
-        {P.acts.length === 0 ? <div className="ed-empty">지금은 연락할 회원이 없어요 👍</div> : (
-          (Object.keys(ACT_LABEL) as ActKind[]).filter((k) => P.acts.some((a) => a.kind === k)).map((k) => (
-            <div key={k} className="pu-group">
-              <h3>{ACT_LABEL[k].title} <small>{ACT_LABEL[k].why} · 이렇게: {ACT_LABEL[k].say}</small></h3>
-              {P.acts.filter((a) => a.kind === k).map((a) => <ActRow key={`${a.kind}${a.pid}`} a={a} canAct={canAct} before={P.todayContacts} onDone={onLogged} onErr={show} />)}
+            <p className="lw-say">아직 월 목표가 없어요. {ins.admin ? "「목표 정하기」에서 정하면 하루 몫과 앞섬/뒤처짐이 보여요." : "관리자가 목표를 정하면 여기에 나타나요."}</p>
+          ) : (
+            <div className="lw-table goals">
+              <div className="hd"><span>목표</span><span>지금 / 목표</span><span>이번 달 진행</span><span>오늘 몫</span></div>
+              {P.goals.map((g) => {
+                const f = (v: number) => (g.money ? won(v) : `${Math.round(v).toLocaleString()}${g.unit}`);
+                const st = g.done >= g.goal ? "win" : g.ahead ? "ahead" : "behind";
+                return (
+                  <div key={g.key} className={st}>
+                    <span><i className={`lw-dot ${st}`} />{g.label}</span>
+                    <span className="num"><b>{f(g.done)}</b> / {f(g.goal)}</span>
+                    <span className="lw-bar" title={`오늘까지 페이스 ${f(g.pace)}`}><em><i style={{ width: `${Math.min(1, g.done / g.goal) * 100}%` }} /><s style={{ left: `${Math.min(1, g.pace / g.goal) * 100}%` }} /></em></span>
+                    <span className="num">{g.done >= g.goal ? "달성 🎉" : f(Math.ceil(g.todayNeed))}</span>
+                  </div>
+                );
+              })}
             </div>
-          ))
-        )}
-      </section>
+          )}
+        </section>
 
-      <div className="pf-grid">
-        <section className="pf-card">
+        <section className="lw w8" aria-label="추이">
+          <h2>{T.title} <small>최근 30일 · 내부 계정 포함</small>
+            <span className="lw-tabs" role="tablist">
+              {TREND.map((t) => <button key={t.key} type="button" role="tab" aria-selected={trend === t.key} className={trend === t.key ? "on" : ""} onClick={() => setTrend(t.key)}>{t.label}</button>)}
+            </span>
+          </h2>
+          <Chart labels={last30.map((d) => `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`)} height={240} ariaLabel={`${T.title} 최근 30일`}
+                 series={[{ name: T.title, values: last30.map((d) => d[T.field]), area: true }]} fmt={(v) => `${Math.round(v).toLocaleString("ko-KR")}`} />
+        </section>
+
+        <section className="lw w4" aria-label="지금 상황">
+          <h2>지금 상황</h2>
+          <div className="lw-lines">
+            {P.lines.map((l) => <p key={l.text}><i className={`lw-dot ${l.tone}`} />{l.text}</p>)}
+          </div>
+        </section>
+
+        {TREND.map((t) => (
+          <section key={t.key} className="lw w3 stat">
+            <h2>{t.label}</h2><div className="lw-big"><Num v={t.value(C, raw.daily)} /></div><small>{t.sub(C)}</small>
+            <Spark values={last30.map((d) => d[t.field])} />
+          </section>
+        ))}
+        <Link href="/v3/insights" className="lw w6 stat link"><h2>한 달 운영비 <i>↗</i></h2><div className="lw-big"><Num v={won(C.cost.month)} /></div><small>회원 1명당 {won(C.cost.perActive)}</small></Link>
+        <Link href="/v3/insights" className="lw w6 stat link"><h2>최근 30일 매출 <i>↗</i></h2><div className="lw-big"><Num v={won(C.revenue.r30)} /></div><small>{C.revenue.r30 ? `원가율 ${Math.round((C.cost.month / C.revenue.r30) * 100)}%` : "확인된 판매 없음"}</small></Link>
+
+        <section className="lw w12 pu-acts" aria-label="오늘 연락할 회원">
+          <h2>오늘 연락할 회원 <small>{P.acts.length}명 · 결과를 누르면 팀 미션에 더해져요{canAct ? "" : " · 보기 전용 계정은 기록할 수 없어요"}</small></h2>
+          {P.acts.length === 0 ? <p className="lw-say">지금은 연락할 회원이 없어요 👍</p> : (
+            (Object.keys(ACT_LABEL) as ActKind[]).filter((k) => P.acts.some((a) => a.kind === k)).map((k) => (
+              <div key={k} className="pu-group">
+                <h3>{ACT_LABEL[k].title} <small>{ACT_LABEL[k].why} · 이렇게: {ACT_LABEL[k].say}</small></h3>
+                {P.acts.filter((a) => a.kind === k).map((a) => <ActRow key={`${a.kind}${a.pid}`} a={a} canAct={canAct} before={P.todayContacts} onDone={onLogged} onErr={show} />)}
+              </div>
+            ))
+          )}
+        </section>
+
+        <section className="lw w6" aria-label="배지">
           <h2>배지 <small>팀이 함께 모아요</small></h2>
           <div className="pu-badges">
             {P.badges.map((b) => <div key={b.key} className={b.got ? "got" : ""} title={b.got ? "획득" : b.hint}><i>{b.icon}</i><b>{b.label}</b><small>{b.got ? "획득!" : b.hint}</small></div>)}
           </div>
         </section>
-        <section className="pf-card">
+        <section className="lw w6" aria-label="이번 주 연락 기여">
           <h2>이번 주 연락 기여 <small>월요일부터</small></h2>
-          {P.weekBoard.length === 0 ? <div className="ed-empty">이번 주 첫 연락을 남겨 보세요</div> : (
-            <div className="cx-bars">
-              {P.weekBoard.map((w, i) => (
-                <div key={w.who} className="cx-brow"><span className="lb">{i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : ""}{w.who}</span>
-                  <i><b className="cx-f1" style={{ width: `${(w.n / P.weekBoard[0].n) * 100}%` }} /></i><em>{w.n}건</em></div>
-              ))}
+          {P.weekBoard.length === 0 ? <p className="lw-say">이번 주 첫 연락을 남겨 보세요</p> : (
+            <div className="lw-table board">
+              <div className="hd"><span>누가</span><span>연락</span></div>
+              {P.weekBoard.map((w, i) => <div key={w.who}><span>{i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : ""}{w.who}</span><span className="num">{w.n}건</span></div>)}
             </div>
           )}
         </section>
