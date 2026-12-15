@@ -42,7 +42,7 @@ export async function GET(request: Request) {
     const rows = await query<Row>(
       `SELECT id, name, target, filters, sort_order, is_pinned
          FROM saved_view
-        WHERE owner_actor_id = $1 ${t ? "AND target = $2" : ""}
+        WHERE owner_actor_id = $1 AND is_active ${t ? "AND target = $2" : ""}
         ORDER BY sort_order, id`,
       t ? [session.id, t] : [session.id]
     );
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
 
     // 새 뷰는 맨 아래에 붙인다. 만들자마자 순서가 섞이면 어디 갔는지 찾아야 한다.
     const last = await queryOne<{ n: number }>(
-      `SELECT COALESCE(MAX(sort_order), 0) AS n FROM saved_view WHERE owner_actor_id = $1 AND target = $2`,
+      `SELECT COALESCE(MAX(sort_order), 0) AS n FROM saved_view WHERE owner_actor_id = $1 AND target = $2 AND is_active`,
       [session.id, target]
     );
     const row = await queryOne<Row>(
@@ -115,7 +115,7 @@ export async function PATCH(request: Request) {
 
     if (typeof body.isPinned === "boolean") {
       const rows = await query<{ id: number }>(
-        `UPDATE saved_view SET is_pinned = $1 WHERE id = $2 AND owner_actor_id = $3 RETURNING id`,
+        `UPDATE saved_view SET is_pinned = $1 WHERE id = $2 AND owner_actor_id = $3 AND is_active RETURNING id`,
         [body.isPinned, id, session.id]
       );
       if (rows.length === 0) return NextResponse.json({ error: "뷰를 찾을 수 없습니다." }, { status: 404 });
@@ -125,7 +125,7 @@ export async function PATCH(request: Request) {
     const name = String(body.name ?? "").trim().slice(0, VIEW_NAME_MAX);
     if (!name) return NextResponse.json({ error: "이름이 필요합니다." }, { status: 400 });
     const rows = await query<{ id: number }>(
-      `UPDATE saved_view SET name = $1 WHERE id = $2 AND owner_actor_id = $3 RETURNING id`,
+      `UPDATE saved_view SET name = $1 WHERE id = $2 AND owner_actor_id = $3 AND is_active RETURNING id`,
       [name, id, session.id]
     );
     if (rows.length === 0) return NextResponse.json({ error: "뷰를 찾을 수 없습니다." }, { status: 404 });
@@ -140,7 +140,12 @@ export async function DELETE(request: Request) {
     const session = requireSession();
     const id = Number(new URL(request.url).searchParams.get("id"));
     if (!Number.isInteger(id)) return NextResponse.json({ error: "id가 필요합니다." }, { status: 400 });
-    await query(`DELETE FROM saved_view WHERE id = $1 AND owner_actor_id = $2`, [id, session.id]);
+    // 소프트 삭제 — 줄은 남기고 숨긴다. 같은 이름으로 다시 저장할 수 있게 이름 뒤에 표시를 붙인다(이름은 화면 · 줄마다 하나)
+    await query(
+      `UPDATE saved_view SET is_active = false, is_pinned = false, name = left(name, 80) || ' · 지움 ' || id
+        WHERE id = $1 AND owner_actor_id = $2 AND is_active`,
+      [id, session.id]
+    );
     return NextResponse.json({ ok: true });
   } catch (error) {
     return jsonError(error);
