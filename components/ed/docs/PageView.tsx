@@ -12,7 +12,8 @@ import { api } from "../ui";
 import DocEditor from "./Editor";
 import DbView, { type DbRow } from "./DbView";
 import type { DocCol } from "@/lib/docs-words";
-import { DOCS_CHANGED, emitDocs, ICONS, pageIcon, pageName, when, type DocNode } from "./shared";
+import { DOCS_CHANGED, emitDocs, favs, ICONS, isEmptyDoc, pageIcon, pageName, toggleFav, TPL_LIST, when, wideOf, setWide, type DocNode } from "./shared";
+import { uploadDocFile } from "./upload";
 
 interface Page {
   id: number; parentId: number | null; kind: "page" | "db"; title: string; icon: string; content: JSONContent; schema: DocCol[];
@@ -33,6 +34,10 @@ export default function PageView({ id }: { id: number }) {
   const [menu, setMenu] = useState<"" | "icon" | "more">("");
   const [msg, setMsg] = useState("");
   const [loadKey, setLoadKey] = useState(0);
+  const [fav, setFav] = useState(false);
+  const [wide, setWideS] = useState(false);
+  const [typed, setTyped] = useState(false);   // 이 페이지에서 손을 댔는가(템플릿 고르기 감춤)
+  useEffect(() => { setFav(favs().includes(id)); setWideS(wideOf(id)); }, [id]);
   const ver = useRef(0);
   const pending = useRef<JSONContent | null>(null);
   const saving = useRef(false);
@@ -70,6 +75,7 @@ export default function PageView({ id }: { id: number }) {
     if (pending.current) { clearTimeout(timer.current); timer.current = setTimeout(() => void flush(), 900); }
   }, [id]);
   const onChange = (json: JSONContent) => {
+    if (!typed) setTyped(true);
     if (state === "conflict") { pending.current = json; return; }
     pending.current = json; setState("dirty");
     clearTimeout(timer.current); timer.current = setTimeout(() => void flush(), 900);
@@ -125,17 +131,31 @@ export default function PageView({ id }: { id: number }) {
     try { await api(`/api/ed/docs/${id}`, { method: "DELETE" }); emitDocs(); router.push("/v3/docs"); }
     catch (e) { flash(e instanceof Error ? e.message : "옮기지 못했습니다"); }
   };
+  const applyTpl = async (key: string) => {
+    try { await api(`/api/ed/docs/${id}/template`, { method: "POST", body: { key } }); emitDocs(); await load(); setTitle((t) => t); }
+    catch (e) { flash(e instanceof Error ? e.message : "템플릿을 쓰지 못했습니다"); }
+  };
+  const duplicate = async () => {
+    try { const r = await api<{ id: number }>(`/api/ed/docs/${id}/duplicate`, { method: "POST" }); emitDocs(); router.push(`/v3/docs/${r.id}`); flash("복제했습니다"); }
+    catch (e) { flash(e instanceof Error ? e.message : "복제하지 못했습니다"); }
+  };
+  const makeDb = async () => {
+    try { const r = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind: "db", parentId: p.id, title: "" } }); emitDocs(); return r.id; }
+    catch (e) { flash(e instanceof Error ? e.message : "표를 만들지 못했습니다"); return null; }
+  };
   const restore = async () => { try { await api(`/api/ed/docs/${id}/restore`, { method: "POST" }); emitDocs(); await load(); flash("되살렸습니다"); } catch (e) { flash(e instanceof Error ? e.message : "되살리지 못했습니다"); } };
   const stateText = state === "saving" ? "저장 중" : state === "dirty" ? "고치는 중" : state === "error" ? "저장 못 함 · 다시 시도 중" : state === "conflict" ? "저장 멈춤" : savedAt ? `저장됨 · ${when(savedAt)}` : `수정 ${when(p.updatedAt)}${p.updatedByName ? ` · ${p.updatedByName}` : ""}`;
 
   return (
-    <div className={`dc-page${p.kind === "db" ? " wide" : ""}`}>
+    <div className={`dc-page${p.kind === "db" || wide ? " wide" : ""}`}>
       <div className="dc-top">
         <nav className="dc-crumbs" aria-label="위치">
           <Link href="/v3/docs">문서</Link>
           {d.crumbs.map((c) => <span key={c.id}><i>›</i><Link href={`/v3/docs/${c.id}`}>{pageIcon({ icon: c.icon, kind: "page" })} {c.title || "제목 없음"}</Link></span>)}
         </nav>
         <span className={`dc-state ${state}`} aria-live="polite">{stateText}</span>
+        <button type="button" className={`dc-star${fav ? " on" : ""}`} aria-pressed={fav} title={fav ? "즐겨찾기에서 빼기" : "즐겨찾기 (옆 목록 맨 위)"} aria-label="즐겨찾기"
+                onClick={() => setFav(toggleFav(id))}>{fav ? "★" : "☆"}</button>
         {p.visibility === "private" && <span className="dc-priv">나만 보기</span>}
         {canWrite && (
           <div className="dc-more">
@@ -150,6 +170,9 @@ export default function PageView({ id }: { id: number }) {
                     {targets.map((t) => <option key={t.id} value={t.id}>{pageIcon(t)} {pageName(t)}</option>)}
                   </select>
                 </label>
+                <button type="button" onClick={() => { setMenu(""); void duplicate(); }}>복제 (아래 페이지 · 표까지)</button>
+                <button type="button" onClick={() => { setMenu(""); const w = !wide; setWideS(w); setWide(id, w); }}>{wide ? "보통 너비" : "넓게 보기"}</button>
+                <button type="button" onClick={() => { setMenu(""); setTimeout(() => window.print(), 50); }}>인쇄 · PDF로 저장</button>
                 <button type="button" className="rm" onClick={() => { setMenu(""); void trash(); }}>휴지통으로</button>
               </div>
             )}
@@ -182,13 +205,21 @@ export default function PageView({ id }: { id: number }) {
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); editorRef.current?.commands.focus("start"); } }} />
       </div>
 
+      {canWrite && p.kind === "page" && !typed && isEmptyDoc(p.content) && (
+        <div className="dc-tpl" aria-label="템플릿으로 시작">
+          <span>빈 페이지로 바로 쓰거나, 모양을 골라 시작하세요</span>
+          <div>{TPL_LIST.map((t) => <button key={t.key} type="button" onClick={() => void applyTpl(t.key)}><i>{t.icon}</i>{t.label}</button>)}</div>
+        </div>
+      )}
       {p.kind === "db" ? (
         <DbView key={loadKey} pageId={p.id} schema={p.schema} rows={d.rows} editable={canWrite} title={pageName({ title, kind: "db" })}
                 onSchema={(schema) => setD({ ...d, page: { ...p, schema } })} />
       ) : (
         <DocEditor key={loadKey} content={p.content} editable={canWrite} onChange={onChange}
                    onReady={(e) => { editorRef.current = e; }} onNavigate={(href) => router.push(href)}
-                   onSubpage={canWrite ? () => sub("page") : undefined} />
+                   onSubpage={canWrite ? () => sub("page") : undefined}
+                   onUpload={canWrite ? (f) => uploadDocFile(p.id, f) : undefined}
+                   onMakeDb={canWrite ? makeDb : undefined} onNotice={flash} />
       )}
 
       {(children.length > 0 || canWrite) && (

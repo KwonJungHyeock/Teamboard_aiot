@@ -15,8 +15,10 @@ import { emitDocs } from "./shared";
 export interface DbRow { id: number; cells: Cells; sortOrder: number; updatedAt: string }
 const MARK: Record<string, string> = { title: "Aa", text: "≡", number: "#", date: "▤", select: "▾", person: "◉", check: "☑", url: "↗" };
 
-export default function DbView({ pageId, schema: init, rows: initRows, editable, title, onSchema }: {
+export default function DbView({ pageId, schema: init, rows: initRows, editable, title, onSchema, compact }: {
   pageId: number; schema: DocCol[]; rows: DbRow[]; editable: boolean; title: string; onSchema: (s: DocCol[]) => void;
+  /** 페이지 안에 끼운 표 — 안내 줄을 빼고 조금 작게 */
+  compact?: boolean;
 }) {
   const meta = useMeta();
   const [cols, setCols] = useState<DocCol[]>(init);
@@ -235,7 +237,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
   };
 
   return (
-    <div className="dc-dbw" onPaste={onPaste}>
+    <div className={`dc-dbw${compact ? " compact" : ""}`} onPaste={onPaste}>
       <div className="dc-dbbar">
         <input className="ed-input dc-dbq" value={q} onChange={(e) => setQ(e.target.value)} placeholder="표에서 찾기" aria-label="표에서 찾기" />
         {sort && <button type="button" className="dc-chip" onClick={() => setSort(null)}>정렬 · {cols.find((c) => c.id === sort.id)?.name} {sort.dir > 0 ? "↑" : "↓"} ✕</button>}
@@ -247,7 +249,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
         </>}
         <button type="button" className="ed-btn sm" onClick={exportXlsx} disabled={!rows.length}>엑셀</button>
       </div>
-      {editable && <p className="dc-dbhint">구글 시트 · 엑셀에서 여러 칸을 복사해 표 위에서 붙여 넣으면 줄이 더해집니다. 첫 줄이 열 이름과 같으면 머리로 봅니다.</p>}
+      {editable && !compact && <p className="dc-dbhint">구글 시트 · 엑셀에서 여러 칸을 복사해 표 위에서 붙여 넣으면 줄이 더해집니다. 첫 줄이 열 이름과 같으면 머리로 봅니다.</p>}
       <div className="dc-dbscroll">
         <table className="dc-db">
           <colgroup>{cols.map((c) => <col key={c.id} style={{ width: c.width ?? 150 }} />)}<col style={{ width: 44 }} /></colgroup>

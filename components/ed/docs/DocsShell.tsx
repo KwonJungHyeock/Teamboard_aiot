@@ -6,7 +6,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "../ui";
-import { DOCS_CHANGED, emitDocs, pageIcon, pageName, when, type DocNode } from "./shared";
+import { DOCS_CHANGED, emitDocs, FAV_CHANGED, favs, pageIcon, pageName, TPL_LIST, when, type DocNode } from "./shared";
 
 const OPEN_KEY = "docs:open";
 
@@ -21,6 +21,8 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   const [hits, setHits] = useState<(DocNode & { snippet: string })[] | null>(null);
   const [side, setSide] = useState(false);   // 좁은 화면에서 목록 펼침
   const [err, setErr] = useState("");
+  const [favIds, setFavIds] = useState<number[]>([]);
+  useEffect(() => { const f = () => setFavIds(favs()); f(); window.addEventListener(FAV_CHANGED, f); return () => window.removeEventListener(FAV_CHANGED, f); }, []);
 
   const load = useCallback(async () => {
     try { const d = await api<{ pages: DocNode[]; me: { write: boolean } }>("/api/ed/docs"); setPages(d.pages); setWrite(d.me.write); }
@@ -98,7 +100,6 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
         {write && (
           <div className="dc-new">
             <button type="button" onClick={() => void make("page", null)}>+ 새 페이지</button>
-            <button type="button" onClick={() => void make("db", null)}>+ 새 표</button>
           </div>
         )}
         <nav className="dc-tree">
@@ -109,8 +110,19 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
               </Link>
             )) : <div className="dc-none">찾는 문서가 없습니다</div>
           ) : !pages ? <div className="dc-none">{err || "불러오는 중"}</div>
-            : roots.length ? roots.map((p) => row(p, 0))
-            : <div className="dc-none">아직 페이지가 없습니다</div>}
+            : <>
+              {pages.some((p) => favIds.includes(p.id)) && (
+                <div className="dc-favs">
+                  <small>즐겨찾기</small>
+                  {pages.filter((p) => favIds.includes(p.id)).map((p) => (
+                    <Link key={`f${p.id}`} href={`/v3/docs/${p.id}`} className={`dc-fav${cur === p.id ? " on" : ""}`}><i>{pageIcon(p)}</i><span>{pageName(p)}</span></Link>
+                  ))}
+                  <small>모든 페이지</small>
+                </div>
+              )}
+              {roots.length ? roots.map((p) => row(p, 0)) : <div className="dc-none">아직 페이지가 없습니다</div>}
+            </>}
+
         </nav>
         <Link href="/v3/docs/trash" className={`dc-trash-l${path.endsWith("/trash") ? " on" : ""}`}>휴지통</Link>
       </aside>
@@ -132,8 +144,8 @@ export function DocsHome() {
     try { const d = await api<{ pages: DocNode[]; me: { write: boolean } }>("/api/ed/docs"); setPages(d.pages); setWrite(d.me.write); } catch { setPages([]); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  const make = async (kind: "page" | "db") => {
-    const { id } = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind } });
+  const make = async (kind: "page" | "db", template?: string) => {
+    const { id } = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind, template } });
     emitDocs(); router.push(`/v3/docs/${id}`);
   };
   const recent = [...(pages ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 12);
@@ -142,10 +154,15 @@ export function DocsHome() {
       <h1 className="ed-h1">문서</h1>
       <p className="dc-lead">회의 정리 · 업무 기록 · 자료 표를 한곳에. 노션처럼 쓰고, 구글 시트처럼 표를 채웁니다.</p>
       {write && (
-        <div className="dc-start">
-          <button type="button" onClick={() => void make("page")}><b>📄 새 페이지</b><small>글 · 제목 · 목록 · 할 일 · 표</small></button>
-          <button type="button" onClick={() => void make("db")}><b>▦ 새 표</b><small>열 종류를 고르는 데이터베이스 · 구글 시트 붙여넣기</small></button>
-        </div>
+        <>
+          <div className="dc-start">
+            <button type="button" className="main" onClick={() => void make("page")}><b>＋ 빈 페이지</b><small>주제 · 글 · 표 · 이미지 · 데이터베이스를 자유롭게</small></button>
+            {TPL_LIST.map((t) => (
+              <button key={t.key} type="button" onClick={() => void make("page", t.key)}><b>{t.icon} {t.label}</b><small>{t.desc}</small></button>
+            ))}
+            <button type="button" onClick={() => void make("db")}><b>▦ 표만 있는 페이지</b><small>구글 시트처럼 쓰는 데이터베이스</small></button>
+          </div>
+        </>
       )}
       <h2 className="dc-h2">최근에 고친 페이지</h2>
       {!pages ? <div className="dc-none">불러오는 중</div> : recent.length === 0 ? <div className="dc-none">아직 페이지가 없습니다. 위에서 하나 만들어 보세요.</div> : (
@@ -159,9 +176,12 @@ export function DocsHome() {
       )}
       <h2 className="dc-h2">쓰는 법</h2>
       <ul className="dc-tips">
-        <li>빈 줄에서 <kbd>/</kbd> 를 누르면 제목 · 목록 · 할 일 · 표 · 하위 페이지를 고를 수 있습니다.</li>
+        <li>빈 줄 왼쪽의 <kbd>+</kbd> 나 <kbd>/</kbd> 로 주제(제목) · 표 · 이미지 · 데이터베이스 · 토글 · 강조 상자 · 파일을 넣습니다.</li>
+        <li>사진 · 캡처는 붙여넣거나 끌어다 놓으면 바로 들어갑니다. 그림 모서리를 끌면 크기가 바뀝니다.</li>
+        <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 로 지금 블록을 위아래로 옮깁니다.</li>
         <li><kbd>#</kbd> 띄어쓰기는 제목, <kbd>-</kbd> 는 목록, <kbd>[]</kbd> 는 할 일, <kbd>&gt;</kbd> 는 인용입니다.</li>
-        <li>글자를 고르면 굵게 · 형광 · 링크 메뉴가 뜹니다. 쓰는 대로 저장됩니다.</li>
+        <li>글자를 고르면 굵게 · 형광 · 글자 색 · 링크 메뉴가 뜹니다. 쓰는 대로 저장됩니다.</li>
+        <li>페이지 오른쪽 위 <kbd>☆</kbd> 는 즐겨찾기, <kbd>···</kbd> 에서 복제 · 넓게 보기 · 인쇄 · PDF 를 고릅니다.</li>
         <li>표 페이지에 구글 시트 · 엑셀에서 복사한 칸을 붙여 넣으면 줄이 들어옵니다. CSV 가져오기 · 엑셀 내려받기도 됩니다.</li>
         <li>노션 · 구글 문서에서 복사한 글은 제목 · 목록 모양 그대로 붙습니다.</li>
       </ul>
