@@ -1,18 +1,27 @@
 "use client";
 
 // 등록 창 — 달력의 `+ 등록` · 칸의 `+` · 고른 날 한 번 더 · 칸 끌기, 한 줄 등록창의 `자세히` 로 연다.
-//   업무: 이름 · 기간(달력) · 우선순위 · 담당 · 카테고리(고르거나 적기) · 목표(고르거나 적기).
+//   업무: 이름 · 기간(달력) · 반복(없음 · 매주 · 매월) · 우선순위 · 담당 · 카테고리(고르거나 적기) · 목표(고르거나 적기).
 //         함께하는 사람 · 공개 · 상태 · 메모는 「옵션」 안에 접어 둔다 — 대부분은 안 건드린다.
+//         담당을 남으로 고르면 [바로 맡기기 | 요청으로 보내기] — 요청은 받는 사람이 수락해야 업무가 된다(업무 요청 화면의 「+ 업무 요청」도 이 창).
+//         목표는 업무를 만들 때 한 번에 저장한다(따로 저장하다 실패하면 「등록됨」만 보이던 것, 2026-12 점검).
 //   일정: 이름 · 기간 · 팀/나만.
 import { useState } from "react";
-import { md, todayKst } from "@/lib/ed/core";
-import { areaOpts, canMakeGoal, createTask, dropArea, dropGoal, goalOpts, makeArea, makeGoal, useMeta } from "./data";
+import { md, RECUR_OPTS, todayKst, type RecurV } from "@/lib/ed/core";
+import { areaOpts, canMakeGoal, createTask, dropArea, dropGoal, goalOpts, lastArea, makeArea, makeGoal, rememberArea, sendRequest, useMeta } from "./data";
 import Combo from "./Combo";
 import { PriPick } from "./Pri";
 import type { PriorityV } from "@/lib/ed/core";
 import { api, emitChanged, Modal, Seg } from "./ui";
+import "../../app/ed-taskkit.css";
 
-export interface AddPreset { start?: string; end?: string; title?: string; kind?: "task" | "event" }
+export interface AddPreset {
+  start?: string; end?: string; title?: string; kind?: "task" | "event";
+  /** 업무 — 담당 · 카테고리 · 목표를 채워 연다(한 줄 등록창 「자세히」 · 팀원 「업무 맡기기」) */
+  who?: number; area?: number | null; goal?: number | null;
+  /** 남에게 줄 때 — 바로 맡기기 · 요청으로 보내기 */
+  send?: "assign" | "request";
+}
 
 /** 날짜 칸 — 누르면 바로 달력이 열린다(showPicker) */
 export function DateIn({ value, onChange, min, max, label }: { value: string; onChange: (v: string) => void; min?: string; max?: string; label: string }) {
@@ -35,9 +44,12 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
   const [evStart, setEvStart] = useState(preset?.start ?? today);
   const [evEnd, setEvEnd] = useState(preset?.end ?? preset?.start ?? today);
   const [evTime, setEvTime] = useState(""); // 팀 일정 시작 시각(선택) — 비우면 종일
-  const [who, setWho] = useState<number | "">("");
-  const [area, setArea] = useState<number | null>(null);
-  const [goal, setGoal] = useState<number | null>(null);
+  const [who, setWho] = useState<number | "">(preset?.who ?? "");
+  // 카테고리 — 고르지 않고 열면 이 브라우저에서 마지막에 고른 것
+  const [area, setArea] = useState<number | null>(preset?.area !== undefined ? preset.area : lastArea());
+  const [goal, setGoal] = useState<number | null>(preset?.goal ?? null);
+  const [send, setSend] = useState<"assign" | "request">(preset?.send ?? "assign");
+  const [recur, setRecur] = useState<RecurV>("");
   const [scope, setScope] = useState<"team" | "private">("team");
   const [status, setStatus] = useState<"todo" | "doing">("todo");
   const [memo, setMemo] = useState("");
@@ -50,7 +62,11 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
   const me = meta?.me.id;
   const personal = scope === "private";
   const assignee = personal ? me : (who === "" ? me : who);
-  const taskOk = !!title.trim() && (!start || !due || start <= due);
+  // 남에게 — 바로 맡기기 · 요청으로 보내기. 요청은 받는 사람을 골라야 한다(나에게는 요청하지 않는다)
+  const asRequest = kind === "task" && !personal && send === "request";
+  const showSend = kind === "task" && !personal && (asRequest || (!!assignee && assignee !== me));
+  const areaOk = area === null || !meta || meta.areas.some((a) => a.id === area);
+  const taskOk = !!title.trim() && (!start || !due || start <= due) && (!asRequest || (!!assignee && assignee !== me));
   const evOk = !!title.trim() && !!evStart && !!evEnd && evEnd >= evStart;
   const ok = (kind === "task" ? taskOk : evOk) && !busy;
   const fail = (e: unknown) => setErr(e instanceof Error ? e.message : "처리하지 못했습니다");
@@ -59,15 +75,22 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
     if (!ok) return;
     setBusy(true); setErr("");
     try {
-      if (kind === "task") {
+      if (asRequest) {
+        await sendRequest({ toId: Number(assignee), title: title.trim(), priority: pri, dueDate: due || null, body: memo.trim() });
+        const nm = meta?.people.find((p) => p.id === assignee)?.name ?? "";
+        onDone?.(`${nm} 님에게 요청했습니다 · 수락하면 업무가 됩니다`);
+      } else if (kind === "task") {
         const body: Record<string, unknown> = { title: title.trim(), assigneeId: assignee, status, visibility: scope, startDate: start || null, dueDate: due || null, priority: pri };
-        if (area !== null) body.areaId = area;
+        if (area !== null && areaOk) body.areaId = area;
         if (memo.trim()) body.description = memo.trim();
         const with_ = members.filter((m) => m !== assignee);
         if (!personal && with_.length) body.memberIds = with_;
+        // 목표 · 반복은 만들 때 한 번에 — 목표를 붙일 수 없으면 업무도 만들지 않고 사유가 돌아온다
+        if (goal !== null) body.goalIds = [goal];
+        if (recur) body.recur = recur;
         const { id } = await createTask(body);
-        if (goal !== null && id) { await api(`/api/tasks/${id}`, { method: "PATCH", body: { goalIds: [goal] } }).catch(() => {}); emitChanged(); }
-        onDone?.(`업무 등록 · ${start && due ? `${md(start)}~${md(due)}` : due ? md(due) : "기한 없음"}`, id);
+        if (areaOk) rememberArea(area);
+        onDone?.(`업무 등록 · ${start && due ? `${md(start)}~${md(due)}` : due ? md(due) : "기한 없음"}${recur ? ` · ${recur === "weekly" ? "매주" : "매월"} 반복` : ""}`, id);
       } else {
         await api(personal ? "/api/personal-events" : "/api/events", { method: "POST", body: { title: title.trim(), startDate: evStart, endDate: evEnd, ...(!personal && evTime ? { startTime: evTime } : {}) } });
         emitChanged();
@@ -93,6 +116,12 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
 
         {kind === "task" ? (
           <>
+            {asRequest ? (
+              <div className="am-f">
+                <span>기한 <small>선택</small></span>
+                <div className="am-dates"><DateIn label="기한" value={due} min={today} onChange={setDue} /><i /><span /></div>
+              </div>
+            ) : (
             <div className="am-f">
               <span>기간</span>
               <div className="am-dates">
@@ -101,24 +130,42 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
                 <DateIn label="기한" value={due} min={start || undefined} onChange={setDue} />
               </div>
             </div>
+            )}
+            {!asRequest && (
+              <div className="am-f">
+                <span>반복 <small>완료하면 다음 회차가 저절로 생깁니다</small></span>
+                <Seg value={recur} onChange={setRecur} options={RECUR_OPTS.map((o) => ({ v: o.v, label: o.label }))} />
+              </div>
+            )}
             <div className="am-f">
               <span>우선순위</span>
               <PriPick full value={pri} onChange={setPri} />
             </div>
             <div className="am-grid">
               <label className="am-f">
-                <span>담당</span>
-                <select className="ed-input" value={assignee ?? ""} disabled={personal} onChange={(e) => setWho(Number(e.target.value))}>
-                  {meta?.people.map((p) => <option key={p.id} value={p.id}>{nm(p)}</option>)}
+                <span>{asRequest ? "받는 사람" : "담당"}</span>
+                <select className="ed-input" value={asRequest && assignee === me ? "" : assignee ?? ""} disabled={personal} onChange={(e) => setWho(e.target.value ? Number(e.target.value) : "")}>
+                  {asRequest && assignee === me && <option value="">받는 사람 고르기</option>}
+                  {meta?.people.filter((p) => !asRequest || p.id !== me).map((p) => <option key={p.id} value={p.id}>{nm(p)}</option>)}
                 </select>
               </label>
-              <div className="am-f">
+              {!asRequest && <div className="am-f">
                 <span>카테고리</span>
-                <Combo label="카테고리" value={area} options={areaOpts(meta)} none="기타" onPick={setArea}
+                <Combo label="카테고리" value={areaOk ? area : null} options={areaOpts(meta)} none="기타" onPick={setArea}
                        onCreate={async (name) => { try { setArea(await makeArea(name)); } catch (e) { fail(e); } }}
                        onRemove={async (o) => { try { if (await dropArea(o) && area === o.id) setArea(null); } catch (e) { fail(e); } }} />
-              </div>
+              </div>}
             </div>
+            {showSend && (
+              <div className="am-f am-send">
+                <span>보내는 방법</span>
+                <Seg value={send} onChange={setSend} options={[{ v: "assign", label: "바로 맡기기" }, { v: "request", label: "요청으로 보내기" }]} />
+                <em className="am-hint">{asRequest ? "받는 사람이 수락하면 그 사람의 업무가 됩니다. 거절하면 사유가 돌아옵니다." : "수락 없이 바로 그 사람이 담당이 되고 알림이 갑니다."}</em>
+              </div>
+            )}
+            {asRequest ? (
+              <textarea className="ed-input" rows={3} value={memo} maxLength={4000} onChange={(e) => setMemo(e.target.value)} placeholder="자세한 내용 (선택)" aria-label="자세한 내용" />
+            ) : <>
             <div className="am-f">
               <span>목표 <small>달성률 · 보고에 집계</small></span>
               <Combo label="목표" value={goal} options={goalOpts(meta, personal)} none="없음 (상시 업무)" onPick={setGoal}
@@ -158,6 +205,7 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
                 <textarea className="ed-input" rows={2} value={memo} maxLength={4000} onChange={(e) => setMemo(e.target.value)} placeholder="메모" aria-label="메모" />
               </>
             )}
+            </>}
           </>
         ) : (
           <>
@@ -186,7 +234,7 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
       <div className="am-foot">
         <span style={{ flex: 1 }} />
         <button type="button" className="ed-btn sm" onClick={onClose}>취소</button>
-        <button type="button" className="ed-btn sm pri" onClick={() => void submit()} disabled={!ok}>{busy ? "등록 중…" : "등록"}</button>
+        <button type="button" className="ed-btn sm pri" onClick={() => void submit()} disabled={!ok}>{busy ? (asRequest ? "보내는 중…" : "등록 중…") : asRequest ? "요청 보내기" : "등록"}</button>
       </div>
     </Modal>
   );

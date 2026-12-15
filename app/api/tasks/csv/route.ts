@@ -32,6 +32,8 @@ import { countableSql, doneSql, taskProgress } from "@/lib/progress";
 import { STATUS_META } from "@/lib/task-view";
 import { parseListQuery, selectRows, type SelectableRow } from "@/lib/v3/list-query";
 import { toCsv, csvFilename } from "@/lib/csv";
+import { laneOf, matchEdFilter, parseEdFilter, type Lane } from "@/lib/task-filter";
+import { priorityRank } from "@/lib/ed/core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,10 +54,77 @@ interface Row extends SelectableRow {
   progress: number;
 }
 
+/**
+ * 「전체 업무」 화면(2026-12 점검)의 내보내기 — `?view=ed&f=…&who=…&q=…`.
+ * 조건은 화면과 **같은 함수**(lib/task-filter.ts)로 고른다. 글자 바꾸기는 위와 같은 `toCsv`(수식 주입 막기 · BOM).
+ * 날짜는 표시 글자(「3일 지남」)가 아니라 YYYY-MM-DD 원래 값 — 엑셀에서 월별로 걸러 정리할 수 있게.
+ */
+const ED_HEADER = ["업무", "담당", "함께하는 사람", "카테고리", "상태", "우선순위", "지남", "공개", "반복", "시작일", "기한", "완료일", "등록일", "체크리스트", "목표", "메모"] as const;
+const ED_STATUS: Record<string, string> = { todo: "시작 전", doing: "진행", review: "검토", hold: "보류", done: "완료", dropped: "중단" };
+const LANE_ORDER: Lane[] = ["over", "doing", "todo", "done"];
+
+async function edCsv(sessionId: number, url: URL, today: string): Promise<string> {
+  const f = parseEdFilter(url.searchParams);
+  const doneDays = Number(url.searchParams.get("doneDays"));
+  const raw = await query<{
+    id: number; title: string; description: string; status: string; priority: string; parent_task_id: number | null;
+    area_id: number; area_name: string; assignee_id: number | null; assignee_name: string | null; visibility: string;
+    start_date: string | null; due_date: string | null; done_on: string | null; made_on: string; recur: string | null;
+    member_ids: number[] | null; member_names: string[] | null; goal_names: string[] | null; kids: number; kids_done: number;
+  }>(
+    `SELECT t.id, t.title, t.description, t.status, t.priority, t.parent_task_id, t.area_id, ar.name AS area_name,
+            t.assignee_id, a.display_name AS assignee_name, t.visibility, t.start_date::text, t.due_date::text,
+            (t.completed_at AT TIME ZONE 'Asia/Seoul')::date::text AS done_on, (t.created_at AT TIME ZONE 'Asia/Seoul')::date::text AS made_on, t.recur,
+            (SELECT array_agg(tm.actor_id ORDER BY tm.created_at) FROM task_member tm WHERE tm.task_id = t.id AND tm.is_active) AS member_ids,
+            (SELECT array_agg(ma.display_name ORDER BY tm.created_at) FROM task_member tm JOIN actor ma ON ma.id = tm.actor_id
+              WHERE tm.task_id = t.id AND tm.is_active) AS member_names,
+            (SELECT array_agg(g.title ORDER BY g.id) FROM goal_task gt JOIN goal g ON g.id = gt.goal_id WHERE gt.task_id = t.id) AS goal_names,
+            (SELECT count(*)::int FROM task ck WHERE ck.parent_task_id = t.id AND ck.is_active AND ck.status <> 'dropped') AS kids,
+            (SELECT count(*)::int FROM task ck WHERE ck.parent_task_id = t.id AND ck.is_active AND ck.status = 'done') AS kids_done
+       FROM task t
+       JOIN area ar ON ar.id = t.area_id
+       LEFT JOIN actor a ON a.id = t.assignee_id
+      WHERE t.is_active = true AND t.parent_task_id IS NULL AND t.status <> 'proposed'
+        AND ${visibleTaskSql("$1")}
+        AND ($2::int IS NULL OR NOT (t.status IN ('done','dropped')
+             AND COALESCE(t.completed_at, t.dropped_at, t.updated_at) < now() - ($2::int || ' days')::interval))
+      ORDER BY t.id`,
+    [sessionId, Number.isInteger(doneDays) && doneDays > 0 ? doneDays : null]
+  );
+  const picked = raw
+    .map((r) => ({ r, lane: laneOf({ status: r.status, dueDate: r.due_date }, today) }))
+    .filter(({ r, lane }) => (f.lane === "all" || lane === f.lane) && matchEdFilter({
+      parentTaskId: r.parent_task_id, status: r.status, dueDate: r.due_date, assigneeId: r.assignee_id, memberIds: r.member_ids ?? [],
+      areaId: r.area_id, visibility: r.visibility, title: r.title, description: r.description, assigneeName: r.assignee_name, areaName: r.area_name,
+    }, f))
+    .sort((a, b) => LANE_ORDER.indexOf(a.lane) - LANE_ORDER.indexOf(b.lane)
+      || (a.lane === "done" ? (b.r.done_on ?? "").localeCompare(a.r.done_on ?? "")
+        : priorityRank(a.r.priority) - priorityRank(b.r.priority) || (a.r.due_date ?? "9999").localeCompare(b.r.due_date ?? "9999") || a.r.id - b.r.id));
+  return toCsv(ED_HEADER, picked.map(({ r, lane }) => [
+    r.title, r.assignee_name, (r.member_names ?? []).join(" / "), r.area_name, ED_STATUS[r.status] ?? r.status,
+    PRIORITY_LABEL[r.priority] ?? r.priority, lane === "over" ? "지남" : "", r.visibility === "private" ? "비공개" : "팀",
+    r.recur === "weekly" ? "매주" : r.recur === "monthly" ? "매월" : "",
+    r.start_date, r.due_date, r.done_on, r.made_on, r.kids ? `${r.kids_done}/${r.kids}` : "",
+    (r.goal_names ?? []).join(" / "), (r.description ?? "").replace(/\s+/g, " ").slice(0, 300),
+  ]));
+}
+
 export async function GET(request: Request) {
   try {
     const session = requireSession();
     const url = new URL(request.url);
+    if (url.searchParams.get("view") === "ed") {
+      const today = kstToday();
+      const korean = encodeURIComponent(csvFilename("전체업무", today));
+      return new Response(await edCsv(session.id, url, today), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${csvFilename("tasks", today)}"; filename*=UTF-8''${korean}`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
     // **주소를 화면과 같은 함수로 읽는다.** 여기서 `searchParams.get` 을 직접
     // 쓰기 시작하면 그 순간부터 두 벌이다.
     const q = parseListQuery(url.searchParams);

@@ -21,6 +21,7 @@ import { hasLead } from "@/lib/types";
 import { canEditTask, EDIT_DENIED, isLeadUser } from "@/lib/task-permission";
 import { logsOfTask } from "@/lib/worklog";
 import { notifyRequestDone } from "@/lib/task-request";
+import { isRecur, RECUR_LABEL, spawnNextOccurrence } from "@/lib/task-recur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -164,6 +165,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       }
     }
     if (["team", "personal", "routine"].includes(payload.workType)) set("work_type", payload.workType);
+    // 반복(0057) — 최상위 업무만. 끄면 NULL(이미 만든 회차는 그대로)
+    if (payload.recur !== undefined) {
+      const r = payload.recur === null || payload.recur === "" ? null : payload.recur;
+      if (r !== null && !isRecur(r)) return NextResponse.json({ error: "반복 값이 올바르지 않습니다." }, { status: 400 });
+      const willBeChild = payload.parentTaskId !== undefined ? !!payload.parentTaskId : !!task.parent_task_id;
+      if (r !== null && willBeChild) return NextResponse.json({ error: "체크리스트 항목은 반복할 수 없습니다." }, { status: 400 });
+      set("recur", r);
+      extraLogs.push(r ? `${session.name}이(가) 반복 지정 (${RECUR_LABEL[r as keyof typeof RECUR_LABEL]}) — "${task.title}"` : `${session.name}이(가) 반복 해제 — "${task.title}"`);
+    }
 
     // ── 공개 범위 (§A2·§B1) ────────────────────────────────────────
     // 같은 요청에서 projectId·assigneeId 가 함께 올 수 있으므로 **병합된 값**으로 판단한다.
@@ -700,10 +710,14 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (pushTo) {
       await pushNotify([pushTo], "assign", {
         title: `${session.name.replace(/ \(Claude\)$/, "")} 님이 업무를 넘겼습니다`, body: task.title,
-        url: `/v3/tasks/${taskId}`, tag: `assign-${taskId}`,
+        // 앱 안 알림과 같은 곳 — 내 업무 위에 상세(점검 2026-12)
+        url: `/v3/my?task=${taskId}`, tag: `assign-${taskId}`,
       });
     }
-    return NextResponse.json({ ok: true });
+    // 반복 업무를 끝냈으면 다음 회차 — 저장이 다 끝난 뒤에. 이미 만들었으면 null(한 회차에 하나)
+    const finished = (payload.status === "done" && task.status !== "done") || autoCompleted;
+    const next = finished ? await spawnNextOccurrence(taskId, session) : null;
+    return NextResponse.json({ ok: true, next });
   } catch (error) {
     return jsonError(error);
   }
@@ -728,7 +742,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       progress: number; goal_ids: number[] | null;
       blocked: boolean; blocked_reason: string | null; blocked_since: string | null; blocked_by: number | null;
       resolution: string | null; parent_task_id: number | null; goal_source: string; visibility: string;
-      parent_title: string | null; blocked_by_title: string | null; child_total: string;
+      parent_title: string | null; blocked_by_title: string | null; child_total: string; recur: string | null;
       child_counted: string; child_done: string;
     }>(
       `SELECT t.id, t.title, t.description, t.status, t.priority, t.origin, t.work_type,
@@ -738,7 +752,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
               t.start_date::text, t.due_date::text, t.drop_reason, t.progress,
               array_agg(gt.goal_id) FILTER (WHERE gt.goal_id IS NOT NULL) AS goal_ids,
               t.blocked, t.blocked_reason, t.blocked_since::text, t.blocked_by,
-              t.resolution, t.parent_task_id, t.goal_source, t.visibility,
+              t.resolution, t.parent_task_id, t.goal_source, t.visibility, t.recur,
               pt.title AS parent_title, bt.title AS blocked_by_title,
               (SELECT count(*) FROM task c WHERE c.parent_task_id = t.id AND c.is_active = true)::text AS child_total,
               (SELECT count(*) FROM task c WHERE c.parent_task_id = t.id AND ${countableSql("c")})::text AS child_counted,
@@ -813,6 +827,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
         childDone: Number(t.child_done),
         goalSource: t.goal_source,
         visibility: t.visibility,
+        recur: t.recur,
         goalLink: await goalLinkInfo(id),
         // §A1 — 하위 업무 목록. 상위가 아니면 빈 배열이 아니라 **섹션 자체를 안 그린다**(§A2).
         //   그 판단은 화면이 parentTaskId 로 한다. 여기서는 사실만 준다.

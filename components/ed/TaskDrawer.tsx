@@ -2,17 +2,23 @@
 
 // 업무 상세 드로어(460px) — 어느 화면이든 `?task=ID` 로 연다 (DESIGN.md 5.3).
 //   수정 요청 박스 · 맡긴 일(담당 + 확인 요청 · 수정 요청) · 상태 · 담당/공개 · 함께하는 사람 · 기간(달력) · 카테고리/목표(고르거나 적기) ·
-//   체크리스트(하위 업무 = 항목) · 기록(메모) · 하단 삭제 / 완료
-// 저장은 기존 `/api/tasks/:id` PATCH. 체크리스트 항목은 하위 업무로 만든다(진척에 그대로 잡힌다).
-import { useCallback, useEffect, useState } from "react";
-import { ago, dueBadge, initial, isEnter, STATUS_LABEL, todayKst, type EdTask, type Status } from "@/lib/ed/core";
-import { areaOpts, canMakeGoal, createTask, deleteTask, dropArea, dropGoal, goalOpts, makeArea, makeGoal, patchTask, useMeta, type Revision } from "./data";
+//   반복(없음 · 매주 · 매월) · 체크리스트(하위 업무 = 항목) · 설명 · 파일 · 댓글 · 하단 삭제 / 닫기
+// 저장은 기존 `/api/tasks/:id` PATCH(고치는 대로 저장된다 — 아래 큰 버튼은 「닫기」). 체크리스트 항목은 하위 업무로 만든다(진척에 그대로 잡힌다).
+// 2026-12 점검: 삭제는 한 번 묻고 5초 「되돌리기」 · 댓글(누가 · 언제) · 파일 붙이기 · 반복 · 담당을 남으로 바꾸면 한 번 묻는다.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ago, dueBadge, initial, isEnter, md, RECUR_OPTS, STATUS_LABEL, todayKst, type EdTask, type RecurV, type Status } from "@/lib/ed/core";
+import { areaOpts, canMakeGoal, createTask, deleteTask, dropArea, dropGoal, goalOpts, makeArea, makeGoal, patchTask, restoreTask, useMeta, type Revision } from "./data";
 import Combo from "./Combo";
 import { DateIn } from "./AddModal";
 import { PriPick } from "./Pri";
-import { api, Drawer, emitChanged, Seg, useToast } from "./ui";
+import { api, Drawer, emitChanged, flashToast, Seg, useToast } from "./ui";
+import { sizeText, uploadTaskFile } from "./taskUpload";
+import "../../app/ed-taskkit.css";
 
 interface Act { id: number; message: string; created_at?: string; createdAt?: string }
+interface Comment { id: number; body: string; created_at: string; author_name: string; author_id?: number }
+interface TFile { id: number; name: string; size: number; mime: string; url: string; byName: string | null; createdAt: string; canRemove: boolean }
+const pgIso = (v: string) => v.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00");
 
 // 기록 안의 주소 — 옛 상세의 「첨부」처럼 아래에 다시 보인다(저장하는 것은 없다)
 const linksIn = (text: string) => Array.from(new Set(text.match(/https?:\/\/[^\s)>\]]+/g) ?? [])).slice(0, 12);
@@ -27,6 +33,8 @@ interface Detail {
   members?: { id: number; name: string }[];
   /** 이 업무에 걸린 업무일지(팀장은 모두, 그 밖에는 내 것만) */
   logs?: { id: number; loggedOn: string; body: string; who: string; mine: boolean }[];
+  /** 반복(0057) — weekly · monthly */
+  recur?: string | null;
 }
 
 export default function TaskDrawer({ id, onClose }: { id: number; onClose: () => void }) {
@@ -46,8 +54,23 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
   // 상태를 바꾼 뒤 「무엇을 했나요」 한 줄 — 업무일지에 이 업무로 걸어 남긴다(선택, 2026-11)
   const [note, setNote] = useState<{ status: string; text: string } | null>(null);
   const [toast, showToast] = useToast();
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [said, setSaid] = useState("");
+  const [files, setFiles] = useState<TFile[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const filePick = useRef<HTMLInputElement>(null);
 
+  const loadFiles = useCallback(async () => {
+    const f = await api<{ files: TFile[] }>(`/api/tasks/${id}/files`).catch(() => ({ files: [] as TFile[] }));
+    setFiles(f.files);
+  }, [id]);
+  const loadComments = useCallback(async () => {
+    const c = await api<{ comments: Comment[] }>(`/api/tasks/${id}/comments`).catch(() => ({ comments: [] as Comment[] }));
+    setComments(c.comments);
+  }, [id]);
   const load = useCallback(async () => {
+    // 파일 · 댓글은 따로 — 서랍은 업무 본문이 오면 바로 연다
+    void loadFiles(); void loadComments();
     try {
       const [d, kids, r] = await Promise.all([
         api<{ task: Detail; activity?: Act[] }>(`/api/tasks/${id}`),
@@ -59,14 +82,18 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
       setChecks(kids.tasks.filter((k) => k.parentTaskId === id).sort((a, b) => a.id - b.id));
       setRev(r.revisions.find((x) => x.taskId === id) ?? null);
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
-  }, [id]);
+  }, [id, loadFiles, loadComments]);
   useEffect(() => { void load(); }, [load]);
 
   const save = async (body: Record<string, unknown>) => {
     if (!t) return;
     const prev = t;
     setT({ ...t, ...body } as Detail);
-    try { await patchTask(id, body); } catch (e) { setT(prev); showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
+    try {
+      const r = await patchTask(id, body);
+      // 반복 업무를 끝냈으면 서버가 다음 회차를 만들었다
+      if (r.next) showToast(`반복 업무 · 다음 회차를 만들었습니다${r.next.dueDate ? ` (기한 ${md(r.next.dueDate)})` : ""}`);
+    } catch (e) { setT(prev); showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
 
   if (err) return <Drawer onClose={onClose} label="업무"><div className="dh"><div style={{ flex: 1 }} className="ed-err">{err}</div><button type="button" className="ed-x" onClick={onClose}>✕</button></div></Drawer>;
@@ -93,7 +120,10 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
   };
   const removeCheck = async (c: EdTask) => {
     setChecks((xs) => xs.filter((x) => x.id !== c.id));
-    try { await deleteTask(c.id); } catch { void load(); }
+    try {
+      await deleteTask(c.id);
+      showToast(`「${c.title}」 항목을 지웠습니다`, { label: "되돌리기", run: () => void restoreTask(c.id).then(load).catch(() => showToast("되살리지 못했습니다")) });
+    } catch { void load(); }
   };
   const fixDone = async () => {
     try { await api("/api/revisions", { method: "PATCH", body: { taskId: id } }); setRev(null); emitChanged(); }
@@ -119,11 +149,49 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
       setNote(null); showToast("업무일지에 남겼습니다"); await load(); emitChanged();
     } catch (e) { showToast(e instanceof Error ? e.message : "남기지 못했습니다"); }
   };
+  // 삭제 — 한 번 묻고, 지운 뒤 5초 동안 「되돌리기」(드로어가 닫혀도 남는 알림 줄)
   const remove = async () => {
+    if (!window.confirm(`「${t.title}」 업무를 지울까요?\n지운 뒤 5초 안에 「되돌리기」로 되살릴 수 있습니다.`)) return;
     try {
       await deleteTask(id);
       onClose();
+      flashToast("업무를 지웠습니다", { label: "되돌리기", run: () => {
+        void restoreTask(id).then(() => flashToast("되살렸습니다", undefined, 2500)).catch((e) => flashToast(e instanceof Error ? e.message : "되살리지 못했습니다"));
+      } });
     } catch (e) { showToast(e instanceof Error ? e.message : "삭제하지 못했습니다"); }
+  };
+  // 댓글 — 두 사람이 같이 써도 덮이지 않는다. 담당 · 함께하는 사람 · 만든 사람에게 알림
+  const sendComment = async () => {
+    const body = said.trim();
+    if (!body) return;
+    try { await api(`/api/tasks/${id}/comments`, { method: "POST", body: { body } }); setSaid(""); await loadComments(); }
+    catch (e) { showToast(e instanceof Error ? e.message : "남기지 못했습니다"); }
+  };
+  // 파일 — 문서 화면과 같은 올리기. 빼면 「되돌리기」
+  const addFiles = async (list: FileList | null) => {
+    const fs = Array.from(list ?? []);
+    if (!fs.length) return;
+    setUploading((n) => n + fs.length);
+    for (const f of fs) {
+      try { await uploadTaskFile(id, f); } catch (e) { showToast(e instanceof Error ? e.message : "올리지 못했습니다"); }
+      setUploading((n) => n - 1);
+    }
+    await loadFiles();
+    if (filePick.current) filePick.current.value = "";
+  };
+  const removeFile = async (f: TFile) => {
+    setFiles((xs) => xs.filter((x) => x.id !== f.id));
+    try {
+      await api(`/api/tasks/${id}/files?file=${f.id}`, { method: "DELETE" });
+      showToast(`「${f.name}」을(를) 뺐습니다`, { label: "되돌리기", run: () => void api(`/api/tasks/${id}/files`, { method: "PATCH", body: { file: f.id, restore: true } }).then(loadFiles).catch(() => showToast("되살리지 못했습니다")) });
+    } catch (e) { showToast(e instanceof Error ? e.message : "빼지 못했습니다"); void loadFiles(); }
+  };
+  // 담당을 남으로 — 수락 없이 바로 넘어간다는 것을 한 번 알린다(받는 사람의 수락이 필요하면 「업무 요청」)
+  const changeAssignee = (pid: number) => {
+    const p = meta.people.find((x) => x.id === pid);
+    if (!p || p.id === t.assigneeId) return;
+    if (p.id !== me && !window.confirm(`${p.name} 님에게 바로 넘길까요?\n수락 없이 담당이 바뀌고 알림이 갑니다.\n수락을 받고 넘기려면 업무 요청 화면의 「+ 업무 요청」을 쓰세요.`)) return;
+    void save({ assigneeId: p.id, assigneeName: p.name, members: (t.members ?? []).filter((m) => m.id !== p.id) });
   };
   const ro = t.canEdit === false;
   const finish = async () => {
@@ -136,7 +204,6 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
     const why = window.prompt("중단 사유를 적어 주세요");
     if (!why || !why.trim()) return;
     await save({ status: "dropped", dropReason: why.trim() });
-    emitChanged();
   };
 
   return (
@@ -151,7 +218,7 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
         {ro && <div className="tdr-ro">보기 전용 · 고칠 것은 아래 「수정 요청」으로</div>}
         {t.status === "dropped" && (
           <div className="tdr-ro drop">중단한 업무{t.dropReason ? ` · ${t.dropReason}` : ""}
-            {!ro && <button type="button" className="ed-btn sm" onClick={() => void save({ status: "todo" }).then(emitChanged)}>되살리기</button>}</div>
+            {!ro && <button type="button" className="ed-btn sm" onClick={() => void save({ status: "todo" })}>되살리기</button>}</div>
         )}
         {rev && (
           <div className="ed-box">
@@ -190,7 +257,7 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
             <label className="ed-field">
               <span>담당</span>
               <select className="ed-input" value={t.assigneeId ?? ""} disabled={t.visibility === "private"}
-                      onChange={(e) => { const p = meta.people.find((x) => x.id === Number(e.target.value)); if (p) void save({ assigneeId: p.id, assigneeName: p.name, members: (t.members ?? []).filter((m) => m.id !== p.id) }); }}>
+                      onChange={(e) => changeAssignee(Number(e.target.value))}>
                 {t.assigneeId === null && <option value="">담당 없음</option>}
                 {meta.people.map((p) => <option key={p.id} value={p.id}>{p.id === me ? `나 · ${p.name}` : p.name}</option>)}
               </select>
@@ -236,6 +303,13 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
             <DateIn label="기한" value={t.dueDate ?? ""} min={t.startDate ?? undefined} onChange={(v) => void save({ dueDate: v || null })} />
           </div>
         </div>
+        {!t.parentTaskId && (
+          <div className="ed-field">
+            <span>반복 <small className="tdr-sm">{t.recur ? "완료하면 다음 회차가 저절로 생깁니다" : ""}</small></span>
+            <Seg full value={(t.recur ?? "") as RecurV} options={RECUR_OPTS.map((o) => ({ v: o.v, label: o.label }))}
+                 onChange={(v) => { if (v !== (t.recur ?? "")) void save({ recur: v || null }); }} />
+          </div>
+        )}
         <div className="tdr-two">
           <div className="ed-field">
             <span>카테고리</span>
@@ -290,8 +364,8 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
           </div>
         )}
         <div className="ed-field">
-          <span>기록</span>
-          <textarea className="ed-input" rows={5} placeholder={ro ? "" : "메모"} value={memo} readOnly={ro} onChange={(e) => setMemo(e.target.value)}
+          <span>설명 <small className="tdr-sm">무엇을 · 왜 — 이야기는 아래 댓글로</small></span>
+          <textarea className="ed-input" rows={4} placeholder={ro ? "" : "이 업무가 무엇인지 적어 두세요"} value={memo} readOnly={ro} onChange={(e) => setMemo(e.target.value)}
                     onBlur={() => { if (memo !== (t.description ?? "")) void save({ description: memo }); }} />
         </div>
         {linksIn(memo).length > 0 && (
@@ -300,6 +374,33 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
             {linksIn(memo).map((u) => <a key={u} className="tdr-link" href={u} target="_blank" rel="noreferrer noopener"><b>{host(u)}</b><em>{u}</em></a>)}
           </div>
         )}
+        <div className="ed-field tdr-files">
+          <span className="tdr-fh">파일 {files.length > 0 && <em className="tn">{files.length}</em>}
+            <button type="button" className="tdr-tidy" onClick={() => filePick.current?.click()} disabled={uploading > 0}>{uploading ? "올리는 중…" : "+ 파일 붙이기"}</button>
+          </span>
+          <input ref={filePick} type="file" multiple hidden onChange={(e) => void addFiles(e.target.files)} aria-label="파일 고르기" />
+          {files.map((f) => (
+            <div key={f.id} className="tdr-file">
+              <a href={`${f.url}?dl=1`} title={`${f.name} 내려받기`}><b>{f.name}</b><em>{sizeText(f.size)} · {f.byName ?? ""} · {ago(pgIso(f.createdAt))}</em></a>
+              {f.canRemove && <button type="button" className="rm" onClick={() => void removeFile(f)} aria-label={`${f.name} 빼기`}>✕</button>}
+            </div>
+          ))}
+          {files.length === 0 && !uploading && <div className="tdr-none">붙인 파일 없음</div>}
+        </div>
+        <div className="ed-field tdr-cm">
+          <span>댓글 {comments.length > 0 && <em className="tn">{comments.length}</em>}</span>
+          {comments.map((c) => (
+            <div key={c.id} className={`tdr-c${c.author_id === me ? " mine" : ""}`}>
+              <div className="h"><b>{c.author_id === me ? "나" : c.author_name}</b><em>{ago(pgIso(c.created_at))}</em></div>
+              <p>{c.body}</p>
+            </div>
+          ))}
+          <div className="tdr-say">
+            <input className="ed-input" value={said} maxLength={2000} placeholder="댓글 — @이름 으로 부르기 · Enter" aria-label="댓글"
+                   onChange={(e) => setSaid(e.target.value)} onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void sendComment(); } }} />
+            <button type="button" className="ed-btn sm pri" disabled={!said.trim()} onClick={() => void sendComment()}>남기기</button>
+          </div>
+        </div>
         {(t.logs ?? []).length > 0 && (
           <div className="ed-field" style={{ gap: 2 }}>
             <span style={{ paddingBottom: 6 }}>업무일지</span>
@@ -319,7 +420,7 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
       </div>
       <div className="df">
         {!ro && <button type="button" className="ed-btn gh red" style={{ padding: "10px 4px" }} onClick={() => void remove()}>삭제</button>}
-        <button type="button" className="ed-btn pri lg" style={{ marginLeft: "auto" }} onClick={() => void finish()}>{ro ? "닫기" : "완료"}</button>
+        <button type="button" className="ed-btn pri lg" style={{ marginLeft: "auto" }} onClick={() => void finish()} title="고친 것은 바로 저장됩니다">닫기</button>
       </div>
       {toast}
     </Drawer>

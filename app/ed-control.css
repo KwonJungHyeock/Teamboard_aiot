@@ -39,27 +39,17 @@
 .mon-tk .wh b { margin-left: auto; flex-shrink: 0; font-weight: 700; color: var(--red); }
 .mon-more { padding: 2px 4px; font-size: 12px; font-weight: 700; color: var(--red); }
 
-/* 2열 */
-.mon-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px,360px) minmax(0,1fr); gap: 24px; }
+/* 머리 — 2026-12 점검: 이 화면은 팀 현황만(등록 · 내 업무는 「내 업무」에서) */
+.mon-head { flex-shrink: 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-top: -8px; }
+.mon-sub { font-size: 13px; color: var(--faint); min-width: 0; }
+
+/* 팀 표 */
+.mon-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 24px; }
 .mon-grid > section { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .mon-sh { flex-shrink: 0; display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; }
 .mon-sh h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .mon-sh > span { font-size: 13px; font-weight: 600; color: var(--faint); }
 .mon-sh.team { align-items: center; gap: 20px; flex-wrap: wrap; }
-
-/* 내 업무 웰 */
-.mon-well { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 20px; background: var(--panel2); box-shadow: var(--sunken); }
-.mon-my { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); box-shadow: var(--elev1); cursor: pointer; transition: opacity .3s; animation: rowIn .4s var(--ease) backwards; }
-.mon-my:nth-child(2) { animation-delay: .04s } .mon-my:nth-child(3) { animation-delay: .08s } .mon-my:nth-child(4) { animation-delay: .12s } .mon-my:nth-child(5) { animation-delay: .16s }
-.mon-my.new { animation: slideIn .45s var(--ease) backwards; }
-.mon-my.done { opacity: .45; }
-.mon-my.done .tt { text-decoration: line-through; }
-.mon-my .bd { min-width: 0; flex: 1; }
-.mon-my .tt { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mon-my .gl { margin-top: 3px; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mon-due { flex-shrink: 0; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--panel2); color: var(--sub); }
-.mon-due.red { background: color-mix(in oklch, var(--red) 14%, transparent); color: var(--red); }
-.mon-due.amber { background: color-mix(in oklch, var(--amber) 16%, transparent); color: var(--amber); }
 
 /* 팀 */
 .mon-goals { display: flex; gap: 18px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
@@ -113,16 +103,6 @@
 .mon-fd span { flex: 1; min-width: 0; font-size: 13px; color: var(--ink); line-height: 1.45; }
 .mon-fd em { flex-shrink: 0; font-style: normal; font-size: 12px; color: var(--faint); }
 
-@media (max-width: 979px) {
-  .mon-grid { grid-template-columns: minmax(0,1fr); }
-  .mon-well { max-height: 50vh; }
-}
-
-/* 등록창 칩 색 — 시안: 담당(항상 값 있음) ink, 비어 있는 마감 · 목표는 faint, 문법으로 잡히면 accent */
-.mon-comp { display: contents; }
-.mon-comp .ed-comp .tok { color: var(--faint); }
-.mon-comp .ed-comp .opts > .ed-rel:first-child .tok { color: var(--ink); }
-.mon-comp .ed-comp .tok.set { color: var(--accent); }
 /* 주간 브리핑 · 오늘 한 줄 */
 .mon-brief { border: 0; cursor: pointer; margin-left: 10px; padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--panel2); box-shadow: var(--sunken); color: var(--sub); }
 .mon-brief:hover { color: var(--ink); }
