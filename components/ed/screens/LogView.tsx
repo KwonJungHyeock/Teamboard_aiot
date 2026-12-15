@@ -1,8 +1,10 @@
 "use client";
 
 // 업무일지 — 하루 한 줄 기록 + 월 히트맵 + 카테고리 분포 (DESIGN.md 5.4 · my-log.dc.html).
-//   · 등록창: 한 줄 + Enter(조합 중 무시) · `#카테고리` · ⌁ 파일(붙여넣기도) · ··· 카테고리/날짜(오늘·어제·그제)
-//   · 스트림: 날짜 머리(sticky) · 시간 · 점 · 내용 · 「완료」(내가 끝낸 업무, 자동) · 파일 칩 · hover ✕
+//   · 등록창: 한 줄 + Enter(조합 중 무시) · `#카테고리` · ⌁ 파일(붙여넣기도) · ··· 카테고리/날짜(오늘·어제·그제 · 달력)
+//     카테고리를 안 고르면 「기타」. 이 달 가장 많이 쓴 것은 「추천」 칩으로 보여 주고 누르면 고른다(2026-12)
+//   · 스트림: 날짜 머리(sticky) · 시간 · 점 · 내용 · 「완료」(내가 끝낸 업무 · 함께 맡은 업무, 자동) · 파일 칩
+//     내 줄은 누르면 그 자리에서 고친다(내용 · 날짜). 「⋯」 → 고치기 · 지우기(5초 되돌리기)
 //   · 오른쪽: 월 히트맵(누르면 그날만) · 카테고리 분포(누르면 그 카테고리만) · 이 달 정리 복사
 // 기록은 쓴 사람과 팀장이 본다(2026-11). 팀장은 `?owner=사람` 으로 팀원 일지를 읽기만 한다.
 //   · ··· 옵션의 「업무」로 기록을 업무에 건다 — 그 업무 드로어 「업무일지」에도 보인다. 걸린 줄에는 업무 칩.
@@ -23,6 +25,7 @@ interface Row { key: string; id: number | null; day: string; time: string; text:
 
 const WK = ["일", "월", "화", "수", "목", "금", "토"];
 const DATE_OPTS: [string, number][] = [["오늘", 0], ["어제", -1], ["그제", -2]];
+const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
 const EXT_TYPE: Record<string, string> = {
   hwp: "application/x-hwp", hwpx: "application/vnd.hancom.hwpx", pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -62,11 +65,12 @@ export default function LogView({ meId }: { meId: number }) {
   const [done, setDone] = useState<Done[]>([]);
   const [text, setText] = useState("");
   const [catPick, setCatPick] = useState<string | null>(null);
-  const [dateOff, setDateOff] = useState(0);
+  const [logDay, setLogDay] = useState(today);
+  const [editing, setEditing] = useState<{ id: number; text: string; day: string } | null>(null);
+  const [rowMenu, setRowMenu] = useState<number | null>(null);
   const [file, setFile] = useState<{ name: string; ref?: FileRef; up: boolean } | null>(null);
   const [fDay, setFDay] = useState<string | null>(null);
   const [fCat, setFCat] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState<number[]>([]);
   const [newId, setNewId] = useState<number | null>(null);
   const [pulse, setPulse] = useState<Record<string, number>>({});
   const [copied, setCopied] = useState(false);
@@ -131,13 +135,13 @@ export default function LogView({ meId }: { meId: number }) {
     return Array.from(names.entries());
   }, [cats]);
   const tagMatch = tag ? optCats.find(([n]) => n === tag || n.startsWith(tag))?.[0] ?? tag : null;
-  // 고른 것이 없으면 이 달 가장 많이 쓴 카테고리가 기본(시안: 토큰으로 보인다)
+  // 고른 것이 없으면 「기타」(분류 없음). 이 달 가장 많이 쓴 카테고리는 「추천」으로만 보여 준다 — 저절로 붙으면 엉뚱하게 쌓인다
   const topCat = useMemo(() => {
     const n = new Map<string, number>();
     (entries ?? []).forEach((e) => { const c = e.categoryId ? catById.get(e.categoryId)?.name : null; if (c) n.set(c, (n.get(c) ?? 0) + 1); });
     return Array.from(n.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   }, [entries, catById]);
-  const effCat = tagMatch ?? catPick ?? topCat;
+  const effCat = tagMatch ?? catPick;
   const clean = text.replace(/(^|\s)#\S+/g, " ").replace(/\s+/g, " ").trim();
   const ready = (!!clean || !!file?.ref) && !file?.up && !busy;
 
@@ -159,7 +163,7 @@ export default function LogView({ meId }: { meId: number }) {
     setBusy(true);
     const existing = effCat ? cats.find((c) => c.name === effCat) : undefined;
     const body = existing || !effCat ? clean : `${clean} #${effCat}`;
-    const loggedOn = addDays(today, dateOff);
+    const loggedOn = logDay;
     const r = await fetch("/api/worklog", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ body, categoryId: existing?.id ?? null, loggedOn, attachments: file?.ref ? [file.ref] : [], taskId: taskPick }),
@@ -167,7 +171,7 @@ export default function LogView({ meId }: { meId: number }) {
     const d = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     if (!r?.ok) { show(d.error ?? "기록하지 못했습니다"); return; }
-    setText(""); setFile(null); setDateOff(0); setOpen(null); setTaskPick(null);
+    setText(""); setFile(null); setLogDay(today); setOpen(null); setTaskPick(null);
     setNewId(d.entry.id);
     setPulse((p) => ({ ...p, [d.entry.loggedOn]: (p[d.entry.loggedOn] ?? 0) + 1 }));
     window.dispatchEvent(new Event("ed:changed"));
@@ -175,14 +179,37 @@ export default function LogView({ meId }: { meId: number }) {
     input.current?.focus();
   };
 
+  /** 지우기 — 바로 숨기고 5초 동안 「되돌리기」. 서버도 숨기기만 한다(되살리기 PATCH { restore }) */
   const remove = async (id: number) => {
-    setLeaving((l) => [...l, id]);
+    setRowMenu(null);
     const r = await fetch(`/api/worklog/${id}`, { method: "DELETE" }).catch(() => null);
-    setTimeout(async () => {
-      if (r?.ok) setEntries((es) => (es ?? []).filter((e) => e.id !== id));
-      else show("지우지 못했습니다");
-      setLeaving((l) => l.filter((x) => x !== id));
-    }, 450);
+    if (!r?.ok) { show("지우지 못했습니다"); return; }
+    setEntries((es) => (es ?? []).filter((e) => e.id !== id));
+    window.dispatchEvent(new Event("ed:changed"));
+    show("기록을 지웠습니다", { label: "되돌리기", run: () => void (async () => {
+      const u = await fetch(`/api/worklog/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restore: true }) }).catch(() => null);
+      if (!u?.ok) { show("되살리지 못했습니다"); return; }
+      window.dispatchEvent(new Event("ed:changed"));
+      await load(month);
+    })() });
+  };
+
+  /** 그 자리에서 고치기 — 내용(`#카테고리` 도 읽는다) · 날짜 */
+  const saveEdit = async () => {
+    const ed = editing;
+    if (!ed) return;
+    const cur = entries?.find((e) => e.id === ed.id);
+    const body = ed.text.trim();
+    if (!cur || (body === cur.body && ed.day === cur.loggedOn)) { setEditing(null); return; }
+    if (!body) { show("내용이 비었습니다 — 지우려면 「⋯ → 지우기」"); return; }
+    const r = await fetch(`/api/worklog/${ed.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...(body !== cur.body ? { body } : {}), ...(ed.day !== cur.loggedOn ? { loggedOn: ed.day } : {}) }) }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok) { show(d.error ?? "고치지 못했습니다"); return; }
+    setEditing(null);
+    window.dispatchEvent(new Event("ed:changed"));
+    if (ed.day !== cur.loggedOn) show(`${Number(ed.day.slice(5, 7))}월 ${Number(ed.day.slice(8))}일로 옮겼습니다`);
+    await load(month);
   };
 
   const copy = async () => {
@@ -197,7 +224,7 @@ export default function LogView({ meId }: { meId: number }) {
   };
 
   const isCur = month === today.slice(0, 7);
-  const dateLabel = DATE_OPTS.find(([, v]) => v === dateOff)?.[0];
+  const dateLabel = DATE_OPTS.find(([, v]) => addDays(today, v) === logDay)?.[0] ?? `${Number(logDay.slice(5, 7))}월 ${Number(logDay.slice(8))}일(${WEEKDAY[weekday(logDay)]})`;
 
   return (
     <div className="log-page">
@@ -217,7 +244,7 @@ export default function LogView({ meId }: { meId: number }) {
               {meta.people.map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `내 일지 · ${p.name}` : `${p.name} 일지`}</option>)}
             </select>
           )}
-          {readOnly ? <Link href={`/v3/people/${owner}`} className="log-rep">성과 카드 →</Link> : <Link href={`/v3/report?m=${month}`} className="log-rep">월간 보고 →</Link>}
+          {readOnly ? <Link href={`/v3/people/${owner}`} className="log-rep">성과 카드 →</Link> : <Link href={`/v3/report?m=${month}`} className="log-rep">내 월간 보고 →</Link>}
         </div>
       </div>
       {readOnly ? <div className="log-note">보기 전용 — {ownerName} 님의 기록입니다</div>
@@ -229,8 +256,10 @@ export default function LogView({ meId }: { meId: number }) {
                onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void add(); } }}
                onPaste={(e) => { const f = e.clipboardData?.files?.[0]; if (f) { e.preventDefault(); upload(f); } }} />
         <div className="toks">
-          {effCat && <span className={`tkn${tagMatch ? " acc" : ""}`}><i style={{ background: optCats.find(([n]) => n === effCat)?.[1] ?? "var(--sub)" }} />{effCat}</span>}
-          {dateOff !== 0 && <span className="tkn amb">{dateLabel}</span>}
+          {effCat ? <span className={`tkn${tagMatch ? " acc" : ""}`}><i style={{ background: optCats.find(([n]) => n === effCat)?.[1] ?? "var(--sub)" }} />{effCat}
+            {catPick && !tagMatch && <button type="button" onClick={() => setCatPick(null)} aria-label="카테고리 빼기">✕</button>}</span>
+            : topCat && <button type="button" className="tkn sug" onClick={() => setCatPick(topCat)} title="누르면 이 카테고리로 기록합니다. 안 고르면 「기타」">추천 · {topCat}</button>}
+          {logDay !== today && <span className="tkn amb">{dateLabel}<button type="button" onClick={() => setLogDay(today)} aria-label="날짜 오늘로">✕</button></span>}
           {taskPick && <span className="tkn acc">업무 · {myOpen.find((t) => t.id === taskPick)?.title.slice(0, 16) ?? ""}<button type="button" onClick={() => setTaskPick(null)} aria-label="업무 빼기">✕</button></span>}
           {file && <span className="tkn">⌁ {file.up ? "올리는 중" : file.name}<button type="button" onClick={() => setFile(null)} aria-label="파일 빼기">✕</button></span>}
         </div>
@@ -248,7 +277,9 @@ export default function LogView({ meId }: { meId: number }) {
                 <Combo label="업무" value={taskPick} options={myOpen.map((t) => ({ id: t.id, label: t.title }))} none="연결 안 함" onPick={setTaskPick} />
               </div>
               <div className="og"><span>날짜</span><div>
-                {DATE_OPTS.map(([l, v]) => <button key={l} type="button" className={dateOff === v ? "on" : undefined} onClick={() => setDateOff(v)}>{l}</button>)}
+                {DATE_OPTS.map(([l, v]) => <button key={l} type="button" className={logDay === addDays(today, v) ? "on" : undefined} onClick={() => setLogDay(addDays(today, v))}>{l}</button>)}
+                <input type="date" className="ed-input log-date" value={logDay} max={today} aria-label="기록할 날짜"
+                       onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) setLogDay(e.target.value); }} />
               </div></div>
             </div>
           )}
@@ -272,19 +303,42 @@ export default function LogView({ meId }: { meId: number }) {
                   <div className="log-dh"><span className={isToday ? "t" : undefined}>{Number(d.slice(8))}일({isToday ? "오늘" : WK[weekday(d)]})</span><small className="tn">{items.length}줄</small></div>
                   <div className="log-rows">
                     <i className="rail" />
-                    {items.map((e) => (
-                      <div key={e.key} className={`log-row${e.id && leaving.includes(e.id) ? " lv" : ""}${e.id === newId ? " nw" : ""}`}>
+                    {items.map((e) => editing && e.id === editing.id ? (
+                      <div key={e.key} className="log-row ed">
                         <span className="tm tn">{e.time}</span>
                         <span className="pt" style={{ background: e.color }} />
                         <div className="tx">
-                          <span>{e.text}</span>
+                          <input className="ed-input" value={editing.text} autoFocus aria-label="기록 고치기" maxLength={2000}
+                                 onChange={(ev) => setEditing({ ...editing, text: ev.target.value })}
+                                 onKeyDown={(ev) => { if (isEnter(ev)) { ev.preventDefault(); void saveEdit(); } if (ev.key === "Escape") setEditing(null); }} />
+                          <input type="date" className="ed-input log-date" value={editing.day} max={today} aria-label="날짜"
+                                 onChange={(ev) => { if (/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) setEditing({ ...editing, day: ev.target.value }); }} />
+                        </div>
+                        <span className="acts">
+                          <button type="button" className="ed-btn sm pri" onClick={() => void saveEdit()}>저장</button>
+                          <button type="button" className="ed-btn sm gh" onClick={() => setEditing(null)}>취소</button>
+                        </span>
+                      </div>
+                    ) : (
+                      <div key={e.key} className={`log-row${e.id === newId ? " nw" : ""}${rowMenu !== null && rowMenu === e.id ? " mn" : ""}`}>
+                        <span className="tm tn">{e.time}</span>
+                        <span className="pt" style={{ background: e.color }} />
+                        <div className="tx">
+                          {e.id !== null && !readOnly
+                            ? <button type="button" className="txb" title="눌러서 고치기" onClick={() => { setRowMenu(null); setEditing({ id: e.id!, text: entries?.find((x) => x.id === e.id)?.body ?? e.text, day: e.day }); }}>{e.text}</button>
+                            : <span>{e.text}</span>}
                           {e.done && <em className="dn">완료</em>}
                           {!e.done && e.taskId && <button type="button" className="tk" onClick={() => router.push(`?${new URLSearchParams({ ...(owner ? { owner: String(owner) } : {}), task: String(e.taskId) })}`, { scroll: false })}
                                                          title={taskNames.get(e.taskId) ?? "업무"}>↗ {(taskNames.get(e.taskId) ?? "업무").slice(0, 18)}</button>}
                           {e.files.map((f) => <a key={f.pathname} className="fl" href={blobSrc(f.pathname)} target="_blank" rel="noreferrer">⌁ {f.name}</a>)}
                         </div>
-                        <span className="ct">{e.cat}</span>
-                        {e.id !== null && !readOnly && <button type="button" className="rm" onClick={() => void remove(e.id!)} aria-label="기록 삭제">✕</button>}
+                        {rowMenu !== null && rowMenu === e.id ? (
+                          <span className="acts">
+                            <button type="button" className="ed-btn sm gh" onClick={() => { setRowMenu(null); setEditing({ id: e.id!, text: entries?.find((x) => x.id === e.id)?.body ?? e.text, day: e.day }); }}>고치기</button>
+                            <button type="button" className="ed-btn sm gh red" onClick={() => void remove(e.id!)}>지우기</button>
+                          </span>
+                        ) : <span className="ct">{e.cat}</span>}
+                        {e.id !== null && !readOnly && <button type="button" className="rm" onClick={() => setRowMenu(rowMenu === e.id ? null : e.id)} aria-label="기록 고치기 · 지우기" aria-expanded={rowMenu === e.id}>⋯</button>}
                       </div>
                     ))}
                   </div>

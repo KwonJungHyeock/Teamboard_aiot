@@ -1,16 +1,17 @@
-// 월간 보고(개인 · 0042). 내 보고 읽기 · 쓰기 · AI 초안 · 내기 · 되돌리기. 팀장은 낸 보고 목록도 받는다.
-//   GET  ?m=YYYY-MM              { mine, team? }   team 은 팀장 · 관리자에게만
-//   PUT  { month, body }         내 보고 저장(쓰는 중)
-//   POST { month, action }       action: ai | submit | withdraw
+// 월간 · 주간 보고(개인 · 0042 · 0058). 내 보고 읽기 · 쓰기 · 내기 · 되돌리기 · 팀장 마감일 · 알림 보내기.
+//   GET  ?m=YYYY-MM | WYYYY-MM-DD  { month, mine, due? }   due 는 월간만(마감일 「다음 달 N일」)
+//   PUT  { month, body }           내 보고 저장(쓰는 중)
+//   POST { month, action }         action: submit | withdraw | remind(팀장) | deadline(팀장, { day })
+// AI 초안은 `/api/ed/report/draft`(흘려 쓴다).
 import { NextResponse } from "next/server";
 import { getLiveSession } from "@/lib/auth";
 import { jsonError } from "@/lib/api";
 import { hasLead } from "@/lib/types";
-import { checkMonth, draftWithAI, getMine, listSubmitted, MonthlyError, saveBody, submit, withdraw } from "@/lib/monthly";
+import { viaClaude } from "@/lib/claude-guard";
+import { checkPeriod, dueOf, getMine, isWeek, MonthlyError, remindNow, saveBody, setDueDay, submit, withdraw } from "@/lib/monthly";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
 const lead = (u: { role: string; adminGrant: boolean }) => hasLead(u.role) || u.adminGrant;
 const fail = (e: unknown) => (e instanceof MonthlyError ? NextResponse.json({ error: e.message }, { status: e.status }) : jsonError(e));
@@ -19,9 +20,8 @@ export async function GET(request: Request) {
   try {
     const live = await getLiveSession();
     if (!live) return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
-    const month = checkMonth(new URL(request.url).searchParams.get("m"));
-    return NextResponse.json({ month, mine: await getMine(live.user.id, month),
-      team: lead(live.user) ? await listSubmitted(month) : null });
+    const month = checkPeriod(new URL(request.url).searchParams.get("m"));
+    return NextResponse.json({ month, mine: await getMine(live.user.id, month), due: isWeek(month) ? null : await dueOf(month) });
   } catch (e) { return fail(e); }
 }
 
@@ -30,7 +30,7 @@ export async function PUT(request: Request) {
     const live = await getLiveSession();
     if (!live) return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     const p = await request.json().catch(() => ({}));
-    const month = checkMonth(p.month);
+    const month = checkPeriod(p.month);
     const cur = await getMine(live.user.id, month);
     if (cur?.status === "submitted") throw new MonthlyError("낸 보고는 고칠 수 없습니다. 되돌린 뒤에 고치세요.", 409);
     return NextResponse.json({ mine: await saveBody(live.user.id, month, p.body) });
@@ -42,11 +42,18 @@ export async function POST(request: Request) {
     const live = await getLiveSession();
     if (!live) return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     const p = await request.json().catch(() => ({}));
-    const month = checkMonth(p.month);
+    const month = checkPeriod(p.month);
     const u = live.user;
-    if (p.action === "ai") return NextResponse.json({ mine: await draftWithAI(u.id, u.name, month) });
     if (p.action === "submit") return NextResponse.json({ mine: await submit(u.id, u.name, month) });
-    if (p.action === "withdraw") return NextResponse.json({ mine: await withdraw(u.id, month) });
+    if (p.action === "withdraw") return NextResponse.json({ mine: await withdraw(u.id, u.name, month) });
+    if (p.action === "remind" || p.action === "deadline") {
+      if (!lead(u)) throw new MonthlyError("팀장만 합니다.", 403);
+      if (viaClaude(u)) throw new MonthlyError("알림 · 마감일은 앱 화면에서 직접 해 주세요.", 403);
+      if (p.action === "remind") return NextResponse.json(await remindNow(month, { id: u.id, name: u.name }));
+      if (isWeek(month)) throw new MonthlyError("마감일은 월간 보고에만 있습니다.");
+      await setDueDay(p.day, u.id);
+      return NextResponse.json({ due: await dueOf(month) });
+    }
     throw new MonthlyError("할 수 없는 일입니다.");
   } catch (e) { return fail(e); }
 }

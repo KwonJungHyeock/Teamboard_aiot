@@ -145,3 +145,13 @@
 .trp-show:hover .bar { opacity: 1; }
 .trp-show .bar button { border: 0; background: rgba(255,255,255,.08); color: #EEF1F4; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
 @media (max-width: 1100px) { .trp-body.edit { grid-template-columns: minmax(0, 1fr); } .trp-side { position: static; max-height: none; } }
+
+/* 2026-12 점검 — ↑↓ 순서 · 팀원 월간 보고 탭 · 불러오기 오류 */
+.trp-li .x { min-width: 28px; min-height: 28px; border-radius: 8px; font-size: 13px; }
+.trp-li .x:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.trp-li .x:disabled { opacity: .3; cursor: default; }
+.trp-mem .hd { margin-top: 4px; font-weight: 700; color: var(--sub); }
+.trp-mem .ln { display: flex; align-items: flex-start; gap: 4px; padding: 4px 0; border-top: 1px solid var(--line); }
+.trp-mem .ln .t { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.trp-mem .ln .ed-btn.sm { flex-shrink: 0; padding: 3px 7px; font-size: 11.5px; }
+.trp-err { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 0; }

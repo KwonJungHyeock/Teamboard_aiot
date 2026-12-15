@@ -1,23 +1,28 @@
 "use client";
 
-// 목표 관리 — 연간 → 분기 → 월 트리 + 오른쪽 상세 (DESIGN.md 5.7 · goals.dc.html).
+// 목표 — 연간 → 분기 → 월 트리 + 오른쪽 상세 (DESIGN.md 5.7 · goals.dc.html).
 //   기대치 = 오늘이 목표 기간 안에서 차지하는 위치(%). 진척 = 서버가 저장한 값(연결 업무 완료율).
-//   상태: 100% 달성 · 진척−기대치 ≥ 0 앞서감 · −10%p 이내 조금 늦음 · 그보다 늦으면 뒤처짐 · 진척 없음 계획.
+//   상태: 100% 달성 · 진척−기대치 ≥ 0 앞서감 · −10%p 이내 조금 늦음 · 그보다 늦으면 뒤처짐 · 진척 없음 계획
+//         · 기간이 끝났는데 진척이 없으면 「진척 없음(기간 종료)」.
+//   상세: 고치기(이름 · 기간 · 담당 · 상위) · 보관(되돌리기) · 업무 줄마다 「연결 해제」. 「보관함」 탭에서 되살린다(2026-12).
+//   만들기: 팀장은 팀 · 개인을 고르고, 팀원은 처음부터 「개인 목표」. 기간은 이번 · 다음(해 · 분기 · 달)에서 고른다.
 //   연결된 업무는 그 목표와 하위 목표에 걸린 업무 전부(`/api/tasks` 의 goalIds).
 //   수치 목표(KPI): 목표값 · 단위를 두면 진척은 「현재값 ÷ 목표값」이다(서버 recomputeGoal). 현재값은 담당자가 갱신한다.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { diffDays, lookOf, todayKst, wd, type EdTask, type Look } from "@/lib/ed/core";
-import { patchTask, useTasks } from "../data";
+import { patchTask, useMeta, useTasks, type Meta } from "../data";
 import { api, Seg, useOnChanged, usePop, useToast } from "../ui";
 
 interface GNode {
   id: number; parentId: number | null; periodType: "year" | "quarter" | "month"; periodStart: string; periodEnd: string;
-  title: string; progress: number | null; ownerName: string | null; scope: string; children: GNode[];
+  title: string; progress: number | null; ownerName: string | null; ownerActorId?: number | null; scope: string; children: GNode[];
   /** 수치 목표(KPI, 2026-11) — 목표값이 있고 현재값을 적으면 달성률 = 현재 ÷ 목표 */
   targetMetric?: string | null; targetValue?: number | null; currentValue?: number | null;
 }
-interface Row { g: GNode; depth: number; group: string; pct: number | null; expect: number | null }
+interface Row { g: GNode; depth: number; group: string; pct: number | null; expect: number | null; ended: boolean }
+interface Archived { id: number; title: string; period_type: GNode["periodType"]; period_start: string; scope: string; owner_name: string | null; parent_title: string | null }
+type Period = GNode["periodType"];
 
 const SCOPE = { year: "연간", quarter: "분기", month: "월" } as const;
 const PIPC = { year: "var(--ink)", quarter: "var(--accent)", month: "var(--faint)" } as const;
@@ -30,20 +35,37 @@ function expectOf(g: GNode, today: string): number | null {
   const all = diffDays(g.periodEnd, g.periodStart) + 1;
   return Math.round(((diffDays(today, g.periodStart) + 1) / all) * 100);
 }
-function stateOf(pct: number | null, expect: number | null): { label: string; long: string; color: string } {
-  if (pct == null) return { label: "계획", long: "아직 시작 전", color: "var(--faint)" };
+function stateOf(pct: number | null, expect: number | null, ended = false): { label: string; long: string; color: string } {
+  if (pct == null) return ended ? { label: "진척 없음", long: "진척 없음(기간 종료)", color: "var(--red)" } : { label: "계획", long: "아직 시작 전", color: "var(--faint)" };
   if (pct >= 100) return { label: "달성", long: "달성", color: "var(--green)" };
   const d = pct - (expect ?? 0);
   if (d >= 0) return { label: "앞서감", long: `기대보다 ${d}%p 앞섬`, color: "var(--green)" };
   if (d > -10) return { label: "조금 늦음", long: `기대보다 ${-d}%p 늦음`, color: "var(--amber)" };
   return { label: "뒤처짐", long: `기대보다 ${-d}%p 늦음`, color: "var(--red)" };
 }
-function periodLabel(g: GNode): string {
+function periodLabel(g: { periodType: Period; periodStart: string }, withYear = false): string {
   const y = g.periodStart.slice(0, 4), m = Number(g.periodStart.slice(5, 7));
-  if (g.periodType === "year") return y;
+  if (g.periodType === "year") return withYear ? `${y}년` : y;
   if (g.periodType === "quarter") return `${y} Q${Math.floor((m - 1) / 3) + 1}`;
-  return `${m}월`;
+  return withYear ? `${y}년 ${m}월` : `${m}월`;
 }
+/** 그 주기의 시작일 — 오늘이 든 기간에서 n칸 옮긴 것 */
+function periodStartOf(type: Period, today: string, n: number): string {
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+  if (type === "year") return `${y + n}-01-01`;
+  const step = type === "quarter" ? 3 : 1;
+  const m0 = type === "quarter" ? Math.floor((m - 1) / 3) * 3 : m - 1;
+  const d = new Date(Date.UTC(y, m0 + n * step, 1));
+  return d.toISOString().slice(0, 10);
+}
+const periodEndOf = (type: Period, start: string) => {
+  const y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
+  const span = type === "year" ? 12 : type === "quarter" ? 3 : 1;
+  return new Date(Date.UTC(y, m - 1 + span, 0)).toISOString().slice(0, 10);
+};
+const PARENT_OF: Record<Period, Period | null> = { year: null, quarter: "year", month: "quarter" };
+/** 고칠 수 있는가 — 팀 목표는 팀장, 개인 목표는 본인(서버와 같은 규칙) */
+const canEditGoal = (m: Meta | null, g: { scope: string; ownerActorId?: number | null }) => !!m && (g.scope === "personal" ? g.ownerActorId === m.me.id : !!m.me.lead);
 function Pips({ type, big }: { type: GNode["periodType"]; big?: boolean }) {
   const n = type === "year" ? 3 : type === "quarter" ? 2 : 1;
   return <span className={`gol-pips${big ? " lgp" : ""}`}>{[0, 1, 2].map((i) => <i key={i} style={{ background: i < n ? PIPC[type] : "var(--line)" }} />)}</span>;
@@ -65,7 +87,8 @@ export default function Goals() {
   const { tasks } = useTasks();
   const [tree, setTree] = useState<GNode[] | null>(null);
   const [err, setErr] = useState("");
-  const [filter, setFilter] = useState<"all" | "doing" | "done">("all");
+  const meta = useMeta();
+  const [filter, setFilter] = useState<"all" | "doing" | "done" | "archive">("all");
   const [sel, setSel] = useState<number | null>(() => Number(sp.get("g")) || null);
   const [flip, setFlip] = useState(0);
   const [mounted, setMounted] = useState(false);
@@ -83,7 +106,7 @@ export default function Goals() {
   const all = useMemo<Row[]>(() => {
     const out: Row[] = [];
     const walk = (g: GNode, depth: number, group: string) => {
-      out.push({ g, depth, group, pct: g.progress, expect: expectOf(g, today) });
+      out.push({ g, depth, group, pct: g.progress, expect: expectOf(g, today), ended: today > g.periodEnd });
       [...g.children].sort((a, b) => a.periodStart.localeCompare(b.periodStart) || a.id - b.id).forEach((c) => walk(c, depth + 1, group));
     };
     [...(tree ?? [])].sort((a, b) => a.periodStart.localeCompare(b.periodStart) || a.id - b.id).forEach((g) => {
@@ -92,7 +115,7 @@ export default function Goals() {
     });
     return out;
   }, [tree, today]);
-  const rows = all.filter((r) => filter === "all" || (filter === "doing" ? r.pct != null && r.pct < 100 : r.pct != null && r.pct >= 100));
+  const rows = all.filter((r) => filter === "all" || filter === "archive" || (filter === "doing" ? r.pct != null && r.pct < 100 : r.pct != null && r.pct >= 100));
   const byId = useMemo(() => new Map(all.map((r) => [r.g.id, r])), [all]);
 
   useEffect(() => { if (all.length && (sel == null || !byId.has(sel))) setSel(all[0].g.id); }, [all, sel, byId]);
@@ -108,22 +131,23 @@ export default function Goals() {
     <div className="gol">
       <div className="gol-head">
         <div className="l">
-          <h1 className="ed-h1">목표 관리</h1>
+          <h1 className="ed-h1">목표</h1>
           <Seg value={filter} onChange={setFilter} className="gol-seg"
-               options={[{ v: "all", label: "전체" }, { v: "doing", label: "진행 중" }, { v: "done", label: "달성" }]} />
+               options={[{ v: "all", label: "전체" }, { v: "doing", label: "진행 중" }, { v: "done", label: "달성" }, { v: "archive", label: "보관함" }]} />
         </div>
         <div className="r">
           <span className="gol-legend"><i />오늘 기준 기대치</span>
-          <NewGoal selected={cur?.g ?? null} onMade={(id) => { void load().then(() => pick(id)); showToast("목표를 만들었습니다"); }} onErr={showToast} />
+          <NewGoal meta={meta} selected={cur?.g ?? null} onMade={(id, personal) => { void load().then(() => pick(id)); showToast(personal ? "개인 목표를 만들었습니다 · 나와 팀장만 봅니다" : "팀 목표를 만들었습니다"); }} onErr={showToast} />
         </div>
       </div>
+      {filter === "archive" ? <GoalArchive meta={meta} toast={showToast} onRestored={(id) => { setFilter("all"); void load().then(() => pick(id)); }} /> : (
       <div className="gol-main">
         <section className="gol-tree">
           <div className="in ed-scroll">
             {err && <div className="ed-err" style={{ padding: 12 }}>{err}</div>}
             {tree && rows.length === 0 && <div className="ed-empty" style={{ padding: "14px 10px" }}>목표 없음</div>}
             {rows.map((r, i) => {
-              const st = stateOf(r.pct, r.expect);
+              const st = stateOf(r.pct, r.expect, r.ended);
               const on = r.g.id === sel;
               const first = i === 0 || rows[i - 1].group !== r.group;
               const delay = `${(0.15 + Math.min(i, 12) * 0.07).toFixed(2)}s`;
@@ -158,21 +182,25 @@ export default function Goals() {
             })}
           </div>
         </section>
-        {cur ? <Detail key={cur.g.id} row={cur} byId={byId} tasks={tasks} today={today} flip={flip} mounted={mounted} onPick={pick} toast={showToast} /> : <aside className="gol-det" />}
-      </div>
+        {cur ? <Detail key={cur.g.id} row={cur} byId={byId} all={all} meta={meta} tasks={tasks} today={today} flip={flip} mounted={mounted} onPick={pick} toast={showToast}
+                       reload={load} /> : <aside className="gol-det" />}
+      </div>)}
       {toast}
     </div>
   );
 }
 
-function Detail({ row, byId, tasks, today, flip, mounted, onPick, toast }: {
-  row: Row; byId: Map<number, Row>; tasks: EdTask[] | null; today: string; flip: number; mounted: boolean; onPick: (id: number) => void; toast: (t: string) => void;
+function Detail({ row, byId, all, meta, tasks, today, flip, mounted, onPick, toast, reload }: {
+  row: Row; byId: Map<number, Row>; all: Row[]; meta: Meta | null; tasks: EdTask[] | null; today: string; flip: number; mounted: boolean; onPick: (id: number) => void;
+  toast: (t: string, action?: { label: string; run: () => void }) => void; reload: () => Promise<void>;
 }) {
+  const [editing, setEditing] = useState(false);
+  const canEdit = canEditGoal(meta, row.g);
   const router = useRouter();
   const path = usePathname();
   const sp = useSearchParams();
   const g = row.g;
-  const st = stateOf(row.pct, row.expect);
+  const st = stateOf(row.pct, row.expect, row.ended);
   const par = g.parentId != null ? byId.get(g.parentId)?.g : undefined;
   const sub = useMemo(() => { const s = new Set<number>(); const w = (n: GNode) => { s.add(n.id); n.children.forEach(w); }; w(g); return s; }, [g]);
   const linked = useMemo(() => (tasks ?? []).filter((t) => t.goalIds.some((id) => sub.has(id)) && ["todo", "doing", "review", "done"].includes(t.status))
@@ -182,6 +210,25 @@ function Detail({ row, byId, tasks, today, flip, mounted, onPick, toast }: {
   const cnt = (k: string) => linked.filter((x) => x.k === k).length;
   const segs = (["done", "doing", "over", "todo"] as const).map((k) => ({ k, n: cnt(k) })).filter((x) => x.n);
   const open = (id: number) => { const q = new URLSearchParams(sp.toString()); q.set("task", String(id)); router.push(`${path}?${q}`, { scroll: false }); };
+  /** 보관 — 물어보고, 5초 동안 되돌리기 */
+  const archive = async () => {
+    if (!window.confirm(`「${g.title}」 목표를 보관할까요?\n연결된 업무는 그대로 남고, 「보관함」에서 되살릴 수 있습니다.`)) return;
+    try {
+      await api(`/api/goals/${g.id}`, { method: "PUT", body: { isActive: false } });
+      window.dispatchEvent(new Event("ed:changed"));
+      await reload();
+      toast("목표를 보관했습니다", { label: "되돌리기", run: () => void api(`/api/goals/${g.id}`, { method: "PUT", body: { isActive: true } })
+        .then(() => { window.dispatchEvent(new Event("ed:changed")); return reload(); }).then(() => onPick(g.id))
+        .catch((e) => toast(e instanceof Error ? e.message : "되살리지 못했습니다")) });
+    } catch (e) { toast(e instanceof Error ? e.message : "보관하지 못했습니다"); }
+  };
+  /** 업무 연결 해제 — 이 목표에 직접 걸린 업무만(하위 목표에 걸린 것은 그 목표에서) */
+  const unlink = async (t: EdTask) => {
+    try {
+      await patchTask(t.id, { goalIds: t.goalIds.filter((x) => x !== g.id) });
+      toast("업무 연결을 풀었습니다", { label: "되돌리기", run: () => void patchTask(t.id, { goalIds: Array.from(new Set([...t.goalIds, g.id])) }).catch(() => toast("다시 잇지 못했습니다")) });
+    } catch (e) { toast(e instanceof Error ? e.message : "연결을 풀지 못했습니다"); }
+  };
 
   return (
     <aside className="gol-det" style={{ background: `radial-gradient(420px 220px at 100% 0%,color-mix(in oklch, ${st.color} 10%, transparent),transparent 70%),var(--surface)` }}>
@@ -193,7 +240,14 @@ function Detail({ row, byId, tasks, today, flip, mounted, onPick, toast }: {
           </div>
           <div className="tt">{g.title}</div>
           {par && <button type="button" className="up" onClick={() => onPick(par.id)}>↑ {par.title}</button>}
+          {canEdit && !editing && (
+            <div className="acts">
+              <button type="button" className="ed-btn sm" onClick={() => setEditing(true)}>고치기</button>
+              <button type="button" className="ed-btn sm gh" onClick={() => void archive()}>보관</button>
+            </div>
+          )}
         </div>
+        {editing && <EditGoal g={g} all={all} meta={meta} today={today} toast={toast} done={async (saved) => { setEditing(false); if (saved) { window.dispatchEvent(new Event("ed:changed")); await reload(); } }} />}
         <div className="pg">
           <div className="big"><span className="tn" style={{ color: st.color }}>{row.pct == null ? "—" : `${row.pct}%`}</span><em style={{ color: st.color }}>{st.long}</em></div>
           <div className="sbar">
@@ -207,7 +261,7 @@ function Detail({ row, byId, tasks, today, flip, mounted, onPick, toast }: {
           <div className="kids">
             <span className="ed-label">하위 목표</span>
             {[...g.children].sort((a, b) => a.periodStart.localeCompare(b.periodStart)).map((c) => {
-              const r = byId.get(c.id); const s = stateOf(c.progress, r?.expect ?? null);
+              const r = byId.get(c.id); const s = stateOf(c.progress, r?.expect ?? null, r?.ended);
               return (
                 <button key={c.id} type="button" onClick={() => onPick(c.id)}>
                   <span className="t">{c.title}</span>
@@ -227,6 +281,9 @@ function Detail({ row, byId, tasks, today, flip, mounted, onPick, toast }: {
               <span className={`t${k === "done" ? " done" : ""}`}>{t.title}</span>
               <span className="w">{t.assigneeName ?? ""}</span>
               <span className="d tn" style={{ color: k === "over" ? "var(--red)" : "var(--faint)" }}>{dueTxt(t, look, today)}</span>
+              {t.goalIds.includes(g.id)
+                ? <button type="button" className="ul" title="이 목표와 연결 풀기" onClick={(ev) => { ev.stopPropagation(); void unlink(t); }}>연결 해제</button>
+                : <span className="ul sub" title="하위 목표에 걸린 업무입니다">하위</span>}
             </div>
           ))}
           {tasks && linked.length === 0 && <div className="ed-empty" style={{ padding: "14px 6px" }}>연결된 업무 없음</div>}
@@ -261,49 +318,164 @@ function LinkTask({ goalId, tasks, linkedIds, toast }: { goalId: number; tasks: 
   );
 }
 
-/** + 목표 — 제목 + 주기. 기간은 이번 해 · 분기 · 달로 시작한다. 고른 목표가 바로 위 단계면 그 아래에 만든다 */
-function NewGoal({ selected, onMade, onErr }: { selected: GNode | null; onMade: (id: number) => void; onErr: (t: string) => void }) {
+/** + 목표 — 제목 + 주기 + 기간(이번 · 다음). 팀장은 팀 · 개인을 고르고, 팀원은 개인 목표. 고른 목표가 바로 위 단계이고 기간이 맞으면 그 아래에 만든다 */
+function NewGoal({ meta, selected, onMade, onErr }: { meta: Meta | null; selected: GNode | null; onMade: (id: number, personal: boolean) => void; onErr: (t: string) => void }) {
   const [open, setOpen, ref] = usePop<"new">();
   const [title, setTitle] = useState("");
-  const [type, setType] = useState<"year" | "quarter" | "month">("month");
+  const [type, setType] = useState<Period>("month");
+  const [off, setOff] = useState(0);
+  const [teamPick, setTeamPick] = useState(true);
   const [busy, setBusy] = useState(false);
   const today = todayKst();
-  const y = today.slice(0, 4), m = Number(today.slice(5, 7));
-  const start = type === "year" ? `${y}-01-01` : type === "quarter" ? `${y}-${String(Math.floor((m - 1) / 3) * 3 + 1).padStart(2, "0")}-01` : `${today.slice(0, 7)}-01`;
-  const parentType = type === "month" ? "quarter" : type === "quarter" ? "year" : null;
-  const placed = selected && parentType && selected.periodType === parentType ? selected.id : null;
+  const lead = !!meta?.me.lead;
+  const personal = !lead || !teamPick;
+  const start = periodStartOf(type, today, off);
+  const opts = (type === "year" ? [0, 1] : [0, 1, 2]).map((n) => {
+    const st = periodStartOf(type, today, n);
+    const word = type === "year" ? (n === 0 ? "올해" : "내년") : type === "quarter" ? ["이번 분기", "다음 분기", "다다음 분기"][n] : ["이번 달", "다음 달", "다다음 달"][n];
+    return { v: String(n), label: `${word} · ${periodLabel({ periodType: type, periodStart: st }, true)}` };
+  });
+  const parentType = PARENT_OF[type];
+  const placed = selected && parentType && selected.periodType === parentType && (selected.scope === "personal") === personal
+    && selected.periodStart <= start && selected.periodEnd >= start ? selected.id : null;
   const make = async () => {
     const t = title.trim();
     if (!t || busy) return;
     setBusy(true);
-    const body = { title: t, periodType: type, periodStart: start, placedParentId: placed, scope: "team" };
     try {
-      let d: { id?: number; goal?: { id: number } };
-      try { d = await api("/api/goals", { method: "POST", body }); }
-      catch (e) {
-        if (!(e instanceof Error) || !e.message.includes("팀장만")) throw e;
-        d = await api("/api/goals", { method: "POST", body: { ...body, scope: "personal", placedParentId: null } });
-      }
-      setTitle(""); setOpen(null);
-      onMade(d.id ?? d.goal?.id ?? 0);
+      const d = await api<{ id?: number; goal?: { id: number } }>("/api/goals", { method: "POST",
+        body: { title: t, periodType: type, periodStart: start, placedParentId: placed, scope: personal ? "personal" : "team" } });
+      setTitle(""); setOpen(null); setOff(0);
+      onMade(d.id ?? d.goal?.id ?? 0, personal);
     } catch (e) { onErr(e instanceof Error ? e.message : "만들지 못했습니다"); }
     finally { setBusy(false); }
   };
   return (
     <div className="ed-rel" ref={ref}>
-      <button type="button" className="ed-btn pri gol-new" onClick={() => setOpen(open ? null : "new")}>+ 목표</button>
+      <button type="button" className="ed-btn pri gol-new" onClick={() => setOpen(open ? null : "new")}>{lead ? "+ 목표" : "+ 개인 목표"}</button>
       {open && (
         <div className="ed-optpop gol-newpop">
-          <input className="ed-input" placeholder="목표 이름" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus
+          {lead
+            ? <Seg full value={teamPick ? "team" : "personal"} onChange={(v) => setTeamPick(v === "team")} options={[{ v: "team", label: "팀 목표" }, { v: "personal", label: "개인 목표" }]} />
+            : <div className="gol-scope">개인 목표 — 나와 팀장만 봅니다. 팀 목표는 팀장이 만듭니다.</div>}
+          <input className="ed-input" placeholder={personal ? "개인 목표 이름" : "팀 목표 이름"} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus
                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) void make(); }} />
-          <Seg full value={type} onChange={setType} options={[{ v: "year", label: "연간" }, { v: "quarter", label: "분기" }, { v: "month", label: "월" }]} />
+          <Seg full value={type} onChange={(v) => { setType(v); setOff(0); }} options={[{ v: "year", label: "연간" }, { v: "quarter", label: "분기" }, { v: "month", label: "월" }]} />
+          <select className="ed-input" value={String(off)} onChange={(e) => setOff(Number(e.target.value))} aria-label="기간">
+            {opts.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+          </select>
           <div className="ft">
-            <span>{type === "year" ? y : type === "quarter" ? `${y} Q${Math.floor((m - 1) / 3) + 1}` : `${m}월`}{placed && selected ? ` · ${selected.title}` : ""}</span>
+            <span>{placed && selected ? `상위 · ${selected.title}` : personal ? "개인 목표" : "팀 목표"}</span>
             <button type="button" className="ed-btn pri sm" disabled={!title.trim() || busy} onClick={() => void make()}>만들기</button>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** 고치기 — 이름 · 기간 · 담당(팀 목표) · 상위 목표. 저장하면 서버가 진척 · 상위를 다시 맞춘다 */
+function EditGoal({ g, all, meta, today, toast, done }: {
+  g: GNode; all: Row[]; meta: Meta | null; today: string; toast: (t: string) => void; done: (saved: boolean) => Promise<void>;
+}) {
+  const [title, setTitle] = useState(g.title);
+  const [start, setStart] = useState(g.periodStart);
+  const [owner, setOwner] = useState<number | null>(g.ownerActorId ?? null);
+  const [parent, setParent] = useState<number | null>(g.parentId);
+  const [busy, setBusy] = useState(false);
+  const span = g.periodType === "year" ? [-2, -1, 0, 1, 2] : g.periodType === "quarter" ? [-4, -3, -2, -1, 0, 1, 2, 3, 4] : [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
+  const starts = Array.from(new Set([...span.map((n) => periodStartOf(g.periodType, today, n)), g.periodStart])).sort();
+  const pType = PARENT_OF[g.periodType];
+  const end = periodEndOf(g.periodType, start);
+  const parents = pType ? all.filter((r) => r.g.periodType === pType && r.g.scope === g.scope && r.g.id !== g.id
+    && (g.scope === "team" || r.g.ownerActorId === g.ownerActorId)) : [];
+  const fits = (p: GNode) => p.periodStart <= start && p.periodEnd >= end;
+  const save = async () => {
+    const t = title.trim();
+    if (!t) { toast("이름을 쓰세요"); return; }
+    const body: Record<string, unknown> = {};
+    if (t !== g.title) body.title = t;
+    if (start !== g.periodStart) body.periodStart = start;
+    if (g.scope === "team" && owner !== (g.ownerActorId ?? null)) body.ownerActorId = owner;
+    if (parent !== g.parentId) body.parentId = parent;
+    if (!Object.keys(body).length) { await done(false); return; }
+    setBusy(true);
+    try {
+      const r = await api<{ moved?: { fromTitle?: string; toTitle?: string } }>(`/api/goals/${g.id}`, { method: "PUT", body });
+      toast(r.moved ? "저장했습니다 · 기간에 맞춰 상위 목표가 바뀌었습니다" : "저장했습니다");
+      await done(true);
+    } catch (e) { toast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="gol-edit">
+      <span className="ed-label">목표 고치기</span>
+      <label><span>이름</span><input className="ed-input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label><span>기간</span>
+        <select className="ed-input" value={start} onChange={(e) => setStart(e.target.value)}>
+          {starts.map((st) => <option key={st} value={st}>{periodLabel({ periodType: g.periodType, periodStart: st }, true)}</option>)}
+        </select>
+      </label>
+      {g.scope === "team" && (
+        <label><span>담당</span>
+          <select className="ed-input" value={owner ?? ""} onChange={(e) => setOwner(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">담당 없음(팀 전체)</option>
+            {(meta?.people ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+      )}
+      {pType && (
+        <label><span>상위 목표</span>
+          <select className="ed-input" value={parent ?? ""} onChange={(e) => setParent(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">없음</option>
+            {parents.map((r) => <option key={r.g.id} value={r.g.id}>{periodLabel(r.g, true)} · {r.g.title}{fits(r.g) ? "" : " (기간 밖)"}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="row">
+        <span style={{ flex: 1 }} />
+        <button type="button" className="ed-btn sm" onClick={() => void done(false)}>취소</button>
+        <button type="button" className="ed-btn sm pri" disabled={busy || !title.trim()} onClick={() => void save()}>저장</button>
+      </div>
+    </div>
+  );
+}
+
+/** 보관함 — 보관한 목표(팀 목표 · 내 개인 목표). 「되살리기」는 고칠 수 있는 사람만 */
+function GoalArchive({ meta, toast, onRestored }: { meta: Meta | null; toast: (t: string) => void; onRestored: (id: number) => void }) {
+  const [list, setList] = useState<Archived[] | null>(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(async () => {
+    try { setList((await api<{ archived: Archived[] }>("/api/goals?archived=1")).archived); setErr(""); }
+    catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const restore = async (a: Archived) => {
+    try {
+      await api(`/api/goals/${a.id}`, { method: "PUT", body: { isActive: true } });
+      window.dispatchEvent(new Event("ed:changed"));
+      toast(`「${a.title}」 목표를 되살렸습니다`);
+      onRestored(a.id);
+    } catch (e) { toast(e instanceof Error ? e.message : "되살리지 못했습니다"); }
+  };
+  return (
+    <section className="gol-tree gol-arch">
+      <div className="in ed-scroll">
+        {err && <div className="ed-err" style={{ padding: 12 }}>{err}</div>}
+        {list === null && !err && <div className="ed-empty" style={{ padding: "14px 10px" }}>불러오는 중</div>}
+        {list && list.length === 0 && <div className="ed-empty" style={{ padding: "14px 10px" }}>보관한 목표가 없습니다</div>}
+        {list?.map((a) => {
+          const can = canEditGoal(meta, { scope: a.scope, ownerActorId: a.scope === "personal" ? meta?.me.id : null });
+          return (
+            <div key={a.id} className="gol-ar">
+              <span className="sc">{SCOPE[a.period_type]}{a.scope === "personal" ? " · 개인" : ""}</span>
+              <div className="nm"><b>{a.title}</b><small>{periodLabel({ periodType: a.period_type, periodStart: a.period_start }, true)}{a.parent_title ? ` · 상위 ${a.parent_title}` : ""}{a.owner_name ? ` · ${a.owner_name}` : ""}</small></div>
+              {can ? <button type="button" className="ed-btn sm" onClick={() => void restore(a)}>되살리기</button> : <small className="ro">팀장이 되살립니다</small>}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

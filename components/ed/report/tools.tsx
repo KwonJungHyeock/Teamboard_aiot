@@ -2,7 +2,7 @@
 
 // 팀 보고 화면 도구 — 페이지 맞춤(1600×900 → 화면 폭) · 파일 올리기 · PDF 만들기.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { fileUrl, type PageDef, type ReportData } from "./Pages";
+import { fileUrl, type ReportData } from "./Pages";
 
 export const PAGE_W = 1600, PAGE_H = 900;
 
@@ -101,4 +101,3 @@ export function saveBlob(b: Blob, name: string) {
   const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-export type { PageDef };

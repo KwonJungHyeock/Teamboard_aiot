@@ -23,12 +23,14 @@ async function people(): Promise<Person[]> {
   return rows.map((r) => ({ id: r.id, name: r.name, lead: r.role === "lead" || r.role === "admin" || r.admin_grant === true }));
 }
 
-/** 그 날 업무일지(기록 · 끝낸 업무)가 있는 사람 */
+/** 그 날 업무일지(기록 · 끝낸 업무 — 함께 맡은 업무 포함)가 있는 사람 */
 async function loggedOn(day: string): Promise<Set<number>> {
   const rows = await query<{ id: number }>(
     `SELECT owner_actor_id AS id FROM work_log WHERE is_active AND logged_on = $1::date
      UNION SELECT assignee_id FROM task WHERE is_active AND status = 'done' AND assignee_id IS NOT NULL
-        AND (completed_at AT TIME ZONE 'Asia/Seoul')::date = $1::date`, [day]);
+        AND (completed_at AT TIME ZONE 'Asia/Seoul')::date = $1::date
+     UNION SELECT m.actor_id FROM task_member m JOIN task t ON t.id = m.task_id
+      WHERE m.is_active AND t.is_active AND t.status = 'done' AND (t.completed_at AT TIME ZONE 'Asia/Seoul')::date = $1::date`, [day]);
   return new Set(rows.map((r) => r.id));
 }
 
