@@ -150,3 +150,15 @@
 .pf-hide { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); cursor: pointer; white-space: nowrap; }
 .pf-int { font-style: normal; padding: 1px 6px; border-radius: 99px; background: var(--panel2); color: var(--faint); font-size: 11px; font-weight: 700; }
 .pf-mark { align-self: flex-start; }
+/* 웹 방문 */
+.pf-sec { margin: 8px 0 0; font-size: 16px; font-weight: 800; }
+.pf-tr.web { grid-template-columns: minmax(0, 2fr) repeat(4, minmax(70px, .8fr)); }
+.pf-tr.web.on { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.pf-tr.web .num { flex-direction: row; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.ed-page.pf > .pf-webt { padding: 6px; border-radius: 20px; box-shadow: var(--elev1); }
+.pf-hbar span { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .pf-tr.hd.web:not(.kit):not(.plan) { display: grid; font-size: 11px; }
+  .pf-tr.web { grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(44px, .7fr)); gap: 6px; font-size: 12.5px; }
+}
+@media (max-width: 560px) { .pf-hbar { grid-template-columns: 110px minmax(0, 1fr) 70px; } }

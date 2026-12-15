@@ -28,7 +28,7 @@ interface View {
 }
 const NONE: PfInternal = { domains: [], ids: [] };
 const HIDE_KEY = "pf:hideInternal";
-type Tab = "over" | "people" | "passes" | "classes";
+type Tab = "over" | "people" | "passes" | "classes" | "web";
 
 const DAY = 86_400_000;
 const kst = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
@@ -102,6 +102,8 @@ export default function Platform() {
           {v.me.admin ? <p>관리자는 「수집 키」를 만들어 수집기에 넣거나, 수집 파일을 「데이터 올리기」로 바로 넣을 수 있습니다.</p>
                       : <p>관리자가 수집기를 연결하면 바로 보입니다.</p>}
         </div>
+        <h2 className="pf-sec">웹 방문</h2>
+        <Web admin={v.me.admin} />
         {keyOpen && <KeyModal v={v} onClose={() => setKeyOpen(false)} onMade={load} />}
         {toast}
       </div>
@@ -128,12 +130,13 @@ export default function Platform() {
       {staleDays >= 2 && <div className="pf-stale" role="status">데이터가 {staleDays}일 지났습니다. 플랫폼 쪽 수집기가 돌고 있는지 확인하세요.</div>}
       <Seg<Tab> value={tab} onChange={setTab} options={[
         { v: "over", label: "한눈에" }, { v: "people", label: "고객", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
-        { v: "passes", label: "이용권" }, { v: "classes", label: "클래스" },
+        { v: "passes", label: "이용권" }, { v: "classes", label: "클래스" }, { v: "web", label: "웹 방문" },
       ]} />
       {tab === "over" && <Overview v={v} now={now} onTab={setTab} />}
       {tab === "people" && <People v={v} now={now} onOpen={setOpen} />}
       {tab === "passes" && <Passes v={v} now={now} onOpen={setOpen} />}
       {tab === "classes" && <Classes v={v} now={now} onOpen={setOpen} />}
+      {tab === "web" && <Web admin={v.me.admin} />}
       {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={load} />}
       {keyOpen && <KeyModal v={v} onClose={() => setKeyOpen(false)} onMade={load} />}
       {intOpen && <InternalModal v={v} onClose={() => setIntOpen(false)} onSaved={load} />}
@@ -170,7 +173,7 @@ function Bars({ data, unit, h = 120 }: { data: { k: string; label: string; v: nu
         <div key={d.k} className="pf-bar" title={d.tip ?? `${d.label} · ${d.v}${unit}`}>
           <span className="v">{d.v > 0 && (data.length <= 16 || d.v === max) ? d.v : ""}</span>
           <i style={{ height: `${(d.v / max) * 100}%` }} />
-          <small>{i % every === 0 || i === data.length - 1 ? d.label : ""}</small>
+          <small>{i === data.length - 1 || (i % every === 0 && data.length - 1 - i >= every) ? d.label : ""}</small>
         </div>
       ))}
     </div>
@@ -182,7 +185,7 @@ function HBars({ rows }: { rows: { label: string; v: number }[] }) {
   const total = rows.reduce((a, r) => a + r.v, 0) || 1;
   return (
     <div className="pf-hbars">
-      {rows.map((r) => (
+      {[...rows].sort((a, b) => b.v - a.v).map((r) => (
         <div key={r.label} className="pf-hbar">
           <span>{r.label}</span>
           <i><b style={{ width: `${(r.v / max) * 100}%` }} /></i>
@@ -606,5 +609,96 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
         {msg && <p className="st">{msg}</p>}
       </div>
     </Modal>
+  );
+}
+
+// ── 웹 방문 (Vercel Web Analytics) ────────────────────────────────
+interface WebRow { k: string; visitors: number; pageviews: number }
+interface WebProject {
+  id: string; name: string; enabled: boolean; error?: string;
+  v7?: { visitors: number; pageviews: number }; p7?: { visitors: number; pageviews: number }; v30?: { visitors: number; pageviews: number };
+  daily?: { d: string; visitors: number; pageviews: number }[];
+  pages?: WebRow[]; refs?: WebRow[]; devices?: WebRow[]; countries?: WebRow[];
+}
+type WebView = { configured: false } | { configured: true; stale: boolean; error?: string; fetchedAt: string; projects: WebProject[] };
+const DEVICE: Record<string, string> = { desktop: "컴퓨터", mobile: "휴대폰", tablet: "태블릿", "": "알 수 없음" };
+const COUNTRY: Record<string, string> = { KR: "한국", US: "미국", JP: "일본", CN: "중국", VN: "베트남", "": "알 수 없음" };
+
+function Web({ admin }: { admin: boolean }) {
+  const [w, setW] = useState<WebView | null>(null);
+  const [err, setErr] = useState("");
+  const [sel, setSel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async (refresh = false) => {
+    setBusy(true);
+    try { setW(await api<WebView>(`/api/ed/platform/web${refresh ? "?refresh=1" : ""}`)); setErr(""); }
+    catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
+    finally { setBusy(false); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  if (err) return <div className="ed-err">{err}</div>;
+  if (!w) return <div className="ed-empty">Vercel 에서 가져오는 중</div>;
+  if (!w.configured) {
+    return (
+      <div className="pf-empty">
+        <b>웹 방문 데이터가 아직 연결되지 않았습니다.</b>
+        <p>Vercel 토큰을 업무관리(teamboard-aiot) 프로젝트 환경변수 <code>VERCEL_ANALYTICS_TOKEN</code> 에 넣고 다시 배포하면 나타납니다.</p>
+      </div>
+    );
+  }
+  const on = w.projects.filter((p) => p.enabled);
+  const off = w.projects.filter((p) => !p.enabled);
+  const cur = on.find((p) => p.id === sel) ?? on[0];
+  const label = (n: string) => n.replace(/^eduino-aiot-frontend$/, "플랫폼 화면 (eduino-aiot-frontend)");
+  return (
+    <>
+      <div className="pf-tools">
+        <span className="pf-when">Vercel Web Analytics · {mdhm(w.fetchedAt)} 가져옴{w.stale ? " (지난 값)" : ""}</span>
+        <span className="pf-sp" />
+        {admin && <button type="button" className="ed-btn sm" disabled={busy} onClick={() => void load(true)}>{busy ? "가져오는 중" : "새로 가져오기"}</button>}
+      </div>
+      {w.error && <div className="pf-stale" role="status">Vercel 에서 새로 못 가져왔습니다: {w.error}</div>}
+      <div className="pf-table pf-webt">
+        <div className="pf-tr hd web"><span>프로젝트</span><span>7일 방문자</span><span>7일 페이지뷰</span><span>30일 방문자</span><span>30일 페이지뷰</span></div>
+        {on.map((p) => (
+          <button key={p.id} type="button" className={`pf-tr web row${cur?.id === p.id ? " on" : ""}`} onClick={() => setSel(p.id)}>
+            <span className="who"><b>{label(p.name)}</b></span>
+            <span className="num">{n(p.v7?.visitors ?? 0)} <Delta now={p.v7?.visitors ?? 0} prev={p.p7?.visitors} /></span>
+            <span className="num">{n(p.v7?.pageviews ?? 0)}</span>
+            <span className="num">{n(p.v30?.visitors ?? 0)}</span>
+            <span className="num">{n(p.v30?.pageviews ?? 0)}</span>
+          </button>
+        ))}
+        {on.length === 0 && <div className="ed-empty pf-none">분석이 켜진 프로젝트가 없습니다</div>}
+      </div>
+      {off.length > 0 && (
+        <p className="pf-note">분석이 꺼져 있는 프로젝트 {off.length}개: {off.map((p) => p.name).join(" · ")} — Vercel 에서 그 프로젝트의 Analytics 를 켜고 코드에 Web Analytics 를 넣으면 다음 날부터 쌓입니다.{off.some((p) => p.error) && " (일부는 가져오는 중 오류)"}</p>
+      )}
+      {cur && (
+        <div className="pf-grid">
+          <section className="pf-card wide">
+            <h2>{label(cur.name)} · 하루 방문자 <small>최근 30일 · 지난주 대비 <Delta now={cur.v7?.visitors ?? 0} prev={cur.p7?.visitors} /></small></h2>
+            <Bars data={(cur.daily ?? []).map((d) => ({ k: d.d, label: `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`, v: d.visitors, tip: `${d.d.slice(5, 7)}.${d.d.slice(8, 10)} · 방문자 ${d.visitors} · 페이지뷰 ${d.pageviews}` }))} unit="명" />
+          </section>
+          <section className="pf-card">
+            <h2>많이 본 페이지 <small>30일 · 페이지뷰</small></h2>
+            <HBars rows={(cur.pages ?? []).filter((r) => r.k !== "Others").map((r) => ({ label: r.k || "/", v: r.pageviews }))} />
+          </section>
+          <section className="pf-card">
+            <h2>들어온 곳 <small>30일 · 방문자</small></h2>
+            <HBars rows={(cur.refs ?? []).filter((r) => r.k !== "Others").map((r) => ({ label: r.k || "직접 입력 · 북마크", v: r.visitors }))} />
+          </section>
+          <section className="pf-card">
+            <h2>기기 <small>30일 · 방문자</small></h2>
+            <HBars rows={(cur.devices ?? []).map((r) => ({ label: DEVICE[r.k] ?? r.k, v: r.visitors }))} />
+          </section>
+          <section className="pf-card">
+            <h2>나라 <small>30일 · 방문자</small></h2>
+            <HBars rows={(cur.countries ?? []).filter((r) => r.k !== "Others").map((r) => ({ label: COUNTRY[r.k] ?? r.k, v: r.visitors }))} />
+          </section>
+        </div>
+      )}
+      <p className="pf-note">방문자는 Vercel 이 하루 단위로 센 익명 방문자입니다(로그인 고객과 1:1 로 이어지지 않음). 날짜는 UTC 기준입니다.</p>
+    </>
   );
 }
