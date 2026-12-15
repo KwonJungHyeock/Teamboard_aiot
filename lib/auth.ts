@@ -6,7 +6,17 @@ import { queryOne, queryUnmigrated } from "./db";
 import { hasLead, isAdmin, type Role, type SessionUser } from "./types";
 
 export const SESSION_COOKIE = "tb_session";
-const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7일
+export const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7일 — 쓰는 동안은 자동으로 늘어난다(renewSessionToken)
+/** 늘려도 여기까지 — 로그인한 때부터 30일이 지나면 다시 로그인한다 */
+export const SESSION_MAX_SEC = 60 * 60 * 24 * 30;
+/** 쿠키 옵션 — 로그인 · 연장 · 비밀번호 변경이 같은 값을 쓴다 */
+export const SESSION_COOKIE_OPTS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: SESSION_TTL_SEC,
+};
 
 function secret(): string {
   const s = process.env.AUTH_SECRET;
@@ -29,23 +39,26 @@ function sign(payload: string): string {
  * `to_jsonb(행) ->> '이름'` 은 그 키가 없으면 NULL 을 낸다. 던지지 않는다.
  * 컬럼이 없다 → NULL → **권한 없음**으로 읽힌다. 없는 값을 권한 있음으로
  * 읽는 쪽이 훨씬 나쁘므로 이 방향이 맞다.
- *
- * `scripts/repro-0034.mjs` 가 이 문자열을 **여기서 읽어다** 컬럼 없는 상태에
- * 대고 돌린다 — 검사기가 사본을 들면 사본만 맞고 제품은 틀릴 수 있다.
  */
 // 052 §A 에서 「팀 현황」도 이 칸을 읽는다. 사본을 뜨면 한쪽만 고쳐져서
 // 0034 안 된 환경에서 그 화면만 500 이 난다 — 그래서 내보낸다.
 // 별칭은 `ac` = account 다(여기 쿼리들과 같게 맞춰 쓸 것).
 export const ADMIN_GRANT_SQL = `(to_jsonb(ac) ->> 'admin_grant')::boolean AS admin_grant`;
 
-export function createSessionToken(user: SessionUser): string {
-  const payload = Buffer.from(
-    JSON.stringify({ ...user, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC })
-  ).toString("base64url");
+/**
+ * `authAt` — 처음 로그인한 때(초). 연장해도 그대로 따라가서 최대 수명(`SESSION_MAX_SEC`)을 센다.
+ * 없으면 지금이다(새 로그인).
+ */
+export function createSessionToken(user: SessionUser, authAt?: number): string {
+  const now = Math.floor(Date.now() / 1000);
+  const at = authAt ?? now;
+  const exp = Math.min(now + SESSION_TTL_SEC, at + SESSION_MAX_SEC);
+  const payload = Buffer.from(JSON.stringify({ ...user, auth_at: at, exp })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
-export function verifySessionToken(token: string): SessionUser | null {
+/** 서명을 확인한 토큰 본문. 서명이 틀리면 `null`. 만료는 여기서 보지 않는다 */
+function signedPayload(token: string): Record<string, unknown> | null {
   const dot = token.lastIndexOf(".");
   if (dot < 0) return null;
   const payload = token.slice(0, dot);
@@ -56,9 +69,50 @@ export function verifySessionToken(token: string): SessionUser | null {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return data && typeof data === "object" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 쓰는 동안 세션을 늘린다(2026-12 점검 「로그인 만료」). 새 토큰을 내거나, 늘릴 때가 아니면 `null`.
+ *
+ *   · 서명이 맞고 아직 살아 있는 토큰만 — 만료된 것은 다시 로그인해야 한다
+ *   · Claude 를 거친 세션(`via`)은 늘리지 않는다
+ *   · 처음 로그인한 때부터 `SESSION_MAX_SEC` 를 넘지 않는다
+ *   · 발급 뒤 12시간이 안 지났으면 그대로 둔다(쿠키를 매번 갈지 않는다)
+ * 계정이 살아 있는지는 부르는 쪽이 `getLiveSession()` 으로 먼저 본다.
+ */
+export function renewSessionToken(token: string, live: SessionUser): string | null {
+  const data = signedPayload(token);
+  const now = Math.floor(Date.now() / 1000);
+  if (!data || typeof data.exp !== "number" || data.exp < now || data.via) return null;
+  const authAt = typeof data.auth_at === "number" ? data.auth_at : data.exp - SESSION_TTL_SEC;
+  if (now - authAt >= SESSION_MAX_SEC) return null;
+  if (data.exp - now > SESSION_TTL_SEC - 12 * 3600) return null;
+  if (Math.min(now + SESSION_TTL_SEC, authAt + SESSION_MAX_SEC) <= data.exp) return null;
+  return createSessionToken({ id: live.id, email: live.email, name: live.name, role: live.role, adminGrant: live.adminGrant }, authAt);
+}
+
+/**
+ * 세션이 왜 없는가 — 로그인 화면이 다른 말을 하게(「로그인이 만료되었습니다」 vs 「비활성화된 계정」).
+ * 서명이 맞고 아직 살아 있는 토큰인데 세션이 없다면 계정이 꺼진 것이다.
+ */
+export function sessionProblem(token: string | undefined): "expired" | "inactive" {
+  if (!token) return "expired";
+  const data = signedPayload(token);
+  if (!data || typeof data.exp !== "number" || data.exp < Math.floor(Date.now() / 1000)) return "expired";
+  return "inactive";
+}
+
+export function verifySessionToken(token: string): SessionUser | null {
+  const data = signedPayload(token);
+  if (!data) return null;
+  try {
     if (typeof data.exp !== "number" || data.exp < Math.floor(Date.now() / 1000)) return null;
     return {
-      id: data.id, email: data.email, name: data.name, role: data.role as Role,
+      id: data.id as number, email: data.email as string, name: data.name as string, role: data.role as Role,
       // 039 이전에 발급된 쿠키에는 이 칸이 없다. **없으면 권한 없음이다.**
       adminGrant: data.adminGrant === true,
       ...(data.via === "claude" ? { via: "claude" as const } : {}),
@@ -145,6 +199,18 @@ export async function requireLiveLead(): Promise<SessionUser> {
   const live = await getLiveSession();
   if (!live) throw new AuthError(401, "세션이 만료되었거나 비활성화된 계정입니다.");
   if (!hasLead(live.user.role)) throw new AuthError(403, "팀장만 접근할 수 있습니다.");
+  return live.user;
+}
+
+/**
+ * 라이브 「팀장 또는 관리자 권한」 — 설정 화면 · 설정 API 가 같이 쓴다(`isLeadUser` 와 같은 규칙).
+ * 직책은 팀원인데 관리자 권한을 받은 사람도 통과한다. Claude 를 거친 세션은 설정을 못 바꾼다.
+ */
+export async function requireLiveLeadOrAdmin(opts: { write?: boolean } = {}): Promise<SessionUser> {
+  const live = await getLiveSession();
+  if (!live) throw new AuthError(401, "로그인이 만료되었습니다.");
+  if (!(hasLead(live.user.role) || live.user.adminGrant)) throw new AuthError(403, "팀장 또는 관리자만 쓸 수 있습니다.");
+  if (opts.write && live.user.via === "claude") throw new AuthError(403, "설정은 Claude 로 바꿀 수 없습니다. 화면에서 하세요.");
   return live.user;
 }
 

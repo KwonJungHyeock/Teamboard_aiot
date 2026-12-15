@@ -1,6 +1,6 @@
-// Notion 연동 범위 — 조회는 로그인 사용자, 수정은 팀장만 (PRD 11장 2항)
+// Notion 연동 범위 — 조회는 로그인 사용자, 수정은 팀장 · 관리자(설정 화면과 같은 규칙)
 import { NextResponse } from "next/server";
-import { requireLead, requireSession } from "@/lib/auth";
+import { requireLiveLeadOrAdmin, requireSession } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { jsonError } from "@/lib/api";
@@ -27,7 +27,7 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
-    const session = requireLead();
+    const session = await requireLiveLeadOrAdmin({ write: true });
     const payload = await request.json();
     const dataSourceId = String(payload.dataSourceId ?? "").trim();
     const label = String(payload.label ?? "").trim().slice(0, 100) || "팀 업무 타임라인";

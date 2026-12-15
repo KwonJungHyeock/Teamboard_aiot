@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: `${TEAM_NAME} 통합업무관리`,
     short_name: "팀보드",
-    description: "관제 · 내 업무 · 내 기록 · 회의실",
+    description: "홈 · 업무 · 회의 · 보고 · 문서 · 고객",
     start_url: "/v3/calendar",
     scope: "/",
     display: "standalone",

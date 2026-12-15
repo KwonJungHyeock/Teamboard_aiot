@@ -3,12 +3,29 @@
 // 구성원 관리(관리자) — 추가 · 역할 · 관리자 권한 · 삭제.
 // 「삭제」는 계정을 끈다(비활성) — 그 사람이 남긴 업무 · 기록은 그대로 남고, 「지운 구성원」에서 되살린다.
 // 추가하면 임시 비밀번호가 **한 번만** 나온다. 그 사람은 처음 로그인하면 비밀번호부터 바꾼다.
+// 비밀번호를 잊은 사람은 줄마다 있는 「임시 비밀번호 다시 발급」으로 같은 흐름을 한 번 더 탄다.
 // 규칙은 lib/v3/members.ts(서버와 같은 기준), API 는 /api/members 그대로.
 import { useCallback, useEffect, useState } from "react";
 import { initial, isEnter } from "@/lib/ed/core";
 import {
   whyCannotLower, whyCannotDeactivate, grantFixedWhy, roleBlocked, grantOffBlocked, ROLE_LABEL, ROLE_CHOICES, type MemberRow,
 } from "@/lib/v3/members";
+
+/** 임시 비밀번호를 한 번만 보여 주는 상자 — 추가할 때와 다시 발급할 때가 같은 모양을 쓴다 */
+function Issued({ made, again, onDone }: { made: { name: string; email: string; pw: string }; again?: boolean; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const msg = `[통합업무관리] ${made.name}님 ${again ? "임시 비밀번호" : "계정"}\n주소: ${window.location.origin}\n아이디: ${made.email}\n임시 비밀번호: ${made.pw}\n로그인하면 비밀번호를 바꿔 주세요.`;
+  return (
+    <div className="mem-made" role="status">
+      <div><b>{made.name}</b> {again ? "님의 임시 비밀번호를 다시 발급했습니다" : "계정을 만들었습니다"}. 아래 임시 비밀번호는 <b>지금 한 번만</b> 보입니다.</div>
+      <div>아이디 <code>{made.email}</code> · 임시 비밀번호 <code>{made.pw}</code></div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" className="ed-btn sm" onClick={async () => { try { await navigator.clipboard.writeText(msg); setCopied(true); } catch { /* 직접 옮겨 적는다 */ } }}>{copied ? "복사됨 ✓" : "안내 문구 복사"}</button>
+        <button type="button" className="ed-btn sm pri" onClick={onDone}>완료</button>
+      </div>
+    </div>
+  );
+}
 
 function AddMember({ onDone }: { onDone: () => Promise<void> }) {
   const [name, setName] = useState("");
@@ -17,7 +34,6 @@ function AddMember({ onDone }: { onDone: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [made, setMade] = useState<{ name: string; email: string; pw: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const ok = name.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
   const add = async () => {
     if (!ok || busy) return;
@@ -31,19 +47,11 @@ function AddMember({ onDone }: { onDone: () => Promise<void> }) {
     setName(""); setEmail(""); setRole("member");
     await onDone();
   };
-  const msg = made ? `[통합업무관리] ${made.name}님 계정\n주소: ${window.location.origin}\n아이디: ${made.email}\n임시 비밀번호: ${made.pw}\n처음 로그인하면 비밀번호를 바꿔 주세요.` : "";
   return (
     <section className="ed-sec q" style={{ gap: 12 }}>
       <h2>구성원 추가</h2>
       {made ? (
-        <div className="mem-made">
-          <div><b>{made.name}</b> 계정을 만들었습니다. 아래 임시 비밀번호는 <b>지금 한 번만</b> 보입니다.</div>
-          <div>아이디 <code>{made.email}</code> · 임시 비밀번호 <code>{made.pw}</code></div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="ed-btn sm" onClick={async () => { try { await navigator.clipboard.writeText(msg); setCopied(true); } catch { /* 직접 옮겨 적는다 */ } }}>{copied ? "복사됨 ✓" : "안내 문구 복사"}</button>
-            <button type="button" className="ed-btn sm pri" onClick={() => { setMade(null); setCopied(false); }}>완료</button>
-          </div>
-        </div>
+        <Issued made={made} onDone={() => setMade(null)} />
       ) : (
         <div className="mem-add">
           <input className="ed-input" placeholder="이름" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} aria-label="이름" />
@@ -65,6 +73,7 @@ export default function Members({ me }: { me: number }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
   const [note, setNote] = useState<Record<number, string>>({});
+  const [reissued, setReissued] = useState<{ name: string; email: string; pw: string } | null>(null);
   const load = useCallback(async () => {
     const r = await fetch("/api/members", { cache: "no-store" }).catch(() => null);
     if (!r?.ok) { setErr("불러오지 못했습니다"); return; }
@@ -81,6 +90,16 @@ export default function Members({ me }: { me: number }) {
     if (!r.ok) { setNote((n) => ({ ...n, [id]: d.error ?? "바꾸지 못했습니다" })); return; }
     await load();
   };
+  // 비밀번호를 잊은 사람 — 지금 비밀번호는 바로 못 쓰게 되므로 한 번 묻는다
+  const reissue = async (m: MemberRow) => {
+    if (!window.confirm(`${m.name}님의 임시 비밀번호를 새로 만들까요?\n지금 비밀번호로는 더 로그인할 수 없고, 새 임시 비밀번호로 들어가 바로 바꾸게 됩니다.`)) return;
+    setBusy(m.id); setNote((n) => ({ ...n, [m.id]: "" }));
+    const r = await fetch(`/api/members/${m.id}/password`, { method: "POST" }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    setBusy(null);
+    if (!r?.ok || !d.tempPassword) { setNote((n) => ({ ...n, [m.id]: d.error ?? "다시 발급하지 못했습니다" })); return; }
+    setReissued({ name: m.name, email: m.email ?? "", pw: d.tempPassword });
+  };
   const list = rows ?? [];
   const live = list.filter((m) => m.isActive);
   const gone = list.filter((m) => !m.isActive);
@@ -93,6 +112,7 @@ export default function Members({ me }: { me: number }) {
       <div className="ed-head"><h1 className="ed-h1">구성원 관리</h1></div>
       {err && <div className="ed-err">{err}</div>}
       <AddMember onDone={load} />
+      {reissued && <Issued made={reissued} again onDone={() => setReissued(null)} />}
       <section className="ed-sec q" style={{ gap: 0, padding: "8px 22px" }}>
         {rows === null ? <div className="ed-empty">불러오는 중</div> : live.length === 0 ? <div className="ed-empty">비어 있음</div> : live.map((m) => {
           // 줄 아래 글은 고칠 수 없는 이유 · 오류만 — 삭제를 못 하는 이유는 삭제 버튼에 대면 보인다
@@ -102,7 +122,8 @@ export default function Members({ me }: { me: number }) {
           return (
             <div key={m.id} className="mem-row">
               <span className="ed-av">{initial(m.name)}</span>
-              <div className="mem-who"><b>{m.name}</b><small>{m.email || "—"}</small></div>
+              <div className="mem-who"><b>{m.name}</b><small>{m.email || "—"}
+                <button type="button" className="mem-pw" disabled={busy === m.id} onClick={() => void reissue(m)}>임시 비밀번호 다시 발급</button></small></div>
               <select className="ed-input mem-sel" aria-label={`${m.name} 역할`} value={m.role} disabled={busy === m.id} onChange={(e) => void send(m.id, { role: e.target.value })}>
                 {ROLE_CHOICES.map((r) => <option key={r} value={r} disabled={r !== m.role && roleBlocked(list, m, r)}>{ROLE_LABEL[r]}</option>)}
               </select>
