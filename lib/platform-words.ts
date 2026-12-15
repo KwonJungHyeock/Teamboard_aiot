@@ -107,14 +107,64 @@ export const seoulDate = (v: string | number | Date) =>
   new Date(new Date(v).getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 // ── 내부 계정 — 우리 팀 · 테스트 계정은 고객 숫자에서 뺀다 ──────────────
-//   관리자가 정한다(config: platform_internal). 이메일 도메인 · 사람 하나하나
-export interface PfInternal { domains: string[]; ids: number[] }
-export const DEFAULT_INTERNAL: PfInternal = { domains: ["robodyne.co.kr"], ids: [] };
-export function isInternal(u: PfUser, cfg: PfInternal): boolean {
-  if (u.staff || cfg.ids.includes(u.id)) return true;
-  const dom = u.email.split("@")[1]?.toLowerCase() ?? "";
-  return !!dom && cfg.domains.some((d) => dom === d || dom.endsWith(`.${d}`));
+//   관리자가 정한다(config: platform_internal) — 규칙(도메인 · 학교 · 이름 · 계정 앞글자) + 사람 하나하나.
+//   이름은 직원 이름(한글 · 영문)이라 저장소가 아니라 DB 설정에만 둔다.
+export interface PfInternal {
+  domains: string[]; ids: number[];
+  /** 학교 · 기관 이름에 이 글자가 들어가면 (예: 로보다인초등학교) */
+  schools?: string[];
+  /** 직원 이름 — 한글은 그대로, 영문은 순서 · 철자가 조금 달라도 같은 사람으로 본다 */
+  names?: string[];
+  /** 이메일 앞부분이나 이름이 이 글자로 시작하면 (예: teacher01 …) */
+  prefixes?: string[];
+  /** 규칙에는 걸리지만 실제 고객인 사람 (관리자가 「고객으로 되돌리기」) */
+  keepIds?: number[];
 }
+export const DEFAULT_INTERNAL: PfInternal = { domains: ["robodyne.co.kr"], ids: [], schools: [], names: [], prefixes: [], keepIds: [] };
+
+const letters = (v: string) => v.toLowerCase().replace(/[^a-z가-힣0-9]/g, "");
+function editDist(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return d[b.length];
+}
+/**
+ * 영문 이름 — 단어 순서는 무시(Kwon Junghyuk = JungHyeock Kwon). 단어마다 비교해서
+ * 성(3글자 이하)은 2글자(Jo · Cho), 4~5글자는 1글자, 긴 이름은 길이의 40% 까지만 철자가 달라도 같은 사람으로 본다.
+ */
+function sameName(name: string, pattern: string): boolean {
+  if (/[가-힣]/.test(pattern)) return letters(name) === letters(pattern);
+  const toks = (v: string) => v.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const want = toks(pattern), have0 = toks(name);
+  if (!want.length || !have0.length) return false;
+  // 「Jung Hyeock」처럼 이름이 둘로 갈라진 경우도 본다
+  const have = [...have0, ...have0.slice(1).map((t, i) => have0[i] + t)];
+  const tol = (w: string) => (w.length <= 3 ? 2 : w.length <= 5 ? 1 : Math.floor(w.length * 0.4));
+  const used = new Set<number>();
+  return want.every((w) => {
+    const i = have.findIndex((h, j) => !used.has(j) && editDist(h, w) <= tol(w));
+    if (i < 0) return false;
+    used.add(i); return true;
+  });
+}
+/** 내부로 보는 이유 — 아니면 null */
+export function internalReason(u: PfUser, cfg: PfInternal): string | null {
+  if (u.staff) return "플랫폼 관리자";
+  if (cfg.ids.includes(u.id)) return "직접 표시";
+  if (cfg.keepIds?.includes(u.id)) return null;
+  const dom = u.email.split("@")[1]?.toLowerCase() ?? "";
+  if (dom && cfg.domains.some((d) => dom === d || dom.endsWith(`.${d}`))) return "이메일 도메인";
+  const sc = letters(u.school);
+  if (sc && (cfg.schools ?? []).some((s) => letters(s) && sc.includes(letters(s)))) return "테스트 학교 · 기관";
+  const local = letters(u.email.split("@")[0] ?? ""), nm = letters(u.name);
+  if ((cfg.prefixes ?? []).some((p) => letters(p) && (local.startsWith(letters(p)) || nm.startsWith(letters(p))))) return "테스트 계정 이름";
+  if (u.name && (cfg.names ?? []).some((p) => sameName(u.name, p))) return "직원 이름";
+  return null;
+}
+export const isInternal = (u: PfUser, cfg: PfInternal): boolean => internalReason(u, cfg) !== null;
 
 /** 「최근 7일」 = 오늘 포함 서울 날짜 7일. 타일 · 목록 · 저장이 같은 식을 쓴다 */
 export const inLast7 = (iso: string, now: number) => seoulDate(iso) >= seoulDate(now - 6 * DAY);
