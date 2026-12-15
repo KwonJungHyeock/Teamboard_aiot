@@ -653,7 +653,7 @@ function Web({ admin }: { admin: boolean }) {
   return (
     <>
       <div className="pf-tools">
-        <span className="pf-when">Vercel Web Analytics · {mdhm(w.fetchedAt)} 가져옴{w.stale ? " (지난 값)" : ""}</span>
+        <span className="pf-when">Vercel Web Analytics · {mdhm(w.fetchedAt)} 가져옴{w.stale ? " (지난 값)" : ""} · 매일 새벽 4시 갱신</span>
         <span className="pf-sp" />
         {admin && <button type="button" className="ed-btn sm" disabled={busy} onClick={() => void load(true)}>{busy ? "가져오는 중" : "새로 가져오기"}</button>}
       </div>

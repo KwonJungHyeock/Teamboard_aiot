@@ -66,7 +66,7 @@ export default function Insights() {
     <div className="ed-page pf in">
       <div className="pf-head">
         <h1 className="ed-h1">운영 분석</h1>
-        <span className="pf-when">플랫폼 {kst(raw.latest.takenAt)} 기준{ins.cost.fetchedAt ? ` · Vercel 비용 ${kst(ins.cost.fetchedAt)}` : ""}</span>
+        <span className="pf-when">플랫폼 {kst(raw.latest.takenAt)} 기준{ins.cost.fetchedAt ? ` · Vercel 비용 ${kst(ins.cost.fetchedAt)}` : ""} · 매일 새벽 4시 갱신</span>
         <span className="pf-sp" />
         {ins.admin && <div className="pf-admin">
           <button type="button" className="ed-btn sm" disabled={busy} onClick={() => void load(true)}>{busy ? "가져오는 중" : "비용 새로 가져오기"}</button>

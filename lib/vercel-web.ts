@@ -1,13 +1,21 @@
 // 웹 방문 (2026-12-15) — Vercel Web Analytics 로 학습 프로그램 · 플랫폼 화면의 방문자 · 페이지뷰를 본다.
 //   토큰: 환경변수 VERCEL_ANALYTICS_TOKEN (Vercel 팀 토큰. 여기서는 조회만 한다)
 //   팀: VERCEL_TEAM_ID 가 있으면 그것, 없으면 VERCEL_TEAM_SLUG(기본 eduino-labs-projects)
-//   묻는 수를 줄이려고 결과를 config 에 30분 둔다(관리자는 「새로 가져오기」로 바로 갱신)
+//   매일 새벽 4시(한국) 기준으로 하루 한 번 가져와 config 에 둔다(관리자는 「새로 가져오기」로 바로 갱신)
 //   개인정보 없음 — 모두 합계(방문자 · 페이지뷰 · 경로 · 유입 · 기기 · 나라)
 import { query, queryOne } from "@/lib/db";
 
 const API = "https://api.vercel.com";
 const CACHE_KEY = "platform_web_cache";
-const FRESH_MS = 30 * 60_000;
+/**
+ * 갱신 주기 — 매일 새벽 4시(한국). 플랫폼 수집기(04:00)와 맞춘다.
+ * 마지막 04:00(KST) 뒤에 가져온 것이면 그대로 쓰고, 아니면 새로 가져온다. 04:20 예약 작업이 미리 받아 둔다.
+ */
+export function lastCycle(now = Date.now()): number {
+  const k = new Date(now + 9 * 3_600_000);
+  const at4 = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate(), 4) - 9 * 3_600_000;
+  return at4 <= now ? at4 : at4 - 86_400_000;
+}
 const DAY = 86_400_000;
 
 export interface WebRow { k: string; visitors: number; pageviews: number }
@@ -85,7 +93,7 @@ export async function webView(force = false): Promise<WebView> {
   if (!process.env.VERCEL_ANALYTICS_TOKEN) return { configured: false };
   const row = await queryOne<{ value: WebData }>(`SELECT value FROM config WHERE key = $1`, [CACHE_KEY]);
   const cached = row?.value?.fetchedAt ? row.value : null;
-  if (cached && !force && Date.now() - Date.parse(cached.fetchedAt) < FRESH_MS) return { configured: true, stale: false, ...cached };
+  if (cached && !force && Date.parse(cached.fetchedAt) >= lastCycle()) return { configured: true, stale: false, ...cached };
   try {
     const fresh = await fetchAll();
     await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
