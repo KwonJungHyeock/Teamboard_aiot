@@ -36,12 +36,14 @@ export interface InsightSettings {
   /** 알림 · 내려받기 바람 (다음 단계에서 쓴다) */
   alerts: { situation: string; on: boolean; who: string; how: string }[];
   downloads: { file: string; on: boolean; columns: string; format: string; fullEmail: boolean; cycle: string }[];
+  /** 서버 증설 가정 — 활성 회원 activeLimit 명마다 월 stepUSD 더 */
+  capacity: { activeLimit: number; stepUSD: number };
 }
 export interface PriceRow { group: string; name: string; months: number; capacity: number; price: number; ratio: number; free: boolean }
 export const DEFAULT_SETTINGS: InsightSettings = {
   fx: 1400, fixed: [], prices: {}, adminGrantIsSale: false, renewPct: 30, contentMap: {}, priceRows: [], fees: { cafe24: null, pg: null },
   targets: { costRatio: [0.5, 1], activeRate: [0.4, 0.2], paidRate: [0.15, 0.05], avgScore: [60, 25], revenueMonthly: null },
-  awsHistory: {}, alerts: [], downloads: [],
+  awsHistory: {}, alerts: [], downloads: [], capacity: { activeLimit: 500, stepUSD: 30 },
 };
 
 export async function getSettings(): Promise<InsightSettings> {
@@ -89,6 +91,7 @@ export async function setSettings(s: SessionUser, body: unknown): Promise<Insigh
         price: num(r.price, 0, 1e9, 0), ratio: num(r.ratio, 0, 1, 1), free: r.free === true }];
     });
   }
+  if (b.capacity !== undefined) { const c = o(b.capacity); next.capacity = { activeLimit: num(c.activeLimit, 10, 1e6, 500), stepUSD: num(c.stepUSD, 0, 1e5, 30) }; }
   if (b.fees !== undefined) { const f = o(b.fees); next.fees = { cafe24: pct(f.cafe24), pg: pct(f.pg) }; }
   if (b.targets !== undefined) {
     const t = o(b.targets), pair = (x: unknown, d: [number, number]): [number, number] =>

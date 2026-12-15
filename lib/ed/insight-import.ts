@@ -78,7 +78,7 @@ export function importRequestForm(x: XSheets, kits: { id: number; name: string }
     const base = full[full.length - 1];
     if (base) {
       settings.fixed = Object.entries(hist[base]).filter(([, v]) => v.amount > 0)
-        .map(([name, v]) => ({ name: `${groupOf[name] === "aws" ? "AWS · " : ""}${name}`, amount: v.amount, currency: v.currency, group: groupOf[name] ?? "other" }));
+        .map(([name, v]) => ({ name: `${groupOf[name] === "aws" && !/^aws\b/i.test(name) ? "AWS · " : ""}${name}`, amount: v.amount, currency: v.currency, group: groupOf[name] ?? "other" }));
       const usd = Object.values(hist[base]).filter((v) => v.currency === "USD").reduce((a, v) => a + v.amount, 0);
       summary.push(`매달 비용: ${base} 실제 청구 기준 ${(settings.fixed as unknown[]).length}항목 (USD ${usd.toFixed(2)})`);
     } else warnings.push("다 끝난 달의 비용이 없어 매달 비용을 못 정했습니다.");

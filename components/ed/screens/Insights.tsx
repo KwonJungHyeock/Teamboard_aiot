@@ -4,7 +4,9 @@
 //   비용: Vercel 자동 + 관리자가 넣는 고정비(AWS 등) / 매출: 판매 이용권 × 관리자가 넣는 플랜 가격
 //   계산은 lib/platform-calc.ts 한 곳 — 숫자 옆 「?」에 어떻게 셌는지 적는다
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { compute, type Calc, type CostData, type FixedCost, type PriceRow, type Settings, type Targets, type WebProj } from "@/lib/platform-calc";
+import { Bars, Chart, Gauge, Split, toneOf } from "../charts";
+import { computeUnit, costAt, type Unit } from "@/lib/platform-unit";
+import { compute, type Calc, type CalcInput, type CostData, type FixedCost, type PriceRow, type Settings, type Targets, type WebProj } from "@/lib/platform-calc";
 import { readXlsx } from "@/lib/ed/xlsx-read";
 import { importRequestForm, type ImportResult } from "@/lib/ed/insight-import";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
@@ -21,6 +23,7 @@ type WebView = { configured: false } | { configured: true; projects: WebProj[] }
 const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}원`;
 const wonS = (v: number) => (Math.abs(v) >= 10_000 ? `${(v / 10_000).toFixed(v >= 1_000_000 ? 0 : 1)}만원` : won(v));
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+const SCALE = [1, 2, 5, 10];
 const kst = (iso: string) => { const s = new Date(Date.parse(iso) + 9 * 3_600_000).toISOString(); return `${s.slice(5, 7)}.${s.slice(8, 10)} ${s.slice(11, 16)}`; };
 
 export default function Insights() {
@@ -43,31 +46,34 @@ export default function Insights() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const calc = useMemo<Calc | null>(() => {
+  const input = useMemo<CalcInput | null>(() => {
     if (!raw?.latest || !ins) return null;
-    return compute({
+    return {
       now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.daily,
       internal: raw.internal, prevUserScore: raw.prevScore.u, quality: raw.latest.extra.quality,
       cost: ins.cost.configured ? ins.cost : null, web, settings: ins.settings,
-    });
+    };
   }, [raw, ins, web]);
+  const calc = useMemo<Calc | null>(() => (input ? compute(input) : null), [input]);
+  const unit = useMemo<Unit | null>(() => (input && calc ? computeUnit(input, calc, web) : null), [input, calc, web]);
 
-  if (err) return <div className="ed-page pf"><h1 className="ed-h1">운영 분석</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf"><h1 className="ed-h1">운영 분석</h1><div className="ed-empty">계산하는 중</div></div>;
+  if (err) return <div className="ed-page pf"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-err">{err}</div></div>;
+  if (!raw || !ins) return <div className="ed-page pf"><h1 className="ed-h1">비용 · 매출 분석</h1><div className="ed-empty">계산하는 중</div></div>;
   if (!raw.latest || !calc) {
     return (
       <div className="ed-page pf">
-        <h1 className="ed-h1">운영 분석</h1>
-        <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>「플랫폼 현황」에 데이터가 들어오면 비용 · 매출 · 활성지수를 계산해 여기에 보여 줍니다.</p></div>
+        <h1 className="ed-h1">비용 · 매출 분석</h1>
+        <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>「플랫폼 데이터」에 데이터가 들어오면 비용 · 매출 · 활성지수를 계산해 여기에 보여 줍니다.</p></div>
       </div>
     );
   }
   const C = calc, R = C.revenue, K = C.cost;
+  const U: Unit | null = unit;
   const needPrices = R.unpriced.length > 0 || (Object.keys(ins.settings.prices).length === 0 && !(ins.settings.priceRows ?? []).length);
   return (
     <div className="ed-page pf in">
       <div className="pf-head">
-        <h1 className="ed-h1">운영 분석</h1>
+        <h1 className="ed-h1">비용 · 매출 분석</h1>
         <span className="pf-when">플랫폼 {kst(raw.latest.takenAt)} 기준{ins.cost.fetchedAt ? ` · Vercel 비용 ${kst(ins.cost.fetchedAt)}` : ""} · 매일 새벽 4시 갱신</span>
         <span className="pf-sp" />
         {ins.admin && <div className="pf-admin">
@@ -81,86 +87,111 @@ export default function Insights() {
 
       <div className={`in-gauges${C.gauges.revenueTarget !== null ? " five" : ""}`}>
         {C.gauges.revenueTarget !== null && (
-          <Gauge label="이번 달 목표 매출" sub={`${wonS(R.month)} ÷ 목표 ${wonS(R.target ?? 0)} · 이대로면 ${wonS(R.pace)}`} value={C.gauges.revenueTarget} max={1.2} fmt={pct} good="high"
-                 bands={[(R.day / R.dim) * 0.8, R.day / R.dim]} />
+          <Gauge label="이번 달 목표 매출" value={Math.min(1, C.gauges.revenueTarget)} display={pct(C.gauges.revenueTarget)}
+                 sub={`${wonS(R.month)} / 목표 ${wonS(R.target ?? 0)} · 이대로면 ${wonS(R.pace)}`}
+                 tone={toneOf(R.pace / Math.max(1, R.target ?? 1), 1, 0.8)} marks={[{ at: R.day / R.dim, label: "오늘" }]} />
         )}
-        <Gauge label="원가율" sub="한 달 비용 ÷ 최근 30일 매출" value={C.gauges.costRatio} max={Math.max(1.5, C.targets.costRatio[1] * 1.5)} fmt={(v) => pct(v)} good="low"
-               empty={needPrices ? "매출 0 — 가격 입력 필요" : "최근 30일 판매 없음"} bands={[C.targets.costRatio[0], C.targets.costRatio[1]]} />
-        <Gauge label="7일 활성 비율" sub={`7일 접속 ${C.active7}명 ÷ 고객 ${C.people}명`} value={C.gauges.activeRate} max={1} fmt={pct} good="high" bands={[C.targets.activeRate[1], C.targets.activeRate[0]]} />
-        <Gauge label="유료 비율" sub={`유료 이용 중 ${C.paidUsers}명 ÷ 고객 ${C.people}명`} value={C.gauges.paidRate} max={Math.max(0.5, C.targets.paidRate[0] * 2)} fmt={pct} good="high" bands={[C.targets.paidRate[1], C.targets.paidRate[0]]} />
-        <Gauge label="평균 활성지수" sub={`30일 안에 들어온 ${C.active30}명 평균`} value={C.gauges.avgScore} max={1} fmt={(v) => String(Math.round(v * 100))} good="high" bands={[C.targets.avgScore[1] / 100, C.targets.avgScore[0] / 100]} />
+        <Gauge label="원가율" value={C.gauges.costRatio === null ? null : C.gauges.costRatio / 1.5} display={C.gauges.costRatio === null ? "—" : pct(C.gauges.costRatio)}
+               sub={C.gauges.costRatio === null ? (needPrices ? "매출 0 — 가격 입력 필요" : "최근 30일 판매 없음") : "한 달 비용 ÷ 최근 30일 매출"}
+               tone={toneOf(C.gauges.costRatio, C.targets.costRatio[0], C.targets.costRatio[1])} marks={[{ at: C.targets.costRatio[0] / 1.5, label: "목표" }]} />
+        <Gauge label="7일 활성 비율" value={C.gauges.activeRate} display={pct(C.gauges.activeRate)} sub={`7일 접속 ${C.active7}명 ÷ 고객 ${C.people}명`}
+               tone={toneOf(C.gauges.activeRate, C.targets.activeRate[0], C.targets.activeRate[1])} marks={[{ at: C.targets.activeRate[0], label: "목표" }]} />
+        <Gauge label="유료 비율" value={C.gauges.paidRate / 0.5} display={pct(C.gauges.paidRate)} sub={`유료 이용 중 ${C.paidUsers}명 ÷ 고객 ${C.people}명`}
+               tone={toneOf(C.gauges.paidRate, C.targets.paidRate[0], C.targets.paidRate[1])} marks={[{ at: C.targets.paidRate[0] / 0.5, label: "목표" }]} />
+        <Gauge label="평균 활성지수" value={C.gauges.avgScore} display={String(Math.round(C.gauges.avgScore * 100))} sub={`30일 안에 들어온 ${C.active30}명 평균`}
+               tone={toneOf(C.gauges.avgScore * 100, C.targets.avgScore[0], C.targets.avgScore[1])} marks={[{ at: C.targets.avgScore[0] / 100, label: "목표" }]} />
       </div>
 
       <div className="in-kpis">
         <Kpi label="한 달 서버 · 운영비" v={won(K.month)} how={`${K.basis} × 환율 ${ins.settings.fx.toLocaleString()} + 고정비 ${won(K.fixedKRW)}`} />
+        <Kpi label="그중 고정비" v={won(K.fixedAll)} how="회원이 늘어도 그대로 — 요금제 · 좌석 · 서버 기본료" />
         <Kpi label="활성 계정당 월 비용" v={won(K.perActive)} how={`한 달 비용 ÷ 30일 안에 들어온 ${C.active30}명`} />
-        <Kpi label="유료 계정당 월 비용" v={C.paidUsers ? won(K.perPaid) : "—"} how={`한 달 비용 ÷ 유료 이용 중 ${C.paidUsers}명`} />
         <Kpi label="수업 1회당 비용" v={C.sessions30 ? won(K.perSession) : "—"} how={`한 달 비용 ÷ 최근 30일 수업 ${C.sessions30.toLocaleString()}회`} />
         <Kpi label="최근 30일 매출 (추정)" v={won(R.r30)} how={`판매 이용권 ${R.sales30}건 × 가격표${R.estimated ? ` (학생 수 추정 ${R.estimated}건)` : ""}${R.feeRate ? ` − 수수료 ${(R.feeRate * 100).toFixed(1)}%` : ""}`} />
-        <Kpi label="다음 30일 예상 매출" v={`${wonS(R.forecastLow)} ~ ${wonS(R.forecastHigh)}`} how={`신규 ${won(R.fNew)} + 갱신 ${won(R.fRenew)} (아래 「예상 매출」)`} tone={R.forecast >= K.month ? "good" : "bad"} />
+        <Kpi label="다음 30일 예상 매출" v={`${wonS(R.forecastLow)} ~ ${wonS(R.forecastHigh)}`} how={`신규 ${won(R.fNew)} + 갱신 ${won(R.fRenew)}`} tone={R.forecast >= K.month ? "good" : "bad"} />
       </div>
 
       <div className="pf-grid">
-        <section className="pf-card">
-          <h2>비용 구성 <small>한 달 · 원</small></h2>
-          <MoneyBars rows={K.parts.map((p) => ({ label: p.label, v: p.krw, tone: p.group }))} />
-          {K.parts.length === 0 && <div className="ed-empty">비용 자료가 없습니다</div>}
-          <p className="pf-note">Vercel 이번 달 지금까지 ${K.mtdUSD.toFixed(2)} · 월말 추정 ${K.projUSD.toFixed(2)}{K.prevUSD ? ` · 지난달 $${K.prevUSD.toFixed(2)}` : ""}</p>
+        <section className="pf-card wide">
+          <h2>이번 달 매출 {R.target ? "· 목표" : ""} <small>{R.target ? `목표 ${won(R.target)} · 오늘까지 ${won(R.month)} · 이대로면 월말 ${won(R.pace)}` : "누적 · 월 매출 목표를 정하면 목표선이 생깁니다"}</small></h2>
+          <Chart ariaLabel="이번 달 누적 매출" fmt={wonS}
+                 labels={Array.from({ length: R.dim }, (_, d) => `${d + 1}일`)}
+                 series={[
+                   { name: "누적 매출", values: R.cumulative, area: true },
+                   ...(R.target ? [{ name: "목표 페이스", values: Array.from({ length: R.dim }, (_, d) => ((R.target ?? 0) * (d + 1)) / R.dim), dashed: true, color: 2 as const }] : []),
+                 ]}
+                 refLine={{ value: K.month, label: `한 달 비용 ${wonS(K.month)}` }} />
         </section>
+
         <section className="pf-card">
-          <h2>Vercel 하루 비용 <small>이번 달 · USD</small></h2>
-          <DayBars data={Object.entries(K.byDay).sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => ({ d, v }))} />
-          <h2 className="mt">예상 손익 <small>다음 30일</small></h2>
+          <h2>비용 구조 <small>한 달 · 고정비 / 변동비</small></h2>
+          <Split fmt={wonS} parts={[
+            { label: "고정비", value: K.fixedAll, color: 1, note: "회원 수와 무관" },
+            { label: "변동비", value: K.variableAll, color: 2, note: "사용량에 비례" },
+          ]} />
+          <div className="in-gap" />
+          <Bars fmt={wonS} rows={K.parts.slice(0, 10).map((p) => ({ label: p.label.replace(/^Vercel · /, "Vercel ").replace(/^AWS · (AWS )?/, "AWS "), value: p.krw }))} />
+        </section>
+
+        <section className="pf-card">
+          <h2>월별 비용 <small>AWS(청구서) + Vercel(자동) · 이번 달은 월말 추정</small></h2>
+          {K.monthsCost.length ? (
+            <Chart ariaLabel="월별 비용" kind="line" fmt={wonS}
+                   labels={K.monthsCost.map((m) => `${Number(m.m.slice(5))}월${m.partial ? "(추정)" : ""}`)}
+                   series={[
+                     { name: "합계", values: K.monthsCost.map((m) => m.aws + m.vercel), area: true },
+                     { name: "AWS", values: K.monthsCost.map((m) => m.aws), color: 2 },
+                     { name: "Vercel", values: K.monthsCost.map((m) => m.vercel), color: 3 },
+                   ]} height={170} />
+          ) : <div className="ed-empty">월별 비용 자료가 없습니다 (요청서를 올리면 생깁니다)</div>}
+          <h2 className="mt">Vercel 하루 비용 <small>이번 달 · USD</small></h2>
+          {Object.keys(K.byDay).length ? (
+            <Chart ariaLabel="Vercel 하루 비용" kind="bar" height={120} fmt={(v) => `$${v.toFixed(2)}`}
+                   labels={Object.keys(K.byDay).sort().map((d) => `${d.slice(5, 7)}.${d.slice(8, 10)}`)}
+                   series={[{ name: "비용", values: Object.keys(K.byDay).sort().map((d) => K.byDay[d]), color: 1 }]} />
+          ) : <div className="ed-empty">이번 달 Vercel 비용 자료가 없습니다</div>}
+        </section>
+
+        {U && (
+          <section className="pf-card wide">
+            <h2>사용량에 따른 비용 예측 <small>활성 회원이 늘면 · 고정비 그대로 + 변동비(활성 1명당 {won(U.base.variablePerActive)}) + 서버 증설(활성 {U.cap.activeLimit.toLocaleString()}명마다 ${U.cap.stepUSD}, 가정)</small></h2>
+            <div className="in-two">
+              <Chart ariaLabel="활성 회원 수에 따른 월 비용" fmt={wonS}
+                     labels={SCALE.map((k) => `${Math.round(U.active * k).toLocaleString()}명`)}
+                     series={[
+                       { name: "한 달 비용", values: SCALE.map((k) => costAt(Math.round(U.active * k), U.base, U.cap)), area: true },
+                       { name: "그중 고정비", values: SCALE.map(() => U.base.fixed), dashed: true, color: 4 },
+                     ]} height={190} />
+              <div className="pf-table">
+                <div className="pf-tr hd sc"><span>활성 회원</span><span>한 달 비용</span><span>회원 1명당</span></div>
+                {SCALE.map((k) => { const n = Math.max(1, Math.round(U.active * k)), c = costAt(n, U.base, U.cap); return (
+                  <div key={k} className={`pf-tr sc${k === 1 ? " now" : ""}`}><span>{n.toLocaleString()}명{k === 1 ? " (지금)" : ` (×${k})`}</span><span className="num">{wonS(c)}</span><span className="num">{won(c / n)}</span></div>
+                ); })}
+              </div>
+            </div>
+            <p className="pf-note">회원이 늘수록 1명당 비용이 내려가는 구조인지(규모의 경제) 보는 표입니다. 서버 증설 기준은 「설정」에서 바꿀 수 있습니다.</p>
+          </section>
+        )}
+
+        <section className="pf-card">
+          <h2>예상 손익 <small>다음 30일</small></h2>
           <div className="in-pl">
             <PL label="예상 매출" v={R.forecast} max={Math.max(R.forecast, K.month, 1)} tone="good" />
             <PL label="비용" v={K.month} max={Math.max(R.forecast, K.month, 1)} tone="bad" />
             <div className={`in-pl-sum ${R.profit >= 0 ? "good" : "bad"}`}>{R.profit >= 0 ? "남음" : "모자람"} {won(Math.abs(R.profit))}</div>
           </div>
+          <p className="pf-note">월 반복 매출로 환산하면 {won(R.mrr)}.</p>
         </section>
-
-        <section className="pf-card wide">
+        <section className="pf-card">
           <h2>예상 매출 — 어떻게 셌나</h2>
           <div className="in-steps">
             <Step k="하루 평균 가입" v={`${R.signupsPerDay.toFixed(1)}명`} note="최근 4주" />
-            <Op>×30일×</Op>
-            <Step k="가입 → 구매 비율" v={pct(R.conv)} note="최근 90일 가입자 중 구매" />
-            <Op>×</Op>
-            <Step k="평균 판매가" v={won(R.avgPrice)} note="최근 90일 판매" />
-            <Op>=</Op>
+            <Step k="가입 → 구매" v={pct(R.conv)} note="최근 90일" />
+            <Step k="평균 판매가" v={won(R.avgPrice)} note="최근 90일" />
             <Step k="신규 매출" v={won(R.fNew)} strong />
-            <Op>+</Op>
-            <Step k="갱신 매출" v={won(R.fRenew)} note={`30일 안 만료 ${R.ending}건 × ${ins.settings.renewPct}%`} strong />
-            <Op>=</Op>
-            <Step k="다음 30일" v={won(R.forecast)} note={`범위 ${wonS(R.forecastLow)} ~ ${wonS(R.forecastHigh)}`} strong />
+            <Step k="갱신 매출" v={won(R.fRenew)} note={`만료 ${R.ending}건 × ${ins.settings.renewPct}%`} strong />
+            <Step k="다음 30일" v={won(R.forecast)} note={`${wonS(R.forecastLow)} ~ ${wonS(R.forecastHigh)}`} strong />
           </div>
-          <p className="pf-note">월 반복 매출로 환산하면 {won(R.mrr)} (기간이 있는 이용 중 판매권 × 가격 × 30 ÷ 기간). 범위는 최근 4주 주별 가입 수의 흔들림만큼 잡았습니다.</p>
-        </section>
-
-        <section className="pf-card wide">
-          <h2>콘텐츠 원가 <small>한 달 · 연결된 Vercel 프로젝트 비용은 그 콘텐츠에 바로, 공통비 {wonS(C.sharedKRW)}는 30일 수업 수 비율로</small></h2>
-          <div className="pf-table">
-            <div className="pf-tr hd ct"><span>콘텐츠(키트)</span><span>30일 수업</span><span>이용 고객</span><span>직접비</span><span>공통비 배분</span><span>원가 합계</span><span>수업당</span><span>고객당</span></div>
-            {C.contents.map((r) => (
-              <div key={r.id} className="pf-tr ct">
-                <span className="nm" title={r.name}>{r.name}</span><span className="num">{r.sessions30}</span><span className="num">{r.users}</span>
-                <span className="num">{r.direct ? won(r.direct) : "—"}</span><span className="num">{won(r.shared)}</span><span className="num"><b>{won(r.total)}</b></span>
-                <span className="num">{r.perSession === null ? "—" : won(r.perSession)}</span><span className="num">{r.perUser === null ? "—" : won(r.perUser)}</span>
-              </div>
-            ))}
-          </div>
-          {C.unmappedProjects.length > 0 && (
-            <>
-              <h2 className="mt">키트와 안 이어진 웹 콘텐츠 <small>Vercel 프로젝트 · 한 달</small></h2>
-              <div className="pf-table">
-                <div className="pf-tr hd wc"><span>프로젝트</span><span>비용</span><span>30일 페이지뷰</span><span>1천 뷰당</span></div>
-                {C.unmappedProjects.sort((a, b) => b.krw - a.krw).map((p) => (
-                  <div key={p.name} className="pf-tr wc"><span className="nm">{p.name}</span><span className="num">{won(p.krw)}</span>
-                    <span className="num">{p.pageviews ? p.pageviews.toLocaleString() : "분석 꺼짐"}</span><span className="num">{p.pageviews ? won((p.krw / p.pageviews) * 1000) : "—"}</span></div>
-                ))}
-              </div>
-              {ins.admin && <p className="pf-note">「설정 → 콘텐츠 연결」에서 프로젝트를 키트에 이으면 그 키트 원가로 들어갑니다.</p>}
-            </>
-          )}
         </section>
 
         <section className="pf-card wide">
@@ -187,27 +218,6 @@ export default function Insights() {
 }
 
 // ── 그림 조각 ──────────────────────────────────────────────────────
-function Gauge({ label, sub, value, max, fmt, good, bands, empty }: {
-  label: string; sub: string; value: number | null; max: number; fmt: (v: number) => string; good: "high" | "low"; bands: [number, number]; empty?: string;
-}) {
-  const v = value === null ? 0 : Math.min(value, max) / max;
-  const tone = value === null ? "none" : good === "high"
-    ? (value >= bands[1] ? "good" : value >= bands[0] ? "mid" : "bad")
-    : (value <= bands[0] ? "good" : value <= bands[1] ? "mid" : "bad");
-  const a = Math.PI * (1 - v), r = 52, cx = 64, cy = 64;
-  const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a);
-  return (
-    <div className={`in-gauge ${tone}`} role="img" aria-label={`${label} ${value === null ? empty : fmt(value)}`}>
-      <svg viewBox="0 0 128 74" aria-hidden="true">
-        <path d="M12 64 A52 52 0 0 1 116 64" className="trk" />
-        {value !== null && v > 0 && <path d={`M12 64 A52 52 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} className="val" />}
-      </svg>
-      <b>{value === null ? "—" : fmt(value)}</b>
-      <span>{label}</span>
-      <small>{value === null ? empty : sub}</small>
-    </div>
-  );
-}
 const Kpi = ({ label, v, how, tone }: { label: string; v: string; how: string; tone?: "good" | "bad" }) => (
   <div className={`in-kpi${tone ? ` ${tone}` : ""}`} title={how}><span>{label}</span><b>{v}</b><small>{how}</small></div>
 );
@@ -218,36 +228,6 @@ const Op = ({ children }: { children: React.ReactNode }) => <span className="in-
 function PL({ label, v, max, tone }: { label: string; v: number; max: number; tone: "good" | "bad" }) {
   return <div className={`in-plr ${tone}`}><span>{label}</span><i><b style={{ width: `${(v / max) * 100}%` }} /></i><em>{wonS(v)}</em></div>;
 }
-function MoneyBars({ rows }: { rows: { label: string; v: number; tone: string }[] }) {
-  const max = Math.max(1, ...rows.map((r) => r.v));
-  const total = rows.reduce((a, r) => a + r.v, 0) || 1;
-  return (
-    <div className="pf-hbars">
-      {rows.slice(0, 12).map((r) => (
-        <div key={r.label} className={`pf-hbar in-${r.tone}`}>
-          <span title={r.label}>{r.label}</span><i><b style={{ width: `${(r.v / max) * 100}%` }} /></i>
-          <em>{wonS(r.v)}<small> · {Math.round((r.v / total) * 100)}%</small></em>
-        </div>
-      ))}
-    </div>
-  );
-}
-function DayBars({ data }: { data: { d: string; v: number }[] }) {
-  const max = Math.max(0.01, ...data.map((x) => x.v));
-  if (!data.length) return <div className="ed-empty">이번 달 Vercel 비용 자료가 없습니다</div>;
-  return (
-    <div className="pf-bars" style={{ height: 90 }}>
-      {data.map((x, i) => (
-        <div key={x.d} className="pf-bar" title={`${x.d.slice(5)} · $${x.v.toFixed(2)}`}>
-          <span className="v">{x.v === max ? `$${x.v.toFixed(2)}` : ""}</span>
-          <i style={{ height: `${(x.v / max) * 100}%` }} />
-          <small>{i === 0 || i === data.length - 1 ? `${x.d.slice(5, 7)}.${x.d.slice(8, 10)}` : ""}</small>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // ── 설정 (관리자) ──────────────────────────────────────────────────
 function SettingsModal({ ins, raw, web, onClose, onSaved }: { ins: Ins; raw: Raw; web: WebProj[]; onClose: () => void; onSaved: (s: Settings, reload?: boolean) => void }) {
   const [s, setS] = useState<Settings>(() => JSON.parse(JSON.stringify(ins.settings)));
@@ -342,6 +322,10 @@ function SettingsModal({ ins, raw, web, onClose, onSaved }: { ins: Ins; raw: Raw
         <label className="in-row"><span>만료 후 다시 사는 비율</span>
           <input className="ed-input" type="number" min={0} max={100} value={s.renewPct} onChange={(e) => setS({ ...s, renewPct: Number(e.target.value) || 0 })} /><em>%</em></label>
 
+        <label className="in-row"><span>서버 증설 기준 (활성 회원 · 명마다)</span>
+          <input className="ed-input" type="number" min={10} value={s.capacity?.activeLimit ?? 500} onChange={(e) => setS({ ...s, capacity: { activeLimit: Number(e.target.value) || 500, stepUSD: s.capacity?.stepUSD ?? 30 } })} /><em>명</em></label>
+        <label className="in-row"><span>증설 한 번에 늘어나는 월 비용</span>
+          <input className="ed-input" type="number" min={0} value={s.capacity?.stepUSD ?? 30} onChange={(e) => setS({ ...s, capacity: { activeLimit: s.capacity?.activeLimit ?? 500, stepUSD: Number(e.target.value) || 0 } })} /><em>$</em></label>
         <h3>매달 나가는 비용 <small>Vercel 은 자동. AWS(RDS · EC2 · 전송) · 도메인 등을 넣으세요</small></h3>
         {s.fixed.map((f, i) => (
           <div key={i} className="in-fixed">

@@ -12,6 +12,7 @@ import {
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 import { api, Drawer, Modal, Seg, useToast } from "../ui";
+import { SrcBadge, Term, type Source } from "../charts";
 
 interface Imp { id: number; takenAt: string; source: string; receivedAt: string; receivedBy: string | null; counts: Record<string, number>; totals: Record<string, number> }
 interface View {
@@ -28,7 +29,7 @@ interface View {
 }
 const NONE: PfInternal = { domains: [], ids: [] };
 const HIDE_KEY = "pf:hideInternal";
-type Tab = "over" | "people" | "passes" | "classes" | "web";
+type Tab = "over" | "people" | "passes" | "classes" | "web" | "learn" | "dict";
 
 const DAY = 86_400_000;
 const kst = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
@@ -77,8 +78,8 @@ export default function Platform() {
     void load();
   };
 
-  if (err) return <div className="ed-page pf"><h1 className="ed-h1">플랫폼 현황</h1><div className="ed-err">{err}</div></div>;
-  if (!v) return <div className="ed-page pf"><h1 className="ed-h1">플랫폼 현황</h1><div className="ed-empty">불러오는 중</div></div>;
+  if (err) return <div className="ed-page pf"><h1 className="ed-h1">플랫폼 데이터</h1><div className="ed-err">{err}</div></div>;
+  if (!v) return <div className="ed-page pf"><h1 className="ed-h1">플랫폼 데이터</h1><div className="ed-empty">불러오는 중</div></div>;
 
   const adminBar = v.me.admin && (
     <div className="pf-admin">
@@ -95,7 +96,7 @@ export default function Platform() {
   if (!v.latest) {
     return (
       <div className="ed-page pf">
-        <div className="pf-head"><h1 className="ed-h1">플랫폼 현황</h1><span className="pf-sp" />{adminBar}</div>
+        <div className="pf-head"><h1 className="ed-h1">플랫폼 데이터</h1><span className="pf-sp" />{adminBar}</div>
         <div className="pf-empty">
           <b>아직 받은 플랫폼 데이터가 없습니다.</b>
           <p>플랫폼(AWS) 쪽 수집기가 하루 한 번 고객 · 이용권 · 수업 숫자를 보내면 여기에 나타납니다.</p>
@@ -115,7 +116,7 @@ export default function Platform() {
   return (
     <div className="ed-page pf">
       <div className="pf-head">
-        <h1 className="ed-h1">플랫폼 현황</h1>
+        <h1 className="ed-h1">플랫폼 데이터</h1>
         <span className="pf-when" title={`받은 때 ${mdhm(v.latest.receivedAt)}${v.latest.receivedBy ? ` · ${v.latest.receivedBy}` : ""}`}>
           {mdhm(v.latest.takenAt)} 기준 · {v.latest.source === "collector" ? "수집기" : "올린 파일"}
         </span>
@@ -129,14 +130,17 @@ export default function Platform() {
       </div>
       {staleDays >= 2 && <div className="pf-stale" role="status">데이터가 {staleDays}일 지났습니다. 플랫폼 쪽 수집기가 돌고 있는지 확인하세요.</div>}
       <Seg<Tab> value={tab} onChange={setTab} options={[
-        { v: "over", label: "한눈에" }, { v: "people", label: "고객", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
-        { v: "passes", label: "이용권" }, { v: "classes", label: "클래스" }, { v: "web", label: "웹 방문" },
+        { v: "over", label: "한눈에" }, { v: "people", label: "회원 · 로그인", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
+        { v: "passes", label: "이용권" }, { v: "classes", label: "수업 · 클래스" }, { v: "web", label: "트래픽" },
+        { v: "learn", label: "콘텐츠 학습 · 인프라" }, { v: "dict", label: "용어 · 출처" },
       ]} />
       {tab === "over" && <Overview v={v} now={now} onTab={setTab} />}
       {tab === "people" && <People v={v} now={now} onOpen={setOpen} />}
       {tab === "passes" && <Passes v={v} now={now} onOpen={setOpen} />}
       {tab === "classes" && <Classes v={v} now={now} onOpen={setOpen} />}
       {tab === "web" && <Web admin={v.me.admin} />}
+      {tab === "learn" && <Learn />}
+      {tab === "dict" && <Dict />}
       {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={load} />}
       {keyOpen && <KeyModal v={v} onClose={() => setKeyOpen(false)} onMade={load} />}
       {intOpen && <InternalModal v={v} onClose={() => setIntOpen(false)} onSaved={load} />}
@@ -243,11 +247,15 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
   for (const p of v.passes) if (passLive(passState(p, now))) passHolders.set(p.kitId, (passHolders.get(p.kitId) ?? new Set()).add(p.userId));
   const kits = v.kits.filter((k) => k.sAll > 0 || passHolders.has(k.id)).sort((a, b) => b.s30 - a.s30 || (passHolders.get(b.id)?.size ?? 0) - (passHolders.get(a.id)?.size ?? 0));
 
-  const tile = (label: string, val: number, sub: React.ReactNode, onClick?: () => void, d?: React.ReactNode, warn?: boolean) => (
-    <button type="button" className={`pf-tile${warn ? " warn" : ""}`} onClick={onClick} disabled={!onClick}>
-      <span>{label}</span><b>{n(val)}{d}</b><small>{sub}</small>
-    </button>
-  );
+  const tile = (label: string, val: number, sub: React.ReactNode, onClick?: () => void, d?: React.ReactNode, warn?: boolean) => {
+    const g = GLOSS.find((x) => x.term === label);
+    return (
+      <div className={`pf-tile${warn ? " warn" : ""}${onClick ? " link" : ""}`} onClick={onClick} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined}
+           onKeyDown={(e) => { if (onClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } }}>
+        <span>{g ? <Term term={label} plain={g.plain} src={g.src} /> : label}</span><b>{n(val)}{d}</b><small>{sub}</small>
+      </div>
+    );
+  };
   return (
     <>
       <div className="pf-tiles">
@@ -719,6 +727,93 @@ function Web({ admin }: { admin: boolean }) {
         </div>
       )}
       <p className="pf-note">방문자는 Vercel 이 하루 단위로 센 익명 방문자입니다(로그인 고객과 1:1 로 이어지지 않음). 날짜는 UTC 기준입니다.</p>
+    </>
+  );
+}
+
+// ── 용어 · 출처 (데이터 사전) ──────────────────────────────────────
+//   관리자 화면(eduinoai.kr/admin/reports)의 용어는 그대로 두고, 무엇을 뜻하는지 · 어디서 오는지 붙인다.
+//   now: 지금 업무관리에 있음 / v2: 수집 2차에서 들어옴
+interface Gl { cat: string; term: string; plain: string; src: Source; now: boolean; where?: string }
+const GLOSS: Gl[] = [
+  { cat: "회원 · 로그인", term: "가입 고객", plain: "탈퇴 · 내부 계정을 뺀 플랫폼 가입자 수", src: "AWS DB", now: true, where: "한눈에" },
+  { cat: "회원 · 로그인", term: "최근 7일 접속", plain: "마지막 로그인이 7일 안인 고객 수", src: "AWS DB", now: true, where: "한눈에" },
+  { cat: "회원 · 로그인", term: "활성지수", plain: "최근성 40 + 최근 14일 수업 40 + 30일 접속 20 (0~100). 60 이상 활발", src: "계산", now: true, where: "회원 · 로그인" },
+  { cat: "회원 · 로그인", term: "활성 주차율", plain: "가입 후 지난 주 중 한 번이라도 들어온 주의 비율 (관리자 통계 → 로그인)", src: "수집 2차", now: false },
+  { cat: "회원 · 로그인", term: "세션 종료 사유", plain: "로그아웃 · 만료 · 탈퇴 · 접속 중 — 어떻게 나갔나", src: "수집 2차", now: false },
+  { cat: "회원 · 로그인", term: "이용 시간", plain: "로그인부터 마지막 요청까지 (요청 없이 읽기만 한 시간은 빠짐)", src: "수집 2차", now: false },
+  { cat: "이용권", term: "이용 중 이용권", plain: "기간 안이고 끝나지 않은 이용권 (곧 만료 포함)", src: "AWS DB", now: true, where: "한눈에 · 이용권" },
+  { cat: "이용권", term: "2주 안 만료", plain: "14일 안에 끝나는 이용 중 이용권 — 연장 연락 대상", src: "AWS DB", now: true, where: "한눈에 · 이용권" },
+  { cat: "이용권", term: "받고 시작 안 함", plain: "무료권 등을 받았지만 아직 「사용」을 안 누른 것 (시작 기한 안)", src: "AWS DB", now: true, where: "한눈에 · 이용권" },
+  { cat: "이용권", term: "주문 현황", plain: "카페24 실제 결제 — 들어오면 추정 매출 대신 실제 매출로 계산", src: "수집 2차", now: false },
+  { cat: "수업", term: "수업 횟수", plain: "교사가 수업을 연 횟수 (클래스 없이 연 수업 포함)", src: "AWS DB", now: true, where: "한눈에 · 수업 · 클래스" },
+  { cat: "수업", term: "클래스 활성지수", plain: "최근성 40 + 14일 수업 40 + 진도 20 — 클래스로 연 수업만 셈", src: "계산", now: true, where: "수업 · 클래스" },
+  { cat: "수업", term: "학생 참여 수업 비율", plain: "학생이 1명 이상 들어온 수업 ÷ 전체 수업", src: "수집 2차", now: false },
+  { cat: "수업", term: "정원 대비 실제 접속", plain: "최대 동시 접속 학생 ÷ 클래스 정원 (중앙값)", src: "수집 2차", now: false },
+  { cat: "수업", term: "시간 제외 수업", plain: "챕터 기록이 없거나 24시간을 넘어 수업 시간 계산에서 뺀 수업", src: "수집 2차", now: false },
+  { cat: "콘텐츠 학습", term: "평균 진도율", plain: "학습 단위(교사 × 상품)마다 진입한 마지막 챕터 ÷ 전체 챕터의 평균 (추정)", src: "수집 2차", now: false },
+  { cat: "콘텐츠 학습", term: "전 챕터 진행 비율", plain: "모든 챕터에 들어가 본 학습 단위 ÷ 전체 학습 단위", src: "수집 2차", now: false },
+  { cat: "콘텐츠 학습", term: "이탈 많은 지점", plain: "다음 챕터로 가지 않고 멈춘 학습 단위가 가장 많은 챕터", src: "수집 2차", now: false },
+  { cat: "콘텐츠 학습", term: "챕터 소요 시간 중앙값", plain: "한 챕터에 머문 시간의 가운데 값 (1분~3시간만)", src: "수집 2차", now: false },
+  { cat: "트래픽", term: "방문자 · 페이지뷰", plain: "Vercel 이 센 익명 방문자와 본 페이지 수 (학습 프로그램 · 플랫폼 화면)", src: "Vercel", now: true, where: "트래픽" },
+  { cat: "트래픽", term: "나가는 데이터", plain: "앱 서버(EC2)가 밖으로 보낸 양 — 많을수록 전송비", src: "수집 2차", now: false },
+  { cat: "트래픽", term: "예상 전송비", plain: "나가는 데이터 × GB당 $0.126 (무료 100GB 차감 전)", src: "수집 2차", now: false },
+  { cat: "인프라", term: "CPU 크레딧 잔량", plain: "순간 성능을 낼 수 있는 여유 — 0 이 되면 서버가 느려짐", src: "수집 2차", now: false },
+  { cat: "인프라", term: "메모리 사용률", plain: "앱 서버 메모리를 얼마나 쓰고 있나", src: "수집 2차", now: false },
+  { cat: "인프라", term: "DB 연결 수 · IOPS", plain: "DB 에 붙어 있는 연결 수 · 초당 DB 를 읽고 쓴 횟수", src: "수집 2차", now: false },
+  { cat: "인프라", term: "남은 저장 공간", plain: "DB 디스크에 남은 용량", src: "수집 2차", now: false },
+  { cat: "비용", term: "Vercel 비용", plain: "Vercel 청구 API — 서비스 · 프로젝트 · 날짜별, 매일 새벽 4시 갱신", src: "Vercel", now: true, where: "비용 · 매출" },
+  { cat: "비용", term: "AWS 비용", plain: "지금은 요청서(청구서) 값, 수집 2차부터 Cost Explorer 자동", src: "직접 입력", now: true, where: "비용 · 매출" },
+  { cat: "비용", term: "회원 1명당 월 비용", plain: "한 달 서버 · 운영비 ÷ 30일 안에 들어온 고객", src: "계산", now: true, where: "회원 단가 · 가격" },
+];
+
+function Dict() {
+  const cats = Array.from(new Set(GLOSS.map((g) => g.cat)));
+  const later = GLOSS.filter((g) => !g.now).length;
+  return (
+    <>
+      <p className="pf-note">관리자 화면의 용어를 그대로 씁니다. 「수집 2차」 표시는 담당자분이 수집기 2차를 반영하면 들어오는 항목입니다 ({later}개).</p>
+      <div className="pf-grid">
+        {cats.map((c) => (
+          <section key={c} className="pf-card">
+            <h2>{c}</h2>
+            <div className="dc-dict">
+              {GLOSS.filter((g) => g.cat === c).map((g) => (
+                <div key={g.term} className={g.now ? "" : "later"}>
+                  <span><b>{g.term}</b><SrcBadge src={g.src} /></span>
+                  <small>{g.plain}{g.where ? ` · 「${g.where}」에서 봄` : ""}</small>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ── 콘텐츠 학습 · 인프라 — 수집 2차에서 채워지는 자리 ─────────────────
+function Learn() {
+  const blocks: { title: string; items: string[] }[] = [
+    { title: "콘텐츠 학습", items: ["평균 진도율", "전 챕터 진행 비율", "이탈 많은 지점", "챕터 소요 시간 중앙값"] },
+    { title: "수업 참여", items: ["학생 참여 수업 비율", "정원 대비 실제 접속", "시간 제외 수업"] },
+    { title: "트래픽 · 인프라", items: ["나가는 데이터", "예상 전송비", "CPU 크레딧 잔량", "메모리 사용률", "DB 연결 수 · IOPS", "남은 저장 공간"] },
+  ];
+  return (
+    <>
+      <div className="pf-stale">이 탭은 수집기 2차(담당자분 반영)부터 채워집니다. 들어올 항목과 뜻을 미리 보여 드립니다.</div>
+      <div className="pf-grid">
+        {blocks.map((b) => (
+          <section key={b.title} className="pf-card">
+            <h2>{b.title} <small>수집 2차</small></h2>
+            <div className="dc-later">
+              {b.items.map((t) => { const g = GLOSS.find((x) => x.term === t); return (
+                <div key={t}><span className="sk" aria-hidden="true" /><span>{g ? <Term term={t} plain={g.plain} src={g.src} /> : t}</span><b>—</b></div>
+              ); })}
+            </div>
+          </section>
+        ))}
+      </div>
     </>
   );
 }
