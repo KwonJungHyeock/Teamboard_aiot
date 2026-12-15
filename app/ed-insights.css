@@ -1,0 +1,80 @@
+/* 운영 분석 — 접두사 in- (플랫폼 현황 pf- 위에 얹는다) */
+.in-gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.in-gauge { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 12px 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--elev1); text-align: center; --g: var(--faint); }
+.in-gauge.good { --g: var(--green); } .in-gauge.mid { --g: var(--amber); } .in-gauge.bad { --g: var(--red); }
+.in-gauge svg { width: 100%; max-width: 170px; height: auto; }
+.in-gauge .trk { fill: none; stroke: var(--panel2); stroke-width: 11; stroke-linecap: round; }
+.in-gauge .val { fill: none; stroke: var(--g); stroke-width: 11; stroke-linecap: round; }
+.in-gauge b { margin-top: -30px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.in-gauge span { margin-top: 6px; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.in-gauge small { font-size: 12px; color: var(--faint); line-height: 1.4; }
+
+.in-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.in-kpi { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 16px; background: var(--surface); box-shadow: var(--elev1); }
+.in-kpi span { font-size: 12.5px; font-weight: 600; color: var(--sub); }
+.in-kpi b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.in-kpi small { font-size: 11.5px; color: var(--faint); line-height: 1.45; }
+.in-kpi.good b { color: var(--green); } .in-kpi.bad b { color: var(--red); }
+
+.pf-hbar.in-vercel i b { background: var(--ink); opacity: .7; }
+.pf-hbar.in-aws i b { background: var(--amber); }
+.pf-hbar.in-other i b { background: var(--faint); }
+
+.in-pl { display: flex; flex-direction: column; gap: 8px; }
+.in-plr { display: grid; grid-template-columns: 70px minmax(0, 1fr) 80px; align-items: center; gap: 10px; font-size: 13px; }
+.in-plr span { color: var(--sub); font-weight: 600; }
+.in-plr i { height: 14px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+.in-plr i b { display: block; height: 100%; border-radius: 99px; }
+.in-plr.good i b { background: var(--green); } .in-plr.bad i b { background: var(--red); opacity: .8; }
+.in-plr em { font-style: normal; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.in-pl-sum { align-self: flex-end; font-size: 15px; font-weight: 800; }
+.in-pl-sum.good { color: var(--green); } .in-pl-sum.bad { color: var(--red); }
+
+.in-steps { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.in-step { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--panel2); min-width: 110px; }
+.in-step span { font-size: 12px; color: var(--sub); font-weight: 600; }
+.in-step b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.in-step small { font-size: 11.5px; color: var(--faint); }
+.in-step.strong { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.in-op { align-self: center; font-weight: 800; color: var(--faint); font-size: 14px; }
+
+.pf-tr.ct { grid-template-columns: minmax(0, 2.4fr) repeat(7, minmax(64px, .9fr)); font-size: 13px; }
+.pf-tr.wc { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(80px, 1fr)); font-size: 13px; }
+.pf-tr.ct .num, .pf-tr.wc .num { text-align: right; align-items: flex-end; font-variant-numeric: tabular-nums; }
+
+.in-anoms { display: flex; flex-direction: column; gap: 6px; }
+.in-anom { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel2); }
+.in-anom i { flex-shrink: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 12px; font-weight: 800; color: #fff; background: var(--faint); }
+.in-anom.high i { background: var(--red); } .in-anom.mid i { background: var(--amber); } .in-anom.info i { background: var(--accent); }
+.in-anom span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.in-anom small { font-size: 12.5px; color: var(--sub); }
+.in-anom em { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--faint); white-space: nowrap; }
+
+.in-set h3 { margin: 12px 0 0; font-size: 14.5px; font-weight: 800; }
+.in-set h3 small { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--faint); }
+.in-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 22px; align-items: center; gap: 8px; font-size: 13.5px; }
+.in-row span small { margin-left: 4px; color: var(--faint); font-size: 12px; }
+.in-row em { font-style: normal; color: var(--sub); font-size: 13px; }
+.in-row select { grid-column: 2 / 4; }
+.in-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--sub); }
+.in-fixed { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 76px 80px auto; gap: 6px; }
+.in-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+@media (max-width: 1100px) { .in-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .in-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-tr.hd.ct:not(.kit):not(.plan), .pf-tr.hd.wc:not(.kit):not(.plan) { display: grid; font-size: 11px; }
+  .pf-tr.ct { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(56px, 1fr)); }
+  .pf-tr.ct > span:nth-child(3), .pf-tr.ct > span:nth-child(4), .pf-tr.ct > span:nth-child(5), .pf-tr.ct > span:nth-child(8) { display: none; }
+}
+@media (max-width: 560px) {
+  .in-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .in-kpi b { font-size: 17px; }
+  .in-gauge b { font-size: 22px; }
+  .in-row { grid-template-columns: minmax(0, 1fr) 120px 20px; }
+  .in-fixed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .in-op { display: none; }
+  .in-step { flex: 1 1 140px; }
+}
+.ed-page.in .pf-hbar { grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) 92px; }
+@media (max-width: 560px) { .ed-page.in .pf-hbar { grid-template-columns: 112px minmax(0, 1fr) 84px; } }

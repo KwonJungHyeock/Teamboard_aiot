@@ -1,0 +1,29 @@
+// 운영 분석 — GET: 설정 + Vercel 비용(3시간 캐시, ?refresh=1 은 관리자) / PUT: 설정 바꾸기(관리자)
+import { NextResponse } from "next/server";
+import { AuthError, getLiveSession, requireSession } from "@/lib/auth";
+import { isAdmin } from "@/lib/types";
+import { viaClaude } from "@/lib/claude-guard";
+import { PfError } from "@/lib/platform";
+import { costView, getSettings, setSettings } from "@/lib/platform-insight";
+import { fail } from "../_err";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function GET(request: Request) {
+  try {
+    const s = requireSession();
+    if (viaClaude(s)) throw new PfError("운영 분석은 Claude 연결로 볼 수 없습니다. 화면에서 보세요.", 403);
+    const force = new URL(request.url).searchParams.get("refresh") === "1" && isAdmin(s);
+    const [settings, cost] = await Promise.all([getSettings(), costView(force)]);
+    return NextResponse.json({ settings, cost, admin: isAdmin(s) });
+  } catch (e) { return fail(e); }
+}
+export async function PUT(request: Request) {
+  try {
+    const live = await getLiveSession();
+    if (!live) throw new AuthError(401, "로그인이 필요합니다.");
+    return NextResponse.json({ settings: await setSettings(live.user, await request.json().catch(() => ({}))) });
+  } catch (e) { return fail(e); }
+}
