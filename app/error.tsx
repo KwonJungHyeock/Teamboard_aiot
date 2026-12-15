@@ -14,7 +14,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         {error.digest && <p className="errpage-digest tn">오류 번호 {error.digest}</p>}
         <div className="errpage-act">
           <button type="button" className="ed-btn pri" onClick={reset}>다시 시도</button>
-          <Link className="ed-btn" href="/">업무 현황으로</Link>
+          <Link className="ed-btn" href="/v3/calendar">홈으로</Link>
         </div>
       </div>
     </main>

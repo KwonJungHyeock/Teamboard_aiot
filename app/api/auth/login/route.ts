@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authenticate, createSessionToken, SESSION_COOKIE } from "@/lib/auth";
+import { authenticate, createSessionToken, SESSION_COOKIE, SESSION_COOKIE_OPTS } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { jsonError } from "@/lib/api";
 
@@ -16,13 +16,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "이메일 또는 비밀번호가 올바르지 않습니다." }, { status: 401 });
     }
     const response = NextResponse.json({ user });
-    response.cookies.set(SESSION_COOKIE, createSessionToken(user), {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    response.cookies.set(SESSION_COOKIE, createSessionToken(user), SESSION_COOKIE_OPTS);
     // 기록은 best-effort 다. 로그인은 이미 성공했고 쿠키도 실렸다.
     // 마이그레이션이 깨진 상태에서는 이 쓰기가 던진다 — 그때 로그인까지
     // 500 이 되면 §5 예외를 둔 의미가 없다.

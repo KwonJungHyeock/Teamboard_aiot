@@ -4,7 +4,7 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {
-  let msg = { title: "팀보드", body: "", url: "/v3/control" };
+  let msg = { title: "팀보드", body: "", url: "/v3/calendar" };
   try { msg = { ...msg, ...event.data.json() }; } catch { if (event.data) msg.body = event.data.text(); }
   event.waitUntil(self.registration.showNotification(msg.title, {
     body: msg.body, tag: msg.tag, renotify: !!msg.tag, icon: "/brand/app-192.png?v=2", badge: "/brand/app-192.png?v=2",
@@ -14,7 +14,10 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/v3/control", self.location.origin).href;
+  // 첫 화면(홈)이 기본값. 이 사이트 밖 주소는 열지 않는다
+  let url = new URL((event.notification.data && event.notification.data.url) || "/v3/calendar", self.location.origin);
+  if (url.origin !== self.location.origin) url = new URL("/v3/calendar", self.location.origin);
+  url = url.href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const same = wins.find((w) => w.url.startsWith(self.location.origin));

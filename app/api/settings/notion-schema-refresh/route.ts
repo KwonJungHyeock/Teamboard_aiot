@@ -1,6 +1,6 @@
 // Notion 스키마 강제 새로고침 (Phase 9) — /settings의 "Notion 스키마 새로고침" 버튼. lead 전용.
 import { NextResponse } from "next/server";
-import { requireLead } from "@/lib/auth";
+import { requireLiveLeadOrAdmin } from "@/lib/auth";
 import { getResolvedSchema } from "@/lib/notion-schema-cache";
 import { logActivity } from "@/lib/activity";
 import { jsonError } from "@/lib/api";
@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 export async function POST() {
   try {
-    const session = requireLead();
+    const session = await requireLiveLeadOrAdmin({ write: true });
     const result = await getResolvedSchema({ forceRefresh: true });
     await logActivity({
       userId: session.id,

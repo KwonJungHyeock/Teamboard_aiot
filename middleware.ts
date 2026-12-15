@@ -1,7 +1,7 @@
 // 페이지 접근 가드 — 세션 쿠키 없으면 /login으로. (서명 검증은 서버 컴포넌트/API에서 수행)
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { V3_BASE, v3Destination } from "./lib/v3/routes";
+import { HOME_PATH, V3_BASE, V3_MOVED, safeNext, v3Destination } from "./lib/v3/routes";
 import { notYetForOld, notYetHref } from "./lib/v3/not-yet";
 
 const SESSION_COOKIE = "tb_session";
@@ -22,11 +22,25 @@ export function middleware(request: NextRequest) {
   ) {
     return NextResponse.next();
   }
-  if (!request.cookies.get(SESSION_COOKIE)?.value) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+  /*
+   * 쿠키가 없거나 **이미 만료된** 쿠키면 로그인으로 — 보던 주소를 `next` 로 싣는다.
+   * 만료는 본문의 `exp` 만 읽어서 본다(서명은 서버가 본다). 여기서 하는 일은 **막는 쪽**뿐이라
+   * 서명을 안 봐도 안전하다 — 만료로 읽히면 로그인 화면으로 보낼 뿐 아무것도 열지 않는다.
+   */
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const expired = token ? tokenExpired(token) : false;
+  if (!token || expired) {
+    const url = new URL("/login", request.url);
+    const next = safeNext(pathname + request.nextUrl.search);
+    if (next && next !== "/") url.searchParams.set("next", next);
+    if (expired) url.searchParams.set("reason", "expired");
+    const res = NextResponse.redirect(url);
+    if (expired) res.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
+    return res;
   }
+  // 없어진 v3 주소(옛 「새 업무」 · 「팀」) — 지금 화면으로
+  const moved = V3_MOVED[pathname.replace(/\/+$/, "")];
+  if (moved) return NextResponse.redirect(new URL(moved, request.url));
   /*
    * ── 2026-10 옛 화면 철거 — 옛 주소는 **여기서** 새 화면으로 보낸다 ──────
    *
@@ -34,12 +48,12 @@ export function middleware(request: NextRequest) {
    * `NOT_YET`)를 여기서 읽는다 — 둘 다 DB 를 안 읽는 순수한 표라 미들웨어에서 된다.
    *   · 막힌 것(아직 새 화면이 없는 것)이 먼저 → 막음 화면
    *   · 짝이 있으면 → 그 새 화면(이유 `?denied=` 는 따라간다)
-   *   · 나머지 옛 주소 → 첫 화면(관제). 404 보다 낫다 — 북마크가 옛 주소다.
+   *   · 나머지 옛 주소 → 첫 화면(홈). 404 보다 낫다 — 북마크가 옛 주소다.
    */
   if (!pathname.startsWith(V3_BASE)) {
     const full = pathname + request.nextUrl.search;
     const blocked = notYetForOld(pathname);
-    const to = blocked ? notYetHref(blocked.key) : (v3Destination(full) ?? `${V3_BASE}/control${request.nextUrl.search}`);
+    const to = blocked ? notYetHref(blocked.key) : (v3Destination(full) ?? HOME_PATH);
     // 개발 서버는 요청 주소의 호스트를 localhost 로 바꿔 놓는다 — 로컬 검사는 `BASE=http://localhost:3000` 으로 돈다.
     return NextResponse.redirect(new URL(to, request.url));
   }
@@ -51,6 +65,18 @@ export function middleware(request: NextRequest) {
   const h = new Headers(request.headers);
   h.set(PATH_HEADER, pathname + request.nextUrl.search);
   return NextResponse.next({ request: { headers: h } });
+}
+
+/** 토큰 본문의 `exp` 가 지났는가. 읽을 수 없으면 `false` — 판정은 서버(서명 검증)에 맡긴다 */
+function tokenExpired(token: string): boolean {
+  try {
+    const body = token.slice(0, token.lastIndexOf("."));
+    const json = atob(body.replace(/-/g, "+").replace(/_/g, "/"));
+    const exp = JSON.parse(json).exp;
+    return typeof exp === "number" && exp < Math.floor(Date.now() / 1000);
+  } catch {
+    return false;
+  }
 }
 
 export const config = {

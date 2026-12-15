@@ -1,4 +1,4 @@
-// 아직 안 여는 화면 · 권한 없음 — 이름과 돌아갈 길 하나만.
+// 없어진 기능 · 열 수 없는 화면 — 무엇이 대신하는지와 갈 길.
 import Link from "next/link";
 import { notYetOf, NOT_YET_BACK } from "@/lib/v3/not-yet";
 
@@ -10,8 +10,11 @@ export default function NotYet({ searchParams }: { searchParams: { k?: string } 
     <div className="ed-page">
       <div className="ed-head"><h1 className="ed-h1">{s ? s.label : "열 수 없는 화면"}</h1></div>
       <section className="ed-sec q" style={{ alignItems: "flex-start" }}>
-        <div className="ed-empty">아직 열지 않음</div>
-        <Link className="ed-btn pri" href={NOT_YET_BACK.href}>{NOT_YET_BACK.label}</Link>
+        <div className="ed-empty">{s ? <>없어진 기능입니다 · 대신 <b>{s.instead.label}</b>에서 하세요</> : "없는 주소이거나 없어진 기능입니다"}</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {s && <Link className="ed-btn pri" href={s.instead.href}>{s.instead.label} 열기</Link>}
+          <Link className={s ? "ed-btn" : "ed-btn pri"} href={NOT_YET_BACK.href}>{NOT_YET_BACK.label}</Link>
+        </div>
       </section>
     </div>
   );

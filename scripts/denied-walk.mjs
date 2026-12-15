@@ -1,17 +1,17 @@
 // 권한이 없어 밀려날 때 **이유를 말하는가** 실측 (MD-P-2026-053 §B-31).
 //
-// **로컬 전용** (지시 32). 만든 계정과 스위치를 시작 전으로 되돌린다.
+// **로컬 전용** (지시 32). 만든 계정을 지운다.
 //
 // ── 무엇을 보는가 ────────────────────────────────────────────────
 //
 //   ① 팀원으로 `/members` → 밀려난 화면에 **그 문구가 있다**
 //   ② 문구는 **막은 쪽이 낸 것**이다 — `lib/denied.ts` 의 표와 글자까지 같다
-//   ③ 옛 막는 자리(설정 · 상태 · 가오픈 기한 · 에이전트 사용량)는 2026-10 옛 화면 철거로
-//      **화면이 없다** — 이제 「아직 안 엽니다」 화면에 닿는지 본다
+//   ③ 옛 막는 자리(상태 · 가오픈 기한 · 에이전트 사용량)는 **없어진 기능**이다 —
+//      「없어진 기능입니다 · 대신 ○○」 화면에 닿는지 본다(2026-12 점검)
 //   ④ **안 사라진다** — 기다려도 그대로, 닫기를 눌러야 없어진다
 //   ⑤ 닫으면 **주소에서도 빠진다** (새로고침해도 다시 안 뜬다)
 //   ⑥ 모르는 이름은 **아무 말도 안 만든다** (`?denied=아무거나`)
-//   ⑦ 스위치가 켜져도 이유가 **안 떨어진다** (v3 홈으로 다시 보내질 때)
+//   ⑦ 옛 주소에서 새 홈으로 다시 보내질 때 이유가 **안 떨어진다**
 //   ⑧ 콘솔 오류 0
 //
 // **조건을 먼저 만든다** — 팀원 계정이 없으면 ①이 아무것도 안 잰다.
@@ -45,10 +45,9 @@ let pass = 0, fail = 0;
 const chk = (id, c, n) => { if (c) { pass++; console.log(`OK   ${id.padEnd(26)} ${n}`); }
   else { fail++; console.log(`FAIL ${id.padEnd(26)} ${n}`); } };
 
-const KEY = "ui_v3_enabled";
 const MARK = "[053밀려남]";
 
-let browser, swBefore = null, memberActor = null;
+let browser, memberActor = null;
 try {
   rmSync(TMP, { recursive: true, force: true });
   mkdirSync(TMP, { recursive: true });
@@ -68,20 +67,11 @@ try {
       && deniedHref("members") === `${DENIED_HREF}?denied=members`,
       `모르는 이름 → ${deniedReason("?denied=아무거나")} · 아는 이름 → "${DENIED_REASON.members}"`);
 
-  // 짝조건 — 스위치가 켜져 다시 보내질 때 **이유가 안 떨어진다**.
+  // 짝조건 — 옛 주소에서 새 홈(일정)으로 다시 보내질 때 **이유가 안 떨어진다**.
   chk("⑦-옮겨-가도-이유가-따라간다",
-      v3Destination("/?denied=stats") === "/v3/control?denied=stats"
-      && v3Destination("/") === "/v3/control",
+      v3Destination("/?denied=stats") === "/v3/calendar?denied=stats"
+      && v3Destination("/") === "/v3/calendar" && v3Destination("/reports") === "/v3/reports",
       `/?denied=stats → ${v3Destination("/?denied=stats")} · 이유 없으면 그대로 ${v3Destination("/")}`);
-
-  const swRow = (await sql(`SELECT value FROM config WHERE key = $1`, [KEY]))[0];
-  swBefore = swRow === undefined ? null : swRow.value;
-  const setSwitch = async (v) => {
-    if (v === null) await sql(`DELETE FROM config WHERE key = $1`, [KEY]);
-    else await sql(`INSERT INTO config (key, value) VALUES ($1, to_jsonb($2::boolean))
-                    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [KEY, v]);
-  };
-  await setSwitch(null);          // 옛 화면에서 먼저 본다
 
   // ── 조건을 먼저 만든다 — 팀원 계정 ─────────────────────────────
   memberActor = (await sql(
@@ -114,8 +104,8 @@ try {
   const landed = new URL(page.url());
   const txt = await noteText();
   chk("①②-밀려난-화면에-그-문구가",
-      // 2026-10 옛 화면 철거 — `/members` 는 새 구성원 화면으로 가고, 거기서 팀원은 관제로 밀린다
-      landed.pathname === "/v3/control" && txt.includes(DENIED_REASON.members),
+      // `/members` 는 새 구성원 화면으로 가고, 거기서 팀원은 홈(일정)으로 밀린다
+      landed.pathname === "/v3/calendar" && txt.includes(DENIED_REASON.members),
       `/members → ${landed.pathname}${landed.search} · 화면 "${txt}"` +
       ` · lib/denied 의 말 "${DENIED_REASON.members}"`);
   await shot(page, { path: `${OUT}/B31-밀려난-이유.png`, fullPage: true });
@@ -128,18 +118,19 @@ try {
     await page.goto(`${BASE}${where}`, { waitUntil: "networkidle" });
     const u = new URL(page.url());
     const t = `${u.pathname}${u.search}`;
-    seen.push({ where, ok: t === `/v3/not-yet?k=${key}`, t });
+    const body = await page.locator(".ed-main").innerText().catch(() => "");
+    seen.push({ where, ok: t === `/v3/not-yet?k=${key}` && body.includes("없어진 기능입니다"), t });
   }
-  chk("③-옛-막는-자리는-아직-안-엽니다로",
+  chk("③-옛-막는-자리는-없어진-기능으로",
       seen.every((s) => s.ok),
       seen.map((s) => `${s.where} ${s.ok ? "맞음" : `**다름: "${s.t}"**`}`).join(" · "));
 
-  // ③짝 — 설정(2026-10 새 화면)은 팀장부터. 팀원은 이유를 들고 관제로
+  // ③짝 — 설정은 팀장 · 관리자. 팀원은 이유를 들고 홈으로
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await note().waitFor({ timeout: 9000 }).catch(() => {});
   const setUrl = new URL(page.url());
   const setTxt = await noteText();
-  chk("③짝-설정은-팀장부터", setUrl.pathname === "/v3/control" && setTxt.includes(DENIED_REASON.settings),
+  chk("③짝-설정은-팀장부터", setUrl.pathname === "/v3/calendar" && setTxt.includes(DENIED_REASON.settings),
       `/settings → ${setUrl.pathname}${setUrl.search} · "${setTxt}"`);
 
   // ── ④ 안 사라진다 ────────────────────────────────────────────
@@ -166,21 +157,15 @@ try {
       closed === 0 && afterUrl.searchParams.get("denied") === null && afterReload === 0,
       `닫은 뒤 ${closed}개 · 주소 ${afterUrl.search || "(없음)"} · 새로고침 뒤 ${afterReload}개`);
 
-  // ── ⑦짝 스위치를 켜도 이유가 안 떨어진다 ──────────────────────
-  //
-  // 팀원이 `/members` 에서 막히면 `/?denied=members` 로 가는데, 스위치가 켜져
-  // 있으면 옛 홈이 다시 `/v3` 로 보낸다. 그 사이에 이유를 흘리면 **아무 설명
-  // 없이 새 홈에 서 있게** 된다 — 고치려던 바로 그 자리다.
-  await setSwitch(true);
-  await page.goto(`${BASE}/members`, { waitUntil: "networkidle" });
+  // ── ⑦짝 새 주소로 바로 들어와도 같은 이유 ───────────────────────
+  await page.goto(`${BASE}/v3/members`, { waitUntil: "networkidle" });
   await note().waitFor({ timeout: 9000 }).catch(() => {});
   const v3Url = new URL(page.url());
   const v3Txt = await noteText();
-  chk("⑦짝-스위치-켜도-이유가-산다",
-      v3Url.pathname === "/v3/control" && v3Txt.includes(DENIED_REASON.members),
-      `/members → ${v3Url.pathname}${v3Url.search} · 화면 "${v3Txt}"`);
+  chk("⑦짝-새-주소로-와도-이유가-산다",
+      v3Url.pathname === "/v3/calendar" && v3Txt.includes(DENIED_REASON.members),
+      `/v3/members → ${v3Url.pathname}${v3Url.search} · 화면 "${v3Txt}"`);
   await shot(page, { path: `${OUT}/B31-v3에서도.png`, fullPage: true });
-  await setSwitch(null);
 
   chk("⑧-콘솔오류", errs.length === 0, `${errs.length}건${errs.length ? ` — ${errs[0]}` : ""}`);
   await ctx.close();
@@ -196,17 +181,9 @@ try {
     await pool.query(`DELETE FROM actor WHERE id = $1`, [memberActor]).catch((e) => console.error("actor 정리 실패", e.message));
   }
   try {
-    if (swBefore === null) await pool.query(`DELETE FROM config WHERE key = $1`, [KEY]);
-    else await pool.query(`INSERT INTO config (key, value) VALUES ($1, to_jsonb($2::boolean))
-                           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [KEY, swBefore]);
-    const now = (await pool.query(`SELECT value FROM config WHERE key = $1`, [KEY])).rows[0];
-    const nowVal = now === undefined ? null : now.value;
     const actors = (await pool.query(`SELECT count(*)::int n FROM actor WHERE display_name LIKE $1`, [`${MARK}%`])).rows[0].n;
-    const same = JSON.stringify(nowVal) === JSON.stringify(swBefore) && actors === 0;
-    console.log(`\n뒷정리 확인 — 스위치 ${nowVal === null ? "(행 없음)" : JSON.stringify(nowVal)}` +
-                ` (시작 전 ${swBefore === null ? "(행 없음)" : JSON.stringify(swBefore)})` +
-                ` · ${MARK} 사람 ${actors}명${same ? "" : " **다르다**"}`);
-    if (!same) process.exitCode = 1;
+    console.log(`\n뒷정리 확인 — ${MARK} 사람 ${actors}명${actors === 0 ? "" : " **남았다**"}`);
+    if (actors !== 0) process.exitCode = 1;
   } catch (e) {
     console.error("뒷정리 실패 —", e.message);
     process.exitCode = 1;

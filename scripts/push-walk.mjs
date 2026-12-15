@@ -133,7 +133,7 @@ try {
   const cron = await api(null, "GET", "/api/cron/team-watch", undefined, cronHeaders);
   await sleep(500);
   const due = got.member.find((g) => String(g.msg?.title ?? "").includes("오늘 마감"));
-  chk("⑦-아침-마감-알림", cron.status === 200 && !!due && due.msg.url === "/v3/tasks?mine=1",
+  chk("⑦-아침-마감-알림", cron.status === 200 && !!due && due.msg.url === "/v3/my",
       `작업 ${cron.status} (pushed ${cron.data?.pushed}) · 받은 제목 "${due?.msg?.title ?? "없음"}"`);
 
   // ── ⑥ 죽은 기기 ───────────────────────────────────────────────
@@ -159,7 +159,7 @@ try {
   await page.goto(`${BASE}/v3/me`, { waitUntil: "networkidle" });
   const card = await page.locator("#push").innerText().catch(() => "");
   const linked = await page.locator('link[rel="manifest"]').count();
-  chk("⑧-설치-파일·화면", man.status === 200 && man.data?.start_url === "/v3/control" && man.data?.icons?.length === 2
+  chk("⑧-설치-파일·화면", man.status === 200 && man.data?.start_url === "/v3/calendar" && man.data?.icons?.length === 3
       && sw.status === 200 && (sw.headers.get("content-type") ?? "").includes("javascript")
       && (card.includes("알림 켜기") || card.includes("알림 서버 키 없음")) && linked === 1 && errs.length === 0,
       `manifest ${man.status} · sw.js ${sw.status} · 카드 ${(card.includes("알림 켜기") || card.includes("알림 서버 키 없음")) ? "있음" : "없음"} · manifest 링크 ${linked} · 콘솔 ${errs.length}`);

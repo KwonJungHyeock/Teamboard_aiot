@@ -35,13 +35,14 @@ export const metadata: Metadata = {
   },
 };
 
-const THEME_BOOT = `try{var t=localStorage.getItem("eduino-theme");document.documentElement.dataset.theme=t==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}`;
+// 고른 값이 있으면 그것, 없으면 컴퓨터 설정(prefers-color-scheme)을 따른다 — 2026-12 점검 「다크 모드」
+const THEME_BOOT = `(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem("eduino-theme")}catch(e){}if(t!=="dark"&&t!=="light"){try{t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){t="light"}}d.dataset.theme=t})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ko" className={`${pretendard.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <head>
-        {/* 테마는 칠하기 전에 정한다 — 다크로 고른 사람이 흰 화면을 한 번 보지 않게 (localStorage['eduino-theme']) */}
+        {/* 테마는 칠하기 전에 정한다 — 다크로 고른(또는 컴퓨터가 다크인) 사람이 흰 화면을 한 번 보지 않게 */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body>{children}</body>

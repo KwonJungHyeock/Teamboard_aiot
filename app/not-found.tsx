@@ -10,7 +10,7 @@ export default function NotFound() {
       <div className="errpage-card">
         <span className="errpage-code tn">404</span>
         <h1>없는 주소</h1>
-        <div className="errpage-act"><Link className="ed-btn pri" href="/">업무 현황으로</Link></div>
+        <div className="errpage-act"><Link className="ed-btn pri" href="/v3/calendar">홈으로</Link></div>
       </div>
     </main>
   );

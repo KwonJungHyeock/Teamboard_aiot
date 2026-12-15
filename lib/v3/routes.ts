@@ -1,12 +1,7 @@
 // v3 경로 — **순수한 값만.** DB 를 안 건드린다 (MD-P-2026-042 §B).
 //
-// ── 왜 스위치와 갈라 놓는가 ──────────────────────────────────────
-//
-// `lib/v3/switch.ts` 는 `config` 를 읽으므로 `pg` 를 끌고 온다. 그런데 레일 같은
-// **클라이언트 부품도 경로 상수는 필요하다.** 한 파일에 두었더니 브라우저 번들이
-// `pg` 를 따라가다 죽었다 — 「모듈을 찾을 수 없다」로.
-//
-// 그래서 **양쪽이 쓰는 것은 여기**, 서버만 쓰는 것은 저기로 가른다.
+// 미들웨어(엣지) · 클라이언트 부품(Frame · 로그인 화면)이 함께 읽는다 — 그래서 `pg` 같은
+// 서버 모듈을 이 파일에 끌어오면 안 된다(브라우저 번들이 「모듈을 찾을 수 없다」로 죽는다).
 
 /** 새 화면이 사는 곳. 경로를 문자열로 흩뿌리지 않는다. */
 export const V3_BASE = "/v3";
@@ -62,9 +57,22 @@ export const ROUTE_PAIRS: RoutePair[] = [
   { old: "/huddle", v3: `${V3_BASE}/room`, what: "회의실 (옛 허들룸)" },
   // 2026-10 설정 — 막음 표의 설정 줄을 지우고 새 화면으로 잇는다
   { old: "/settings", v3: `${V3_BASE}/settings`, what: "설정 (옛 설정)" },
+  // 2026-12 점검 — 옛 보고 북마크가 「아직 열지 않음」으로 갔다. 팀 보고 화면이 이미 있다
+  { old: "/reports", v3: `${V3_BASE}/reports`, what: "팀 보고 (옛 보고)" },
   // 「새 업무」에는 짝이 되는 **옛 경로가 없다** — 옛 화면에서 등록은 모달이라
   // 주소가 없다. 짝표에 안 적는다: 없는 경로를 적으면 아무도 안 지나가는 규칙이 된다.
 ];
+
+/** 첫 화면 — 로그인 뒤 · 모르는 옛 주소 · 알림 기본값이 모두 여기로 간다 */
+export const HOME_PATH = `${V3_BASE}/calendar`;
+
+/**
+ * 없어진 v3 주소 → 지금 화면 (middleware 가 보낸다). 폴더를 지웠으므로 여기서 잇는다.
+ */
+export const V3_MOVED: Record<string, string> = {
+  [`${V3_BASE}/new`]: `${V3_BASE}/my`,      // 옛 「새 업무」 — 한 줄 등록창과 상세 드로어로 합쳤다
+  [`${V3_BASE}/team`]: `${V3_BASE}/control`, // 옛 「팀」 — 팀원별 현황으로 합쳤다
+};
 
 /**
  * 업무 하나로 가는 곳. **한 곳에서 정한다.**
@@ -141,4 +149,18 @@ export function v3Destination(full: string): string | null {
     if (id !== null) return withCarried(taskHref(id), search);
   }
   return withCarried(pair.v3, search);
+}
+
+/**
+ * 로그인 뒤 돌아갈 곳(`?next=`) — **이 사이트 안의 상대 주소만** 받는다.
+ * `//남의사이트` · `/\남의사이트` · `http:` 같은 것은 버리고 `null`(첫 화면으로).
+ * 로그인 · API 주소로는 돌려보내지 않는다(고리 · 빈 JSON 화면).
+ */
+export function safeNext(raw: string | null | undefined): string | null {
+  if (!raw || raw.length > 600) return null;
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return null;
+  if (/[\u0000-\u001f\\]/.test(raw)) return null;
+  const path = raw.split(/[?#]/)[0];
+  if (path === "/login" || path.startsWith("/login/") || path.startsWith("/api/") || path === "/api") return null;
+  return raw;
 }
