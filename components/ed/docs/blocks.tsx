@@ -21,7 +21,7 @@ export const Callout = Node.create({
   renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-callout": "", class: "dc-callout" }), 0],
 });
 
-/** 페이지 안 데이터베이스 — 아래 표 페이지를 본문 안에 그대로 보여 주고 고친다 */
+/** 페이지 안 시트 — 아래 시트 페이지를 본문 안에 그대로 보여 주고 고친다 */
 export const DbEmbed = Node.create({
   name: "dbEmbed",
   group: "block",
@@ -39,14 +39,14 @@ export const DbEmbed = Node.create({
 
 function DbEmbedView({ node, editor, selected }: ReactNodeViewProps) {
   const id = Number(node.attrs.pageId);
-  const [d, setD] = useState<{ page: { title: string; schema: DocCol[]; active: boolean }; rows: DbRow[] } | null>(null);
+  const [d, setD] = useState<{ page: { title: string; schema: DocCol[]; active: boolean; version: number }; rows: DbRow[] } | null>(null);
   const [err, setErr] = useState("");
   const [title, setTitle] = useState("");
   const [k, setK] = useState(0);
   const load = useCallback(async () => {
-    if (!id) { setErr("표가 연결되지 않았습니다"); return; }
-    try { const x = await api<{ page: { title: string; schema: DocCol[]; active: boolean }; rows: DbRow[] }>(`/api/ed/docs/${id}`); setD(x); setTitle(x.page.title); setK((n) => n + 1); }
-    catch { setErr("표를 찾을 수 없습니다(지웠거나 볼 수 없는 표)"); }
+    if (!id) { setErr("시트가 연결되지 않았습니다"); return; }
+    try { const x = await api<{ page: { title: string; schema: DocCol[]; active: boolean; version: number }; rows: DbRow[] }>(`/api/ed/docs/${id}`); setD(x); setTitle(x.page.title); setK((n) => n + 1); }
+    catch { setErr("시트를 찾을 수 없습니다(지웠거나 볼 수 없는 시트)"); }
   }, [id]);
   useEffect(() => { void load(); }, [load]);
   const editable = editor.isEditable && !!d?.page.active;
@@ -56,17 +56,18 @@ function DbEmbedView({ node, editor, selected }: ReactNodeViewProps) {
   };
   return (
     <NodeViewWrapper className={`dc-embed${selected ? " sel" : ""}`} data-drag-handle="">
-      {err ? <div className="dc-embed-err">{err}</div> : !d ? <div className="dc-none">표 불러오는 중</div> : (
+      {err ? <div className="dc-embed-err">{err}</div> : !d ? <div className="dc-none">시트 불러오는 중</div> : (
         <>
           <div className="dc-embed-h">
             <span className="mk">▦</span>
-            <input value={title} readOnly={!editable} placeholder="제목 없는 표" aria-label="표 제목" maxLength={200}
+            <input value={title} readOnly={!editable} placeholder="제목 없는 시트" aria-label="시트 제목" maxLength={200}
                    onChange={(e) => setTitle(e.target.value)} onBlur={() => void saveTitle()}
                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
             <Link href={`/v3/docs/${id}`} className="open">전체 화면 ↗</Link>
           </div>
-          {!d.page.active && <div className="dc-embed-err">휴지통에 있는 표입니다. 휴지통에서 되살리면 다시 고칠 수 있습니다.</div>}
-          <DbView key={k} pageId={id} schema={d.page.schema} rows={d.rows} editable={editable} title={title || "표"} compact
+          {!d.page.active && <div className="dc-embed-err">휴지통에 있는 시트입니다. 휴지통에서 되살리면 다시 고칠 수 있습니다.</div>}
+          <DbView key={k} pageId={id} schema={d.page.schema} rows={d.rows} editable={editable} title={title || "시트"} compact
+                  version={d.page.version} onReload={() => void load()}
                   onSchema={(schema) => setD({ ...d, page: { ...d.page, schema } })} />
         </>
       )}

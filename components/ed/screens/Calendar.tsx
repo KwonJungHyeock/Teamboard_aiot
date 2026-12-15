@@ -1,6 +1,10 @@
 "use client";
 
-// 일정 — 달/주 달력 + 날짜 패널 (calendar.dc.html · DESIGN.md 5.9).
+// 홈 — 달/주 달력 + 날짜 패널 (calendar.dc.html · DESIGN.md 5.9). 메뉴 이름과 같게 화면 제목도 「홈」(2026-12 점검).
+//   요약: 내 업무 + 받은 요청 · 지금 열린 회의 · 오늘 회의 예약(그 시간에 「시작」)
+//   달력: 일정(시각 있으면 시각) · 회의 예약 · 업무 · 상담 「연락: ○○」(다음 연락일, 뷰어 빼고)
+//   「달력 앱에 연결」: 구독 주소(.ics) 만들기 · 새로 만들기 · 끊기(팀 일정 · 내 기한만, 상담은 담지 않는다)
+//   휴대폰: 요약이 달력 위에 온다
 //   칸: 날짜 원 · n건 · 업무 줄(담당자 색 점 + 제목, 박스 없음) · +n건 · 2px 부하 막대. 카테고리 색은 쓰지 않는다.
 //   패널: 내 업무 요약(할 일 · 진행 · 오늘 기한 · 지남 + 지난 업무 빨강) · `24일(오늘)` + n건 · 체크로 완료 · `이 날 업무 · Enter`
 //   막대: 일정(팀 = violet, 나만 = teal 점선) + 시작일~기한 업무(담당자 색). 일정이 먼저 줄을 차지하고,
@@ -15,6 +19,7 @@ import { PriBadge } from "../Pri";
 import { createTask, patchTask, useMeta, useTasks } from "../data";
 import { api, Drawer, emitChanged, useOnChanged, useToast } from "../ui";
 import AddModal, { type AddPreset } from "../AddModal";
+import { canStart, planWhen, usePlannedMeetings, useStartPlanned, type PlannedMeeting } from "./MeetingPlan";
 
 const WK = ["일", "월", "화", "수", "목", "금", "토"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -29,15 +34,20 @@ function shiftYm(ym: string, by: number): string {
 /** 팀 일정(`event`) · 내 일정(`personal_event`)을 한 모양으로. start · end 는 날짜(KST, 끝 포함) */
 interface CalEvent {
   key: string; id: number; kind: "team" | "me"; title: string; start: string; end: string;
-  time: string | null; allDay: boolean; isTeam: boolean; createdBy: number | null; createdByName: string | null; participantIds: number[];
+  time: string | null; endTime: string | null; allDay: boolean; isTeam: boolean; createdBy: number | null; createdByName: string | null; participantIds: number[];
+  isMeeting: boolean; meetingId: number | null; meetingLive: boolean;
 }
 interface TeamEventRow {
-  id: number; title: string; startDate: string; endDate: string; allDay: boolean; startTime: string | null;
+  id: number; title: string; startDate: string; endDate: string; allDay: boolean; startTime: string | null; endTime: string | null;
   isTeam: boolean; createdBy: number | null; createdByName: string | null; participantIds: number[];
+  isMeeting: boolean; meetingId: number | null; meetingLive: boolean;
 }
+/** 상담 다음 연락일 — 이름 · 담당만(연락처 · 내용은 홈에 싣지 않는다) */
+interface Contact { id: number; nextOn: string; label: string; ownerId: number | null; ownerName: string | null }
 interface PersonalEventRow { id: number; title: string; startDate: string; endDate: string }
 const spanText = (e: { start: string; end: string }) => e.end === e.start ? md(e.start) : `${md(e.start)}~${md(e.end)}`;
-const kindText = (e: CalEvent) => e.kind === "me" ? "나만" : e.isTeam ? "팀 일정" : "일정";
+const kindText = (e: CalEvent) => e.kind === "me" ? "나만" : e.isMeeting ? "회의 예약" : e.isTeam ? "팀 일정" : "일정";
+const timeText = (e: { time: string | null; endTime: string | null }) => e.time ? `${e.time}${e.endTime ? `–${e.endTime}` : ""}` : "";
 
 /** 막대 하나 — 일정이거나, 시작일~기한이 있는 업무 */
 interface BarIt { key: string; start: string; end: string; ev?: CalEvent; task?: EdTask }
@@ -71,18 +81,52 @@ function useEvents(from: string, to: string): CalEvent[] {
     if (n !== seq.current) return; // 그새 달을 넘겼다
     setEvs([
       ...t.events.map((e): CalEvent => ({
-        key: `t${e.id}`, id: e.id, kind: "team", title: e.title, start: e.startDate, end: e.endDate, time: e.startTime, allDay: e.allDay,
+        key: `t${e.id}`, id: e.id, kind: "team", title: e.title, start: e.startDate, end: e.endDate, time: e.startTime, endTime: e.endTime ?? null, allDay: e.allDay,
         isTeam: e.isTeam, createdBy: e.createdBy, createdByName: e.createdByName, participantIds: e.participantIds,
+        isMeeting: !!e.isMeeting, meetingId: e.meetingId ?? null, meetingLive: !!e.meetingLive,
       })),
       ...p.events.map((e): CalEvent => ({
-        key: `p${e.id}`, id: e.id, kind: "me", title: e.title, start: e.startDate, end: e.endDate, time: null, allDay: true,
-        isTeam: false, createdBy: null, createdByName: null, participantIds: [],
+        key: `p${e.id}`, id: e.id, kind: "me", title: e.title, start: e.startDate, end: e.endDate, time: null, endTime: null, allDay: true,
+        isTeam: false, createdBy: null, createdByName: null, participantIds: [], isMeeting: false, meetingId: null, meetingLive: false,
       })),
     ]);
   }, [from, to]);
   useEffect(() => { void load(); }, [load]);
   useOnChanged(() => { void load(); });
   return evs;
+}
+
+/** 보이는 범위의 상담 다음 연락일 — 뷰어 · 오류면 비운다(상담 화면 권한 그대로) */
+function useContacts(from: string, to: string): Contact[] {
+  const [xs, setXs] = useState<Contact[]>([]);
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/ed/consults?calendar=1&from=${from}&to=${to}`, { cache: "no-store" }).catch(() => null);
+    setXs(r?.ok ? ((await r.json()).contacts ?? []) : []);
+  }, [from, to]);
+  useEffect(() => { void load(); }, [load]);
+  useOnChanged(() => { void load(); });
+  return xs;
+}
+/** 홈 요약 — 받은 요청(대기) · 지금 열린 회의 */
+function useHomeNow(): { requests: number; live: { id: number; title: string; present: number }[] } {
+  const [v, setV] = useState<{ requests: number; live: { id: number; title: string; present: number }[] }>({ requests: 0, live: [] });
+  const load = useCallback(async () => {
+    const [rq, mt] = await Promise.all([
+      fetch("/api/ed/requests?count=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/meetings", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]);
+    setV({
+      requests: Number(rq?.pending ?? 0),
+      live: ((mt?.meetings ?? []) as { id: number; title: string; status: string; present: number }[]).filter((m) => m.status === "live").slice(0, 3),
+    });
+  }, []);
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30000);
+    return () => clearInterval(t);
+  }, [load]);
+  useOnChanged(() => { void load(); });
+  return v;
 }
 
 const WHO_KEY = "ed:cal-who";
@@ -110,6 +154,12 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   const [adding, setAdding] = useState<AddPreset | null>(null);
   const [drag, setDrag] = useState<{ a: string; b: string } | null>(null);
   const dragged = useRef(false);
+  const [feed, setFeed] = useState(false);
+  const homeNow = useHomeNow();
+  const planned = usePlannedMeetings(1);
+  const startPlanned = useStartPlanned(showToast);
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
   useEffect(() => { const t = setTimeout(() => setIntro(false), 1400); return () => clearTimeout(t); }, []);
 
   const colors = useMemo(() => personColors(meta?.people ?? []), [meta]);
@@ -127,6 +177,9 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   const evs = useMemo(() => evAll.filter((e) => !who.length || e.isTeam
     || (e.kind === "me" ? who.includes(meId) : (e.createdBy !== null && who.includes(e.createdBy)) || e.participantIds.some((p) => who.includes(p)))), [evAll, who, meId]);
   const evOn = (d: string) => evs.filter((e) => e.start <= d && e.end >= d);
+  const conAll = useContacts(view === "month" ? start : ws, view === "month" ? addDays(start, rowsN * 7 - 1) : addDays(ws, 6));
+  const cons = useMemo(() => conAll.filter((c) => !who.length || (c.ownerId !== null && who.includes(c.ownerId))), [conAll, who]);
+  const conOn = (d: string) => cons.filter((c) => c.nextOn === d);
   const canEdit = (e: CalEvent) => e.kind === "me" || e.createdBy === meId || !!meta?.me.lead;
 
   const vis = useMemo(() => (tasks ?? []).filter((t) => t.parentTaskId === null && t.status !== "dropped" && t.status !== "proposed"
@@ -258,10 +311,22 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   const cap = rowsN > 5 ? 2 : 3;
   const slide = n ? `${n % 2 ? "calA" : "calB"} .38s var(--ease) backwards` : undefined;
 
+  // 칸 안의 업무 줄 — 누르면 업무가 열린다(주 보기와 같게). 칸의 빈 곳을 누르면 날짜를 고른다
   const Item = ({ t }: { t: EdTask }) => {
     const l = look(t);
-    return <div className={`cal-it ${l}`} style={{ ["--pc" as string]: colorOf(t.assigneeId) }}><i /><span>{t.title}</span></div>;
+    return (
+      <button type="button" className={`cal-it ${l}`} style={{ ["--pc" as string]: colorOf(t.assigneeId) }} title={`${t.title} 열기`}
+              onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); pick(t.dueDate ?? sel); openTask(t.id); }}>
+        <i /><span>{t.title}</span>
+      </button>
+    );
   };
+  const ConItem = ({ c }: { c: Contact }) => (
+    <button type="button" className="cal-it con" title={`연락: ${c.label}${c.ownerName ? ` · ${c.ownerName}` : ""}`} style={{ ["--pc" as string]: colorOf(c.ownerId) }}
+            onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); router.push(`/v3/consult?c=${c.id}`); }}>
+      <i /><span>연락: {c.label}</span>
+    </button>
+  );
   const AddBtn = ({ d }: { d: string }) => (
     <button type="button" className="cal-add" aria-label={`${md(d)} 등록`} title="등록"
             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); pick(d); setAdding({ start: d }); }}>+</button>
@@ -269,7 +334,9 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
 
   // 날짜 패널 — 기한이 그 날인 업무 + 그 날을 지나는 기간 업무
   const dayList = [...on(sel), ...spans.filter((t) => t.startDate <= sel && t.dueDate >= sel)];
-  const dayEvs = evOn(sel);
+  const dayEvs = evOn(sel).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+  const dayCons = conOn(sel);
+  const nowPlans = planned.filter((p) => p.startDate === today);
   const selDate = new Date(`${sel}T00:00:00Z`);
   const dayTitle = `${selDate.getUTCMonth() + 1}월 ${selDate.getUTCDate()}일(${sel === today ? "오늘" : WK[weekday(sel)]})`;
   const title = view === "week"
@@ -282,7 +349,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
     <>
       <div className="cal-head">
         <div className="cal-hl">
-          <h1 className="ed-h1">일정</h1>
+          <h1 className="ed-h1">홈</h1>
           <div className="cal-mv">
             <button type="button" onClick={() => move(-1)} aria-label="이전">‹</button>
             <span className="tn">{title}</span>
@@ -296,6 +363,10 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
               <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? "on" : undefined}
                       onClick={() => { setIntro(false); setView(v); setN((x) => x + 1); }}>{v === "month" ? "달" : "주"}</button>
             ))}
+          </div>
+          <div className="cal-feedw">
+            <button type="button" className="cal-today" aria-expanded={feed} onClick={() => setFeed((x) => !x)} title="구글 · 아이폰 달력에서 팀 일정과 내 기한 보기">달력 앱에 연결</button>
+            {feed && <FeedMenu onClose={() => setFeed(false)} onToast={showToast} />}
           </div>
           <button type="button" className="ed-btn pri sm cal-new" onClick={() => setAdding({ start: sel })}>+ 등록</button>
         </div>
@@ -322,13 +393,14 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                 const d = addDays(start, i);
                 const inMonth = ymOf(d) === ym;
                 const xs = on(d);
+                const cs = conOn(d);
                 const open = xs.filter((t) => t.status !== "done").length;
                 const over = past(d) && open > 0;
                 const b = cellBase(d, inMonth);
                 const op = inMonth ? (past(d) && d !== today ? 0.85 : 1) : 0.4;
                 const lanes = monthBars.lanes[Math.floor(i / 7)] ?? 0;
                 const capD = Math.max(1, cap - lanes);
-                const more = Math.max(0, xs.length - capD) + (monthBars.hidden.get(d) ?? 0);
+                const more = Math.max(0, xs.length + cs.length - capD) + (monthBars.hidden.get(d) ?? 0);
                 return (
                   <div key={d} className={b.cls} onClick={() => tapDay(d)} role="button" tabIndex={0}
                        onPointerDown={(e) => { if (e.pointerType === "mouse" && e.button === 0) setDrag({ a: d, b: d }); }}
@@ -345,6 +417,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                     </div>
                     {lanes > 0 && <span className="cal-evsp" style={{ ["--lanes" as string]: lanes }} />}
                     {xs.slice(0, capD).map((t) => <Item key={t.id} t={t} />)}
+                    {cs.slice(0, Math.max(0, capD - xs.length)).map((c) => <ConItem key={`c${c.id}`} c={c} />)}
                     {more > 0 && <span className="cal-more">+{more}건</span>}
                     <span className="cal-load" style={{ opacity: xs.length ? 1 : 0 }}>
                       <i style={{ width: `${Math.min(100, (xs.length / 3) * 100)}%`, background: over ? "var(--red)" : open ? "var(--accent)" : "var(--green)" }} />
@@ -363,6 +436,13 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                   <div key={d} className={`${b.cls} wk`} onClick={() => tapDay(d)} style={{ gridRow: 1, gridColumn: i + 1 }}>
                     <div className="cal-ct"><span className={b.num}>{Number(d.slice(8, 10))}</span>{b.isLaunch && <span className="cal-lt">가오픈</span>}<AddBtn d={d} /></div>
                     {weekLanes > 0 && <span className="cal-evsp" style={{ ["--lanes" as string]: weekLanes }} />}
+                    {conOn(d).map((c) => (
+                      <div key={`c${c.id}`} className="cal-card con" style={{ ["--pc" as string]: colorOf(c.ownerId) }}
+                           onClick={(e) => { e.stopPropagation(); router.push(`/v3/consult?c=${c.id}`); }}>
+                        <span className="tt">연락: {c.label}</span>
+                        <span className="mt"><i />{c.ownerName ?? "담당 없음"} · 고객상담</span>
+                      </div>
+                    ))}
                     {on(d).map((t) => {
                       const l = look(t);
                       return (
@@ -393,6 +473,22 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
               <span className={mineSum.dueToday ? "amb" : undefined}><em className="tn">{mineSum.dueToday}</em>오늘 기한</span>
               <span className={mineSum.over.length ? "red" : undefined}><em className="tn">{mineSum.over.length}</em>지남</span>
             </div>
+            {(homeNow.requests > 0 || homeNow.live.length > 0 || nowPlans.length > 0) && (
+              <div className="cal-now">
+                {homeNow.requests > 0 && (
+                  <Link href="/v3/requests" className="cal-nowr"><span className="tt">받은 업무 요청 <em className="tn">{homeNow.requests}</em>건</span><span className="go">보기 →</span></Link>
+                )}
+                {homeNow.live.map((m) => (
+                  <Link key={m.id} href={`/v3/room/${m.id}`} className="cal-nowr live"><span className="tt"><i />진행 중 회의 · {m.title}</span><span className="go">들어가기</span></Link>
+                ))}
+                {nowPlans.filter((p) => !homeNow.live.some((m) => m.id === p.meetingId)).map((p: PlannedMeeting) => (
+                  <div key={`p${p.id}`} className="cal-nowr plan">
+                    <span className="tt">회의 예약 · {planWhen(p)} {p.title}</span>
+                    {canStart(p) ? <button type="button" className="go" onClick={() => void startPlanned(p)}>{p.meetingLive ? "들어가기" : "시작"}</button> : <span className="w">예정</span>}
+                  </div>
+                ))}
+              </div>
+            )}
             {mineSum.over.length > 0 && (
               <div className="cal-myo">
                 {mineSum.over.slice(0, 3).map((t) => (
@@ -405,7 +501,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
             )}
           </div>
           <div className="cal-dh" key={`d${sn}`} style={{ animation: sn ? `${sn % 2 ? "detA" : "detB"} .3s var(--ease) backwards` : undefined }}>
-            <span className="tt">{dayTitle}</span><span className="ct">{dayList.length + dayEvs.length}건</span>
+            <span className="tt">{dayTitle}</span><span className="ct">{dayList.length + dayEvs.length + dayCons.length}건</span>
             {sel === launch && <span className="lt">가오픈</span>}
           </div>
           <div className="cal-dl">
@@ -413,10 +509,16 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
               <button key={e.key} type="button" className={`cal-row cal-er ${e.kind}`} onClick={() => setOpenEv(e)}>
                 <span className="cal-esw"><i /></span>
                 <span className="cal-rb">
-                  <span className="tt">{e.title}</span>
-                  <span className="mt">{e.time ? `${e.time} · ` : ""}{spanText(e)} · {kindText(e)}{e.kind === "team" && e.createdByName ? ` · ${e.createdByName}` : ""}</span>
+                  <span className="tt">{e.isMeeting ? "회의 · " : ""}{e.title}</span>
+                  <span className="mt">{e.time ? `${timeText(e)} · ` : ""}{spanText(e)} · {kindText(e)}{e.participantIds.length ? ` · ${e.participantIds.length}명` : ""}{e.kind === "team" && e.createdByName ? ` · ${e.createdByName}` : ""}</span>
                 </span>
               </button>
+            ))}
+            {dayCons.map((c) => (
+              <Link key={`c${c.id}`} href={`/v3/consult?c=${c.id}`} className="cal-row cal-con" style={{ ["--pc" as string]: colorOf(c.ownerId) }}>
+                <span className="cal-esw"><i /></span>
+                <span className="cal-rb"><span className="tt">연락: {c.label}</span><span className="mt">{c.ownerName ?? "담당 없음"} · 고객상담 다음 연락일</span></span>
+              </Link>
             ))}
             {dayList.map((t, i) => {
               const l = look(t);
@@ -431,7 +533,12 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                 </div>
               );
             })}
-            {!dayList.length && !dayEvs.length && <div className="cal-empty">일정 없음</div>}
+            {!dayList.length && !dayEvs.length && !dayCons.length && (
+              <div className="cal-empty">
+                <b>{sel === today ? "오늘" : dayTitle.replace(/\(.*\)$/, "")} 잡힌 업무 · 일정이 없습니다</b>
+                <span>아래 칸에 할 일을 쓰고 Enter — 이 날 기한인 업무가 됩니다. 회의 · 일정은 「+ 등록」</span>
+              </div>
+            )}
           </div>
           <div className="cal-df">
             <div className="cal-in">
@@ -444,7 +551,10 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
           </div>
         </aside>
       </div>
-      {openEv && <EventDrawer key={openEv.key} ev={openEv} canEdit={canEdit(openEv)} onClose={() => setOpenEv(null)} onToast={showToast} />}
+      {openEv && <EventDrawer key={openEv.key} ev={openEv} canEdit={canEdit(openEv)} onClose={() => setOpenEv(null)} onToast={showToast}
+                              onStart={openEv.isMeeting ? () => { const p = { id: openEv.id, title: openEv.title, startDate: openEv.start, startTime: openEv.time, endTime: openEv.endTime,
+                                meetingId: openEv.meetingId, meetingLive: openEv.meetingLive, participantIds: openEv.participantIds, createdByName: openEv.createdByName };
+                                void startPlanned(p); } : undefined} />}
       {adding && <AddModal preset={adding} onClose={() => setAdding(null)}
                            onDone={(msg, id) => { if (id) setNewId(id); showToast(msg, id ? { label: "열기", run: () => openTask(id) } : undefined); }} />}
       {toast}
@@ -452,18 +562,25 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   );
 }
 
-/** 일정 드로어 — 제목 · 시작일 · 종료일 고치기, 지우기. 고칠 수 없는 사람에게는 읽기만 */
-function EventDrawer({ ev, canEdit, onClose, onToast }: { ev: CalEvent; canEdit: boolean; onClose: () => void; onToast: (t: string) => void }) {
+/** 일정 드로어 — 제목 · 날짜 · 시각 · 참석자 고치기, 지우기. 고칠 수 없는 사람에게는 읽기만. 회의 예약이면 「회의 시작」 */
+function EventDrawer({ ev, canEdit, onClose, onToast, onStart }: { ev: CalEvent; canEdit: boolean; onClose: () => void; onToast: (t: string) => void; onStart?: () => void }) {
+  const meta = useMeta();
   const [title, setTitle] = useState(ev.title);
   const [start, setStart] = useState(ev.start);
   const [end, setEnd] = useState(ev.end);
+  const [time, setTime] = useState(ev.time ?? "");
+  const [endTime, setEndTime] = useState(ev.endTime ?? "");
+  const [who, setWho] = useState<number[]>(ev.participantIds);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [arm, setArm] = useState(false);
+  const team = ev.kind === "team";
   const url = ev.kind === "me" ? `/api/personal-events/${ev.id}` : `/api/events/${ev.id}`;
   const datesMoved = start !== ev.start || end !== ev.end;
-  const dirty = title.trim() !== ev.title || datesMoved;
-  const ok = !!title.trim() && !!start && !!end && end >= start;
+  const timeMoved = team && (time !== (ev.time ?? "") || endTime !== (ev.endTime ?? ""));
+  const whoMoved = team && (who.length !== ev.participantIds.length || who.some((x) => !ev.participantIds.includes(x)));
+  const dirty = title.trim() !== ev.title || datesMoved || timeMoved || whoMoved;
+  const ok = !!title.trim() && !!start && !!end && end >= start && (!ev.isMeeting || !!time) && (!time || !endTime || endTime > time || end > start);
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true); setErr("");
@@ -473,9 +590,12 @@ function EventDrawer({ ev, canEdit, onClose, onToast }: { ev: CalEvent; canEdit:
   const save = () => {
     const body: Record<string, unknown> = { title: title.trim() };
     if (datesMoved) { body.startDate = start; body.endDate = end; }
+    if (timeMoved) { body.startTime = time || null; body.endTime = endTime || null; }
+    if (whoMoved) body.participantIds = who;
     return run(() => api(url, { method: ev.kind === "me" ? "PUT" : "PATCH", body }), "일정을 고쳤습니다");
   };
   const del = () => { if (!arm) { setArm(true); return; } void run(() => api(url, { method: "DELETE" }), "일정을 지웠습니다"); };
+  const people = meta?.people ?? [];
 
   return (
     <Drawer onClose={onClose} width={420} label="일정">
@@ -488,8 +608,11 @@ function EventDrawer({ ev, canEdit, onClose, onToast }: { ev: CalEvent; canEdit:
         <div className="cal-evhd">
           <span className={`cal-evk ${ev.kind}`}>{kindText(ev)}</span>
           {ev.createdByName && <span>{ev.createdByName} 등록</span>}
-          {ev.time && <span>{ev.time} 시작</span>}
+          {ev.time && <span>{timeText(ev)}</span>}
         </div>
+        {onStart && (
+          <button type="button" className="ed-btn pri cal-evgo" onClick={onStart}>{ev.meetingLive ? "회의에 들어가기" : "회의 시작"}</button>
+        )}
         <div className="cal-evd">
           <label className="ed-field"><span>시작일</span>
             <input type="date" className="ed-input" value={start} disabled={!canEdit}
@@ -497,7 +620,27 @@ function EventDrawer({ ev, canEdit, onClose, onToast }: { ev: CalEvent; canEdit:
           <label className="ed-field"><span>종료일</span>
             <input type="date" className="ed-input" value={end} min={start} disabled={!canEdit} onChange={(e) => setEnd(e.target.value)} /></label>
         </div>
-        {canEdit && !ev.allDay && datesMoved && <div className="cal-evro">종일 일정으로 바뀝니다</div>}
+        {team && (
+          <div className="cal-evd">
+            <label className="ed-field"><span>시작 시각 {!ev.isMeeting && <small>비우면 종일</small>}</span>
+              <input type="time" className="ed-input" value={time} step={300} disabled={!canEdit} onChange={(e) => setTime(e.target.value)} /></label>
+            <label className="ed-field"><span>끝 시각 <small>선택</small></span>
+              <input type="time" className="ed-input" value={endTime} step={300} disabled={!canEdit || !time} onChange={(e) => setEndTime(e.target.value)} /></label>
+          </div>
+        )}
+        {team && (canEdit || ev.participantIds.length > 0) && (
+          <div className="ed-field"><span>참석자</span>
+            <div className="am-checks">
+              {(canEdit ? people : people.filter((p) => ev.participantIds.includes(p.id))).map((p) => (
+                <label key={p.id} className={`am-radio${who.includes(p.id) ? " on" : ""}`}>
+                  <input type="checkbox" checked={who.includes(p.id)} disabled={!canEdit}
+                         onChange={(e) => setWho((xs) => (e.target.checked ? [...xs, p.id] : xs.filter((x) => x !== p.id)))} />
+                  <span>{p.name}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         {!canEdit && <div className="cal-evro">보기 전용</div>}
         {err && <div className="ed-err">{err}</div>}
       </div>
@@ -508,5 +651,55 @@ function EventDrawer({ ev, canEdit, onClose, onToast }: { ev: CalEvent; canEdit:
         {canEdit && <button type="button" className="ed-btn sm pri" onClick={() => void save()} disabled={!dirty || !ok || busy}>저장</button>}
       </div>
     </Drawer>
+  );
+}
+
+/** 「달력 앱에 연결」 — 구독 주소(.ics). 주소는 만들 때 한 번만 보인다(서버는 열쇠를 저장하지 않는다) */
+function FeedMenu({ onClose, onToast }: { onClose: () => void; onToast: (t: string) => void }) {
+  const [st, setSt] = useState<{ connected: boolean; createdAt: string | null; lastUsedAt: string | null } | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { void api<typeof st>("/api/ics").then(setSt).catch(() => setSt({ connected: false, createdAt: null, lastUsedAt: null })); }, []);
+  useEffect(() => {
+    const down = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node) && !(e.target as HTMLElement).closest(".cal-feedw")) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("mousedown", down); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [onClose]);
+  const make = async () => {
+    if (st?.connected && !window.confirm("새 주소를 만들면 예전 주소로 연결한 달력은 더 이상 새로 받지 못합니다. 만들까요?")) return;
+    setBusy(true);
+    try { const r = await api<{ url: string; connected: boolean; createdAt: string | null; lastUsedAt: string | null }>("/api/ics", { method: "POST" }); setUrl(r.url); setSt(r); }
+    catch (e) { onToast(e instanceof Error ? e.message : "주소를 만들지 못했습니다"); }
+    finally { setBusy(false); }
+  };
+  const cut = async () => {
+    if (!window.confirm("연결을 끊을까요? 달력 앱에 이미 받은 일정은 앱에서 구독을 지워야 사라집니다.")) return;
+    setBusy(true);
+    try { setSt(await api("/api/ics", { method: "DELETE" })); setUrl(null); onToast("달력 연결을 끊었습니다"); }
+    catch (e) { onToast(e instanceof Error ? e.message : "끊지 못했습니다"); }
+    finally { setBusy(false); }
+  };
+  const copy = async () => { if (!url) return; try { await navigator.clipboard.writeText(url); onToast("주소를 복사했습니다"); } catch { onToast("복사하지 못했습니다 · 주소를 길게 눌러 복사하세요"); } };
+  return (
+    <div className="cal-feed" ref={box} role="dialog" aria-label="달력 앱에 연결">
+      <b>달력 앱에 연결</b>
+      <p>구글 · 아이폰 달력에 <strong>팀 일정과 내 업무 기한</strong>이 보입니다(몇 시간마다 새로 받음). 고객상담은 담지 않습니다.</p>
+      {url ? (
+        <>
+          <input className="ed-input" readOnly value={url} aria-label="구독 주소" onFocus={(e) => e.currentTarget.select()} />
+          <div className="cal-feedb"><button type="button" className="ed-btn sm pri" onClick={() => void copy()}>주소 복사</button></div>
+          <small>이 주소는 지금 한 번만 보입니다. 비밀번호처럼 다루세요 — 주소를 가진 사람은 누구나 내 달력을 볼 수 있습니다.<br />
+            구글: 다른 캘린더 ＋ → URL로 추가 · 아이폰: 설정 → 캘린더 → 계정 → 구독 캘린더 추가</small>
+        </>
+      ) : (
+        <small>{!st ? "불러오는 중" : st.connected ? `연결됨${st.lastUsedAt ? " · 달력 앱이 받아 가는 중" : " · 아직 받아 간 적 없음"}. 주소를 잃었으면 새로 만드세요.` : "아직 연결하지 않았습니다."}</small>
+      )}
+      <div className="cal-feedb">
+        <button type="button" className="ed-btn sm" disabled={busy || !st} onClick={() => void make()}>{st?.connected ? "새 주소 만들기" : "주소 만들기"}</button>
+        {st?.connected && <button type="button" className="ed-btn sm gh red" disabled={busy} onClick={() => void cut()}>연결 끊기</button>}
+      </div>
+    </div>
   );
 }

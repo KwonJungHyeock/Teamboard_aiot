@@ -10,16 +10,24 @@
 //   · 팀원 누구나 회의를 열고, 들어오고, 안건 · 링크 · 결정 · 할 일을 올리고, 찬성한다
 //   · 결정 확정 · 회의 끝내기는 **연 사람이나 팀장**만 — 끝내면 회의록이 굳는다
 //   · 끝난 회의는 읽기만 된다(고치는 길이 없다)
+//   · 이름 고치기 · 지우기(소프트)는 연 사람이나 팀장 — 실수로 연 회의를 치운다(2026-12 점검)
+//   · 몇 시간 아무도 없는 열린 회의는 저절로 끝난다(목록을 읽을 때 · 아침 작업 runDailyMeetingCleanup)
+//   · 끝나면 「문서 › 회의록」에 결정 · 할 일 · 본문 페이지를 만든다(lib/docs.ts createMeetingDoc)
 import { randomBytes, randomUUID } from "node:crypto";
 import { query, queryOne } from "./db";
 import { safeName, WORKLOG_TYPES } from "./blob";
 import { ensureCategory } from "./worklog";
+import { createMeetingDoc } from "./docs";
+import { createNotification } from "./activity-inbox";
+import { notify as pushNotify } from "./push";
 
 export type ItemKind = "agenda" | "link" | "decision" | "action" | "note";
 export const ITEM_KINDS: ItemKind[] = ["agenda", "link", "decision", "action", "note"];
 
 /** 이 시간 안에 「여기 있다」를 보낸 사람만 「지금 들어와 있음」 */
 export const PRESENT_SECONDS = 20;
+/** 이만큼 아무도 「여기 있다」를 안 보낸 열린 회의는 저절로 끝낸다 */
+export const STALE_HOURS = 3;
 
 export class MeetingError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -27,7 +35,8 @@ export class MeetingError extends Error {
 
 export interface MeetingSummary {
   id: number; title: string; status: "live" | "ended"; startedAt: string; endedAt: string | null;
-  startedBy: string; present: number; attendees: number; decisions: number; actions: number;
+  startedBy: string; startedById: number; present: number; attendees: number; decisions: number; actions: number;
+  docPageId: number | null;
 }
 /** 0044 — 채팅 · 파일까지 포함한 항목 종류(올리기는 각자의 함수로만) */
 export type AnyKind = ItemKind | "chat" | "file";
@@ -43,6 +52,8 @@ export interface MeetingDetail {
   notes: MeetingNotes;
   /** 0049 — 지금 모두가 함께 보는 자료(파일 · 링크). 없으면 null */
   present: { itemId: number; by: string; byId: number; at: string } | null;
+  /** 0060 — 끝날 때 만든 「문서 › 회의록」 페이지 · 저절로 끝났는가 */
+  docPageId: number | null; endedAuto: boolean;
 }
 export interface MeetingNotes { body: string; rev: number; by: string | null; at: string | null }
 
@@ -56,27 +67,59 @@ export function jitsiDomain(): string {
   return /^[a-z0-9.-]+$/i.test(d) ? d : "meet.jit.si";
 }
 
+/**
+ * 회의 목록 — 열린 회의는 늘, 지난 회의는 최근 것부터 `limit` 개씩.
+ *   q      회의 이름 낱말(띄어 쓰면 모두 들어간 것) 또는 날짜(2026-12-15 · 12-15 · 12.15)
+ *   before 「더 보기」 — 이 시각보다 앞에 연 회의
+ * 읽을 때 먼저 오래 빈 열린 회의를 끝낸다(가볍다: 대상이 없으면 한 번 묻고 끝).
+ */
 export async function listMeetings(): Promise<MeetingSummary[]> {
+  return (await searchMeetings()).meetings;
+}
+export async function searchMeetings(opts: { q?: unknown; before?: unknown; limit?: number } = {}): Promise<{ meetings: MeetingSummary[]; more: boolean }> {
+  await endStaleMeetings().catch(() => 0);
+  const limit = Math.min(Math.max(opts.limit ?? 40, 1), 100);
+  const params: unknown[] = [];
+  const conds: string[] = [];
+  const raw = String(opts.q ?? "").trim().slice(0, 80);
+  for (const w of raw.split(/\s+/).filter(Boolean).slice(0, 5)) {
+    const d = w.match(/^(?:(\d{4})[-.])?(\d{1,2})[-.](\d{1,2})$/);
+    if (d) {
+      params.push(`${d[1] ? `${d[1]}-` : "%"}${d[2].padStart(2, "0")}-${d[3].padStart(2, "0")}`);
+      conds.push(`to_char(m.started_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') LIKE $${params.length}`);
+    } else {
+      params.push(`%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+      conds.push(`m.title ILIKE $${params.length}`);
+    }
+  }
+  const before = typeof opts.before === "string" && /^\d{4}-\d{2}-\d{2}[ T][\d:.]+(Z|[+-]\d\d(:?\d\d)?)?$/.test(opts.before) ? opts.before : null;
+  if (before) { params.push(before); conds.push(`m.status = 'ended' AND m.started_at < $${params.length}::timestamptz`); }
+  params.push(limit + 1);
   const rows = await query<{
     id: number; title: string; status: "live" | "ended"; started_at: string; ended_at: string | null;
-    started_by: string; present: string; attendees: string; decisions: string; actions: string;
+    started_by: string; started_by_id: number; present: string; attendees: string; decisions: string; actions: string; doc_page_id: number | null;
   }>(
-    `SELECT m.id, m.title, m.status, m.started_at::text, m.ended_at::text, a.display_name AS started_by,
+    `SELECT m.id, m.title, m.status, m.started_at::text, m.ended_at::text, a.display_name AS started_by, m.started_by AS started_by_id,
             (SELECT count(*) FROM meeting_attendee x WHERE x.meeting_id = m.id
                AND x.last_seen_at > now() - interval '${PRESENT_SECONDS} seconds') AS present,
             (SELECT count(*) FROM meeting_attendee x WHERE x.meeting_id = m.id) AS attendees,
             (SELECT count(*) FROM meeting_item i WHERE i.meeting_id = m.id AND i.is_active
                AND i.kind = 'decision' AND i.meta ? 'decidedAt') AS decisions,
-            (SELECT count(*) FROM meeting_item i WHERE i.meeting_id = m.id AND i.is_active AND i.kind = 'action') AS actions
+            (SELECT count(*) FROM meeting_item i WHERE i.meeting_id = m.id AND i.is_active AND i.kind = 'action') AS actions,
+            m.doc_page_id
        FROM meeting m JOIN actor a ON a.id = m.started_by
-      WHERE m.status = 'live' OR m.started_at > now() - interval '60 days'
+      WHERE m.is_active ${conds.length ? `AND ${conds.join(" AND ")}` : ""}
       ORDER BY (m.status = 'live') DESC, m.started_at DESC
-      LIMIT 40`
+      LIMIT $${params.length}`,
+    params
   );
-  return rows.map((r) => ({
-    id: r.id, title: r.title, status: r.status, startedAt: r.started_at, endedAt: r.ended_at, startedBy: r.started_by,
-    present: Number(r.present), attendees: Number(r.attendees), decisions: Number(r.decisions), actions: Number(r.actions),
-  }));
+  return {
+    more: rows.length > limit,
+    meetings: rows.slice(0, limit).map((r) => ({
+      id: r.id, title: r.title, status: r.status, startedAt: r.started_at, endedAt: r.ended_at, startedBy: r.started_by, startedById: r.started_by_id,
+      present: Number(r.present), attendees: Number(r.attendees), decisions: Number(r.decisions), actions: Number(r.actions), docPageId: r.doc_page_id,
+    })),
+  };
 }
 
 export async function startMeeting(actorId: number, rawTitle: unknown): Promise<number> {
@@ -90,18 +133,93 @@ export async function startMeeting(actorId: number, rawTitle: unknown): Promise<
   return row!.id;
 }
 
+/**
+ * 「회의가 시작됐습니다」 — 앱 알림(종 모양)과 기기 알림을 함께. 연 사람은 빼고, 같은 회의는 한 번만.
+ * `to` 가 없으면 팀 전원(예약 회의는 참석자만).
+ */
+export async function notifyMeetingStarted(id: number, actorId: number, actorName: string, to?: number[]): Promise<void> {
+  const m = await queryOne<{ title: string }>(`SELECT title FROM meeting WHERE id = $1`, [id]);
+  if (!m) return;
+  const people = to ?? (await query<{ id: number }>(`SELECT id FROM actor WHERE type = 'human' AND is_active`)).map((r) => r.id);
+  const others = Array.from(new Set(people)).filter((x) => x !== actorId);
+  const who = actorName.replace(/ \(Claude\)$/, "");
+  for (const u of others) {
+    await createNotification({ userId: u, type: "share", refType: "meeting", refId: id, actorId,
+      snippet: `회의 시작 · 「${m.title}」 — ${who} 님이 열었습니다`, dedupeKey: `meeting-start-${id}` }).catch(() => "skipped");
+  }
+  await pushNotify(others, "meeting", {
+    title: `회의가 열렸습니다 — ${m.title.slice(0, 60)}`,
+    body: `${who} 님이 열었습니다. 눌러서 들어가기`, url: `/v3/room/${id}`, tag: `meeting-${id}`,
+  });
+}
+
+/**
+ * 회의 예약(일정 is_meeting)으로 회의 열기 — 이미 열린 회의가 있으면 그것. 끝났거나 없으면 새로 연다.
+ * 둘이 동시에 눌러도 회의가 둘 생기지 않게: 새 회의를 만든 뒤 예약에 붙이고, 남이 먼저 붙였으면 내 것은 치운다.
+ */
+export async function startReservedMeeting(eventId: number, actorId: number, actorName: string): Promise<{ id: number; started: boolean }> {
+  const ev = await queryOne<{ title: string; meeting_id: number | null; is_meeting: boolean; live: boolean | null }>(
+    `SELECT e.title, e.meeting_id, e.is_meeting, (m.status = 'live' AND m.is_active) AS live
+       FROM event e LEFT JOIN meeting m ON m.id = e.meeting_id WHERE e.id = $1 AND e.is_active`, [eventId]);
+  if (!ev || !ev.is_meeting) throw new MeetingError("회의 예약을 찾을 수 없습니다.", 404);
+  if (ev.meeting_id && ev.live) { await heartbeat(ev.meeting_id, actorId); return { id: ev.meeting_id, started: false }; }
+  const id = await startMeeting(actorId, ev.title);
+  const won = await queryOne<{ id: number }>(
+    `UPDATE event SET meeting_id = $2 WHERE id = $1 AND meeting_id IS NOT DISTINCT FROM $3 RETURNING id`, [eventId, id, ev.meeting_id]);
+  if (!won) {
+    await query(`UPDATE meeting SET is_active = false, status = 'ended', ended_at = now() WHERE id = $1`, [id]);
+    const cur = await queryOne<{ meeting_id: number }>(`SELECT meeting_id FROM event WHERE id = $1`, [eventId]);
+    if (cur?.meeting_id) { await heartbeat(cur.meeting_id, actorId); return { id: cur.meeting_id, started: false }; }
+    throw new MeetingError("회의를 열지 못했습니다. 다시 눌러 주세요.", 409);
+  }
+  const people = (await query<{ actor_id: number }>(
+    `SELECT actor_id FROM event_participant WHERE event_id = $1 AND is_active`, [eventId])).map((r) => r.actor_id);
+  await notifyMeetingStarted(id, actorId, actorName, people.length ? people : undefined).catch(() => {});
+  return { id, started: true };
+}
+
+/** 이름 고치기 — 연 사람이나 팀장. 끝난 회의도 고친다(회의록 제목도 같이) */
+export async function renameMeeting(id: number, actorId: number, isLead: boolean, rawTitle: unknown): Promise<void> {
+  const title = String(rawTitle ?? "").trim().slice(0, 120);
+  if (!title) throw new MeetingError("회의 이름을 적어 주세요.");
+  const m = await queryOne<{ started_by: number }>(`SELECT started_by FROM meeting WHERE id = $1 AND is_active`, [id]);
+  if (!m) throw new MeetingError("회의를 찾을 수 없습니다.", 404);
+  if (!(m.started_by === actorId || isLead)) throw new MeetingError("이름은 회의를 연 사람이나 팀장이 고칩니다.", 403);
+  await query(`UPDATE meeting SET title = $2,
+                 minutes = CASE WHEN minutes IS NULL THEN NULL ELSE jsonb_set(minutes, '{title}', to_jsonb($2::text)) END
+                WHERE id = $1`, [id, title]);
+}
+
+/** 지우기(소프트) — 연 사람이나 팀장. 목록 · 결정 찾기에서 빠진다. 열린 회의면 함께 닫는다 */
+export async function deleteMeeting(id: number, actorId: number, isLead: boolean): Promise<void> {
+  const m = await queryOne<{ started_by: number }>(`SELECT started_by FROM meeting WHERE id = $1 AND is_active`, [id]);
+  if (!m) throw new MeetingError("회의를 찾을 수 없습니다.", 404);
+  if (!(m.started_by === actorId || isLead)) throw new MeetingError("회의를 연 사람이나 팀장만 지울 수 있습니다.", 403);
+  await query(`UPDATE meeting SET is_active = false,
+                 status = 'ended', ended_at = COALESCE(ended_at, now()) WHERE id = $1`, [id]);
+}
+
+/** 되살리기 — 지우기 「되돌리기」 */
+export async function restoreMeeting(id: number, actorId: number, isLead: boolean): Promise<void> {
+  const m = await queryOne<{ started_by: number }>(`SELECT started_by FROM meeting WHERE id = $1 AND NOT is_active`, [id]);
+  if (!m) throw new MeetingError("되살릴 회의가 없습니다.", 404);
+  if (!(m.started_by === actorId || isLead)) throw new MeetingError("회의를 연 사람이나 팀장만 되살립니다.", 403);
+  await query(`UPDATE meeting SET is_active = true WHERE id = $1`, [id]);
+}
+
 export async function getMeeting(id: number): Promise<MeetingDetail | null> {
   const m = await queryOne<{
     id: number; title: string; status: "live" | "ended"; room: string; started_at: string; ended_at: string | null;
     started_by: number; starter: string; minutes: unknown;
     notes: string; notes_rev: number; notes_who: string | null; notes_at: string | null;
     present_item_id: number | null; present_by: number | null; present_who: string | null; present_at: string | null;
+    doc_page_id: number | null; ended_auto: boolean;
   }>(
-    `SELECT m.id, m.title, m.status, m.room, m.started_at::text, m.ended_at::text, m.started_by,
+    `SELECT m.id, m.title, m.status, m.room, m.started_at::text, m.ended_at::text, m.started_by, m.doc_page_id, m.ended_auto,
             a.display_name AS starter, m.minutes, m.notes, m.notes_rev, n.display_name AS notes_who, m.notes_at::text,
             m.present_item_id, m.present_by, p.display_name AS present_who, m.present_at::text
        FROM meeting m JOIN actor a ON a.id = m.started_by LEFT JOIN actor n ON n.id = m.notes_by
-       LEFT JOIN actor p ON p.id = m.present_by WHERE m.id = $1`,
+       LEFT JOIN actor p ON p.id = m.present_by WHERE m.id = $1 AND m.is_active`,
     [id]
   );
   if (!m) return null;
@@ -124,7 +242,7 @@ export async function getMeeting(id: number): Promise<MeetingDetail | null> {
   );
   return {
     id: m.id, title: m.title, status: m.status, room: m.room, startedAt: m.started_at, endedAt: m.ended_at,
-    startedById: m.started_by, startedBy: m.starter, minutes: m.minutes,
+    startedById: m.started_by, startedBy: m.starter, minutes: m.minutes, docPageId: m.doc_page_id, endedAuto: m.ended_auto,
     notes: { body: m.notes ?? "", rev: m.notes_rev ?? 0, by: m.notes_who, at: m.notes_at },
     // 띄운 항목을 내렸으면 함께 보기도 끝난 것으로 본다. 끝난 회의는 함께 보지 않는다
     present: m.status === "live" && m.present_item_id && items.some((i) => i.id === m.present_item_id)
@@ -136,7 +254,7 @@ export async function getMeeting(id: number): Promise<MeetingDetail | null> {
 }
 
 async function liveOrThrow(id: number): Promise<{ started_by: number }> {
-  const m = await queryOne<{ status: string; started_by: number }>(`SELECT status, started_by FROM meeting WHERE id = $1`, [id]);
+  const m = await queryOne<{ status: string; started_by: number }>(`SELECT status, started_by FROM meeting WHERE id = $1 AND is_active`, [id]);
   if (!m) throw new MeetingError("회의를 찾을 수 없습니다.", 404);
   if (m.status !== "live") throw new MeetingError("끝난 회의입니다. 회의록만 볼 수 있어요.", 409);
   return m;
@@ -146,7 +264,7 @@ async function liveOrThrow(id: number): Promise<{ started_by: number }> {
 export async function heartbeat(id: number, actorId: number): Promise<void> {
   await query(
     `INSERT INTO meeting_attendee (meeting_id, actor_id)
-     SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM meeting WHERE id = $1 AND status = 'live')
+     SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM meeting WHERE id = $1 AND status = 'live' AND is_active)
      ON CONFLICT (meeting_id, actor_id) DO UPDATE SET last_seen_at = now()`,
     [id, actorId]
   );
@@ -239,32 +357,41 @@ export async function updateItem(id: number, itemId: number, actorId: number, is
 
 /**
  * 회의 끝내기 — 회의록을 굳히고, 참석자 각자의 업무기록에 한 줄씩 남긴다(카테고리 「회의」).
- * 끝낸 뒤에는 아무것도 안 바뀐다.
+ * 그리고 「문서 › 회의록」에 페이지를 하나 만든다. 끝낸 뒤에는 회의 항목이 안 바뀐다.
+ * 돌려주는 값: 만든 문서 페이지 번호(못 만들었으면 null)
  */
-export async function endMeeting(id: number, actorId: number, isLead: boolean): Promise<void> {
+export async function endMeeting(id: number, actorId: number, isLead: boolean): Promise<{ docPageId: number | null }> {
   const m = await liveOrThrow(id);
   if (!(m.started_by === actorId || isLead)) throw new MeetingError("회의 끝내기는 연 사람이나 팀장이 합니다.", 403);
+  return finishMeeting(id, actorId, false);
+}
+
+/** 끝내기 본체 — 사람이 끝내든(actorId) 저절로 끝나든(auto) 같은 일을 한다. 둘이 동시에 끝내도 한 번만 */
+async function finishMeeting(id: number, actorId: number, auto: boolean): Promise<{ docPageId: number | null }> {
   const d = await getMeeting(id);
   if (!d) throw new MeetingError("회의를 찾을 수 없습니다.", 404);
   const of = (k: AnyKind) => d.items.filter((i) => i.kind === k);
   const decided = of("decision").filter((i) => i.meta.decidedAt);
+  const names = new Map(d.attendees.map((a) => [a.id, a.name]));
   const minutes = {
     title: d.title, startedAt: d.startedAt, endedAt: new Date().toISOString(),
     attendees: d.attendees.map((a) => a.name),
     agenda: of("agenda").map((i) => ({ body: i.body, done: !!i.meta.done })),
     decisions: decided.map((i) => ({ body: i.body, votes: Array.isArray(i.meta.votes) ? (i.meta.votes as number[]).length : 0 })),
     openProposals: of("decision").filter((i) => !i.meta.decidedAt).map((i) => i.body),
-    actions: of("action").map((i) => ({ body: i.body, taskId: (i.meta.taskId as number | undefined) ?? null })),
+    actions: of("action").map((i) => ({ body: i.body, taskId: (i.meta.taskId as number | undefined) ?? null,
+      due: (i.meta.due as string | undefined) ?? null, assigneeId: (i.meta.assigneeId as number | undefined) ?? null, done: !!i.meta.done })),
     links: [...of("link").map((i) => ({ body: i.body, url: i.url })),
             ...of("file").map((i) => ({ body: i.body, url: `/api/meetings/${id}/files/${i.id}` }))],
     notes: of("note").map((i) => i.body),
   };
   const ended = await queryOne<{ id: number }>(
-    `UPDATE meeting SET status = 'ended', ended_at = now(), minutes = $2::jsonb
+    `UPDATE meeting SET status = 'ended', ended_at = $3::timestamptz, minutes = $2::jsonb, ended_auto = $4
       WHERE id = $1 AND status = 'live' RETURNING id`,
-    [id, JSON.stringify(minutes)]
+    // 저절로 끝나면 끝난 때 = 마지막으로 누가 있던 때(아침에 끝내도 회의 시간이 밤새 늘지 않게)
+    [id, JSON.stringify(minutes), auto ? await lastSeen(id) : new Date().toISOString(), auto]
   );
-  if (!ended) return;   // 둘이 동시에 끝내면 한 번만
+  if (!ended) return { docPageId: d.docPageId };   // 둘이 동시에 끝내면 한 번만
   // 참석자 각자의 업무기록에 한 줄 — 회의는 했는데 기록이 비면 월간 정리에서 빠진다
   const line = `회의 「${d.title}」 · 결정 ${minutes.decisions.length} · 할 일 ${minutes.actions.length}`.slice(0, 2000);
   for (const a of d.attendees) {
@@ -274,13 +401,60 @@ export async function endMeeting(id: number, actorId: number, isLead: boolean): 
       [a.id, line, cat.id]
     );
   }
+  // 「문서 › 회의록」 페이지 — 실패해도 회의 끝내기는 막지 않는다(회의 화면의 기록은 그대로 남는다)
+  let docPageId: number | null = null;
+  try {
+    const who = async (aid: number | null) => aid ? names.get(aid) ?? (await queryOne<{ n: string }>(`SELECT display_name AS n FROM actor WHERE id = $1`, [aid]))?.n ?? "" : "";
+    const acts = [];
+    for (const a of minutes.actions) acts.push({ body: a.body, who: await who(a.assigneeId), due: a.due, taskId: a.taskId, done: a.done });
+    docPageId = await createMeetingDoc(auto ? d.startedById : actorId, {
+      meetingId: id, title: d.title, startedAt: d.startedAt, endedAt: minutes.endedAt, attendees: minutes.attendees,
+      agenda: minutes.agenda, decisions: minutes.decisions.map((x) => x.body), proposals: minutes.openProposals,
+      actions: acts, links: minutes.links, notes: d.notes.body,
+    });
+    await query(`UPDATE meeting SET doc_page_id = $2 WHERE id = $1`, [id, docPageId]);
+  } catch (e) {
+    console.error("[meeting] 회의록 문서를 만들지 못했습니다", id, e instanceof Error ? e.message : e);
+  }
+  return { docPageId };
+}
+
+async function lastSeen(id: number): Promise<string> {
+  const r = await queryOne<{ t: string }>(
+    `SELECT GREATEST(m.started_at, COALESCE(max(x.last_seen_at), m.started_at))::text AS t
+       FROM meeting m LEFT JOIN meeting_attendee x ON x.meeting_id = m.id WHERE m.id = $1 GROUP BY m.id`, [id]);
+  return r?.t ?? new Date().toISOString();
+}
+
+/** 몇 시간 아무도 없는 열린 회의를 끝낸다. 끝낸 수를 돌려준다(여러 번 불러도 같은 회의는 한 번만) */
+async function endStaleMeetings(): Promise<number> {
+  const stale = await query<{ id: number }>(
+    `SELECT m.id FROM meeting m
+      WHERE m.status = 'live' AND m.is_active AND m.started_at < now() - interval '${STALE_HOURS} hours'
+        AND NOT EXISTS (SELECT 1 FROM meeting_attendee x WHERE x.meeting_id = m.id
+                          AND x.last_seen_at > now() - interval '${STALE_HOURS} hours')
+      ORDER BY m.id LIMIT 20`);
+  let n = 0;
+  for (const s of stale) {
+    try { await finishMeeting(s.id, 0, true); n++; } catch (e) { console.error("[meeting] 자동 끝내기 실패", s.id, e instanceof Error ? e.message : e); }
+  }
+  return n;
+}
+
+/**
+ * 아침 작업(09:00 KST, 하루 한 번) — 「끝내기」를 잊어 몇 시간째 아무도 없는 열린 회의를 끝낸다.
+ * 회의록을 굳히고, 참석자 업무기록 한 줄 · 문서 › 회의록 페이지를 만든다(사람이 끝낼 때와 같다).
+ * 여러 번 돌려도 같다(이미 끝난 회의는 건드리지 않는다).
+ */
+export async function runDailyMeetingCleanup(): Promise<{ ended: number }> {
+  return { ended: await endStaleMeetings() };
 }
 
 /** 관제가 묻는다 — 지금 열린 회의에 들어와 있는 사람과 그 회의 이름 */
 export async function inMeetingNow(): Promise<Map<number, { meetingId: number; title: string }>> {
   const rows = await query<{ actor_id: number; id: number; title: string }>(
     `SELECT DISTINCT ON (x.actor_id) x.actor_id, m.id, m.title
-       FROM meeting_attendee x JOIN meeting m ON m.id = x.meeting_id AND m.status = 'live'
+       FROM meeting_attendee x JOIN meeting m ON m.id = x.meeting_id AND m.status = 'live' AND m.is_active
       WHERE x.last_seen_at > now() - interval '60 seconds'
       ORDER BY x.actor_id, x.last_seen_at DESC`
   );
@@ -312,7 +486,7 @@ export async function findDecisions(rawQ: unknown, limit = 50): Promise<FoundDec
     `SELECT i.id, i.body, coalesce(jsonb_array_length(i.meta->'votes'), 0) AS votes, i.meta->>'decidedAt' AS decided_at,
             m.id AS meeting_id, m.title, m.started_at::text, a.display_name AS who
        FROM meeting_item i JOIN meeting m ON m.id = i.meeting_id JOIN actor a ON a.id = i.created_by
-      WHERE i.is_active AND i.kind = 'decision' AND i.meta ? 'decidedAt'
+      WHERE i.is_active AND m.is_active AND i.kind = 'decision' AND i.meta ? 'decidedAt'
         ${conds.length ? `AND ${conds.join(" AND ")}` : ""}
       ORDER BY i.meta->>'decidedAt' DESC
       LIMIT $${params.length}`,
@@ -447,7 +621,7 @@ export async function getMemo(id: number, actorId: number): Promise<{ body: stri
 }
 
 export async function saveMemo(id: number, actorId: number, rawBody: unknown): Promise<{ at: string }> {
-  const exists = await queryOne<{ id: number }>(`SELECT id FROM meeting WHERE id = $1`, [id]);
+  const exists = await queryOne<{ id: number }>(`SELECT id FROM meeting WHERE id = $1 AND is_active`, [id]);
   if (!exists) throw new MeetingError("회의를 찾을 수 없습니다.", 404);
   const r = await queryOne<{ updated_at: string }>(
     `INSERT INTO meeting_memo (meeting_id, actor_id, body) VALUES ($1, $2, $3)

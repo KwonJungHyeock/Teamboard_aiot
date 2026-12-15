@@ -4,9 +4,9 @@
 //   회의록  함께 쓴다. 손을 멈추면 1.2초 뒤 저장하고, 남이 고친 판은 3초 묻기(Room)로 받아 온다.
 //           둘이 동시에 고쳐 409 가 나면 남의 판 위에 내가 덧붙인 부분을 얹어 다시 저장한다(글이 사라지지 않게).
 //   내 메모 나만 본다. 같은 방식으로 저장한다.
-//   저장(내보내기) PDF · Word · 텍스트 — lib/ed/minutes-export.ts
+//   내보내기는 회의 머리의 「회의 기록 저장」 하나로 한다(2026-12 점검 — 예전 「저장 ▾」 메뉴를 합쳤다).
+//   지금 적힌 글은 onText · onMemo 로 Room 에 알려, 저장 전 글도 기록 저장에 담긴다.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { printMinutes, saveText, saveWord, type MinutesDoc } from "@/lib/ed/minutes-export";
 
 export interface NotesState { body: string; rev: number; by: string | null; at: string | null }
 type Mode = "notes" | "memo";
@@ -18,11 +18,12 @@ export const hm = (iso: string | null) => {
   return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 };
 
-export default function MeetingNotes({ meetingId, remote, onSaved, doc, digest, onToast }: {
+export default function MeetingNotes({ meetingId, remote, onSaved, onText, onMemo, digest, onToast }: {
   meetingId: number;
   remote: NotesState;                          // 3초 묻기로 받은 최신 판
   onSaved: (n: NotesState) => void;            // 내가 저장한 판을 Room 에 알려 다음 묻기와 어긋나지 않게
-  doc: () => Omit<MinutesDoc, "notes" | "memo">;
+  onText: (t: string) => void;                 // 회의록 칸에 지금 적힌 글
+  onMemo: (t: string) => void;                 // 내 메모 칸에 지금 적힌 글
   digest: () => string;                        // 「결정 · 할 일 넣기」로 붙일 글
   onToast: (s: string) => void;
 }) {
@@ -35,6 +36,9 @@ export default function MeetingNotes({ meetingId, remote, onSaved, doc, digest, 
   const [meta, setMeta] = useState({ by: remote.by, at: remote.at });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const textRef = useRef(text); textRef.current = text;
+  const onTextRef = useRef(onText); onTextRef.current = onText;
+  const onMemoRef = useRef(onMemo); onMemoRef.current = onMemo;
+  useEffect(() => { onTextRef.current(text); }, [text]);
   const saving = useRef(false);
 
   // 남이 고친 판 — 내가 안 고친 상태면 그대로 받는다(고치는 중이면 저장 때 합친다)
@@ -84,11 +88,14 @@ export default function MeetingNotes({ meetingId, remote, onSaved, doc, digest, 
   const [memoState, setMemoState] = useState<"saved" | "dirty" | "saving">("saved");
   const memoRef = useRef(""); memoRef.current = memo ?? "";
   const memoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const memoStateRef = useRef(memoState); memoStateRef.current = memoState;
+  useEffect(() => { if (memo !== null) onMemoRef.current(memo); }, [memo]);
   useEffect(() => {
     void fetch(`/api/meetings/${meetingId}/memo`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
       .then((d) => { setMemo(d?.memo?.body ?? ""); setMemoAt(d?.memo?.at ?? null); }).catch(() => setMemo(""));
   }, [meetingId]);
   const saveMemo = useCallback(async () => {
+    memoTimer.current = null;   // 기다리던 저장이 지금 돈다 — 끝나면 「저장 안 된 변경」이 아니다
     setMemoState("saving");
     const body = memoRef.current;
     const r = await fetch(`/api/meetings/${meetingId}/memo`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) }).catch(() => null);
@@ -110,7 +117,9 @@ export default function MeetingNotes({ meetingId, remote, onSaved, doc, digest, 
     if (memoTimer.current) { clearTimeout(memoTimer.current); memoTimer.current = null; void saveMemo(); }
   };
   useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (textRef.current !== base.current || memoTimer.current) { e.preventDefault(); e.returnValue = ""; } };
+    const warn = (e: BeforeUnloadEvent) => {
+      if (textRef.current !== base.current || memoTimer.current || memoStateRef.current !== "saved") { e.preventDefault(); e.returnValue = ""; }
+    };
     window.addEventListener("beforeunload", warn);
     return () => { window.removeEventListener("beforeunload", warn); flush.current(); };
   }, []);
@@ -121,9 +130,6 @@ export default function MeetingNotes({ meetingId, remote, onSaved, doc, digest, 
     if (!add) { onToast("넣을 결정 · 할 일이 없습니다"); return; }
     edit(`${text.trimEnd()}${text.trim() ? "\n\n" : ""}${add}`);
   };
-  const [withMemo, setWithMemo] = useState(false);
-  const full = (): MinutesDoc => ({ ...doc(), notes: text, memo: withMemo ? memo ?? "" : undefined });
-  const [menu, setMenu] = useState(false);
 
   const status = mode === "notes"
     ? (state === "saving" ? "저장 중" : state === "dirty" ? "고치는 중" : meta.at ? `마지막 수정 · ${meta.by ?? "누군가"} · ${hm(meta.at)}` : "함께 쓰는 회의록")
@@ -140,17 +146,6 @@ export default function MeetingNotes({ meetingId, remote, onSaved, doc, digest, 
         </div>
         <span className="w">{status}</span>
         {mode === "notes" && <button type="button" className="b" onClick={putDigest}>결정 · 할 일 넣기</button>}
-        <div className="rm-exp">
-          <button type="button" className="b pri" onClick={() => { flush.current(); setMenu((x) => !x); }} aria-expanded={menu}>저장 ▾</button>
-          {menu && (
-            <div className="rm-expm" role="menu">
-              <button type="button" role="menuitem" onClick={() => { setMenu(false); if (!printMinutes(full())) onToast("팝업이 막혔습니다. 이 사이트의 팝업을 허용해 주세요"); }}>PDF<small>인쇄 창에서 「PDF로 저장」</small></button>
-              <button type="button" role="menuitem" onClick={() => { setMenu(false); saveWord(full()); }}>Word 문서<small>.doc · 한글 · 구글 문서도 열림</small></button>
-              <button type="button" role="menuitem" onClick={() => { setMenu(false); saveText(full()); }}>텍스트<small>.txt</small></button>
-              <label className="rm-expc"><input type="checkbox" checked={withMemo} onChange={(e) => setWithMemo(e.target.checked)} />내 메모도 넣기</label>
-            </div>
-          )}
-        </div>
       </div>
       <div className="rm-paper">
         {mode === "notes" ? (

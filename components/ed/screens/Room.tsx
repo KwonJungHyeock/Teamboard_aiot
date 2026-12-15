@@ -9,14 +9,19 @@
 //   오른쪽 패널 [채팅 | 정리]
 //     채팅  — 메시지 · 파일. 말풍선에서 바로 「결정」 · 「할 일」로. 링크는 자료에도 모인다.
 //     정리  — 안건(지금 안건 · 다음) · 결정 · 할 일(@담당 → 바로 업무).
-//   마치기 — 「회의 끝내기」 하나로: 담을 것(회의록 · 결정·할 일 · 자료 · 채팅 · 내 메모) · PDF/Word 고르고 저장 + 종료.
-//            끝난 뒤에도 「기록 저장」으로 다시 받는다.
+//   마치기 — 「회의 끝내기」 하나로: 담을 것(회의록 · 결정·할 일 · 자료 · 채팅 · 내 메모) · PDF/Word/텍스트 고르고 저장 + 종료.
+//            끝난 뒤에도 「회의 기록 저장」으로 다시 받는다(저장 단추는 이것 하나 — 2026-12 점검).
+//            끝내면 「문서 › 회의록」에 페이지가 생긴다(서버).
+//   할 일 — 「@이름」이 한 사람과 맞으면 그 사람, 아니면 고르게 한다. 기한(기본 다음 주)과 함께 업무가 되고,
+//           업무 설명에 「회의 이름 · 날짜 · 링크」가 붙는다. 업무 만들기가 실패하면 실패라고 알리고 다시 할 수 있다.
+//   연 사람 · 팀장 — 「···」에서 이름 고치기 · 회의 지우기(지운 뒤 목록에서 「되돌리기」).
 //
 // 실시간은 3초마다 묻기다(lib/meeting.ts 머리말).
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { initial, isEnter } from "@/lib/ed/core";
-import { minutesHtml, saveWord, type MinutesDoc } from "@/lib/ed/minutes-export";
+import { addDays, initial, isEnter, md, todayKst } from "@/lib/ed/core";
+import { printMinutes, saveText, saveWord, type MinutesDoc } from "@/lib/ed/minutes-export";
 import { uploadMeetingFile } from "@/lib/ed/meeting-upload";
 import { Modal, Seg, useToast } from "../ui";
 import MeetingNotes, { hm, type NotesState } from "./MeetingNotes";
@@ -29,6 +34,7 @@ export interface MeetingData {
   startedById: number; startedBy: string; items: Item[]; attendees: Attendee[]; minutes: unknown;
   notes?: NotesState;
   present?: { itemId: number; by: string; byId: number; at: string } | null;
+  docPageId?: number | null; endedAuto?: boolean;
 }
 interface Minutes { attendees: string[]; agenda: { body: string; done: boolean }[]; decisions: { body: string }[] }
 type Stage = "files" | "notes" | "video";
@@ -93,6 +99,12 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const [drag, setDrag] = useState(false);
   const [saving, setSaving] = useState<"end" | "save" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [todo, setTodo] = useState<{ body: string; who: number | ""; due: string; raw: string } | null>(null);   // 할 일 → 업무 창
+  const [menu, setMenu] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const router = useRouter();
+  const notesText = useRef<string | null>(null);   // 회의록 칸에 지금 적힌 글(저장 전이어도) — 기록 저장에 쓴다
+  const memoText = useRef<string | null>(null);
   const [toast, showToast] = useToast();
   const chatRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -203,31 +215,63 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   };
   const host_ = m.startedById === me.id || lead;
 
-  /** 안건 · 결정 · 할 일 올리기(채팅 말풍선에서 바로 바꿀 때도) */
+  /** 「@이름」 → 사람. 이름이 같거나, 앞부분이 맞는 사람이 딱 한 명일 때만(아니면 고르게 한다) */
+  const whoOf = (t: string): number | "" => {
+    const w = t.match(/@(\S+)/);
+    if (!w) return "";
+    const same = people.filter((p) => p.name === w[1]);
+    if (same.length === 1) return same[0].id;
+    const pre = people.filter((p) => p.name.startsWith(w[1]));
+    return pre.length === 1 ? pre[0].id : "";
+  };
+  /** 안건 · 결정 올리기 · 할 일은 「업무로 등록」 창을 연다(채팅 말풍선에서 바로 바꿀 때도) */
   const addPlan = async (kind: "agenda" | "decision" | "action", raw: string) => {
     const t = raw.trim();
     if (!t || ended) return false;
     if (kind === "action") {
-      const w = t.match(/@(\S+)/);
-      const who = w ? people.find((p) => p.name === w[1] || p.name.startsWith(w[1])) : undefined;
       const body = t.replace(/@\S+/, "").replace(/\s+/g, " ").trim();
       if (!body) return false;
-      const r = await send(`/api/meetings/${m.id}`, { kind: "action", body, meta: { assigneeId: who?.id ?? me.id } });
-      if (!r?.ok) { await fail(r, "올리지 못했습니다"); return false; }
-      const { id: itemId } = await r.json();
-      // 할 일은 바로 업무가 된다(담당 · 업무 규칙은 업무 API 가 지킨다)
-      const tr = await send("/api/tasks", { title: body, assigneeId: who?.id ?? me.id, status: "todo" });
-      if (tr?.ok) { const d = await tr.json(); const taskId = Number(d.id ?? d.task?.id); if (taskId) await act(itemId, "task", { taskId }); }
-    } else {
-      const r = await send(`/api/meetings/${m.id}`, { kind, body: t });
-      if (!r?.ok) { await fail(r, "올리지 못했습니다"); return false; }
-      if (kind === "decision" && host_) { const { id: itemId } = await r.json(); await act(itemId, "decide"); }
+      setTodo({ body, who: whoOf(t), due: addDays(todayKst(), 7), raw });
+      return false;   // 창에서 「등록」을 눌러야 올라간다
     }
+    const r = await send(`/api/meetings/${m.id}`, { kind, body: t });
+    if (!r?.ok) { await fail(r, "올리지 못했습니다"); return false; }
+    if (kind === "decision" && host_) { const { id: itemId } = await r.json(); await act(itemId, "decide"); }
     void pull();
     return true;
   };
+  /** 할 일 하나를 업무로 — 설명에 회의 이름 · 날짜 · 링크. 실패하면 알리고 「다시 시도」 */
+  const toTask = async (itemId: number, body: string, who: number, due: string | null): Promise<boolean> => {
+    const d = new Date(ts(m.startedAt) + 9 * 3600e3).toISOString().slice(0, 10);
+    const description = `회의 「${m.title}」 · ${d}에서 나온 할 일\n${window.location.origin}/v3/room/${m.id}`;
+    const tr = await send("/api/tasks", { title: body, assigneeId: who, status: "todo", dueDate: due, description });
+    const dj = tr?.ok ? await tr.json().catch(() => ({})) : null;
+    const taskId = Number(dj?.id ?? dj?.task?.id);
+    if (!tr?.ok || !taskId) {
+      const e = tr ? await tr.json().catch(() => null) : null;
+      showToast(`할 일은 올렸지만 업무로 등록하지 못했습니다${e?.error ? ` — ${e.error}` : ""}`, { label: "다시 시도", run: () => void toTask(itemId, body, who, due) });
+      void pull();
+      return false;
+    }
+    await act(itemId, "task", { taskId });
+    showToast(`업무 #${taskId} 로 등록했습니다`, { label: "열기", run: () => router.push(`/v3/room/${m.id}?task=${taskId}`, { scroll: false }) });
+    return true;
+  };
+  const saveTodo = async () => {
+    if (!todo || !todo.body.trim() || todo.who === "" || busy) return;
+    setBusy(true);
+    try {
+      const r = await send(`/api/meetings/${m.id}`, { kind: "action", body: todo.body.trim(), meta: { assigneeId: todo.who, due: todo.due || undefined } });
+      if (!r?.ok) { await fail(r, "올리지 못했습니다"); return; }
+      const { id: itemId } = await r.json();
+      setTodo(null);
+      if (plan.action.trim() === todo.raw.trim()) setPlan((p) => ({ ...p, action: "" }));
+      await toTask(itemId, todo.body.trim(), todo.who, todo.due || null);
+    } finally { setBusy(false); void pull(); }
+  };
   const submitPlan = async (kind: "agenda" | "decision" | "action") => {
     if (busy) return;
+    if (kind === "action") { await addPlan("action", plan.action); return; }
     setBusy(true);
     try { if (await addPlan(kind, plan[kind])) setPlan((p) => ({ ...p, [kind]: "" })); } finally { setBusy(false); }
   };
@@ -301,6 +345,21 @@ export default function Room({ initial: init, me, lead, domain, people }: {
     setStage("files"); setView(id);
     if (presentedByOther && id !== present?.itemId) setFollow(false);
   };
+  const rename = async () => {
+    const t = (renaming ?? "").trim();
+    if (!t) return;
+    const r = await send(`/api/meetings/${m.id}`, { title: t }, "PATCH");
+    if (!r?.ok) return fail(r, "이름을 바꾸지 못했습니다");
+    setRenaming(null); showToast("이름을 바꿨습니다"); void pull();
+  };
+  const remove = async () => {
+    setMenu(false);
+    if (!window.confirm(`「${m.title}」 회의를 지울까요? 목록 · 결정 찾기에서 빠집니다. 지운 뒤 목록에서 되돌릴 수 있습니다.`)) return;
+    const r = await fetch(`/api/meetings/${m.id}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) return fail(r, "지우지 못했습니다");
+    setVideo(false);
+    router.push(`/v3/room?deleted=${m.id}`);
+  };
   const invite = async () => {
     try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1600); }
     catch { showToast("복사하지 못했습니다"); }
@@ -342,41 +401,43 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const docOf = async (inc: Record<string, boolean>): Promise<MinutesDoc> => {
     const minutes = (m.minutes ?? null) as Minutes | null;
     const d = new Date(start + 9 * 3600e3).toISOString().slice(0, 10);
-    const memo = inc.memo ? await fetch(`/api/meetings/${m.id}/memo`, { cache: "no-store" }).then((r) => r.json()).then((x) => String(x.body ?? "")).catch(() => "") : undefined;
+    const memo = inc.memo ? (memoText.current ?? await fetch(`/api/meetings/${m.id}/memo`, { cache: "no-store" }).then((r) => r.json()).then((x) => String(x.memo?.body ?? "")).catch(() => "")) : undefined;
     return {
       title: m.title, date: d, time: `${hhmm(m.startedAt)} – ${m.endedAt ? hhmm(m.endedAt) : hhmm(new Date().toISOString())}`,
       attendees: minutes ? minutes.attendees : m.attendees.map((a) => a.name),
-      notes: inc.notes ? m.notes?.body ?? "" : "",
+      notes: inc.notes ? notesText.current ?? m.notes?.body ?? "" : "",
       agenda: inc.plan ? (minutes ? minutes.agenda : agenda.map((a) => ({ body: a.body, done: !!a.meta.done }))) : [],
       decisions: inc.plan ? decisions.map((i) => (i.meta.decidedAt ? i.body : `${i.body} (제안)`)) : [],
-      actions: inc.plan ? actions.map((i) => ({ body: i.body, who: nameOf(i.meta.assigneeId, i.createdBy), done: !!i.meta.done })) : [],
+      actions: inc.plan ? actions.map((i) => ({ body: i.body, who: nameOf(i.meta.assigneeId, i.createdBy), done: !!i.meta.done, due: typeof i.meta.due === "string" ? i.meta.due : undefined })) : [],
       links: inc.files ? mats.filter((i) => i.kind === "link").map((i) => ({ body: i.body, url: i.url })) : [],
       files: inc.files ? mats.filter((i) => i.kind === "file").map((i) => ({ name: i.body, who: i.createdBy, size: mb(i.meta.size) })) : undefined,
       chat: inc.chat ? chat.map((c) => ({ who: c.createdBy, at: hhmm(c.createdAt), body: c.kind === "file" ? `[자료] ${c.body}` : c.body })) : undefined,
       memo,
     };
   };
-  const finish = async (inc: Record<string, boolean>, fmt: "pdf" | "word", andEnd: boolean) => {
+  const endNow = async (saved: boolean) => {
+    const r = await fetch(`/api/meetings/${m.id}/end`, { method: "POST" }).catch(() => null);
+    if (!r?.ok) { await fail(r, "끝내지 못했습니다"); return false; }
+    const j = await r.json().catch(() => ({}));
+    setVideo(false);
+    const msg = `회의를 마쳤습니다${saved ? " · 기록을 저장했습니다" : ""}`;
+    if (j.docPageId) showToast(`${msg} · 문서 › 회의록에 남겼습니다`, { label: "문서 열기", run: () => router.push(`/v3/docs/${j.docPageId}`) });
+    else showToast(msg);
+    return true;
+  };
+  const finish = async (inc: Record<string, boolean>, fmt: "pdf" | "word" | "text", andEnd: boolean) => {
     // PDF 는 인쇄 창을 먼저 연다 — 기다린 뒤에 열면 팝업이 막힌다
     const w = fmt === "pdf" ? window.open("", "_blank") : null;
     if (fmt === "pdf" && !w) { showToast("팝업이 막혔습니다. 이 사이트의 팝업을 허용해 주세요"); return; }
     const d = await docOf(inc);
-    if (fmt === "pdf") {
-      w!.document.open();
-      w!.document.write(minutesHtml(d).replace("</body>", "<script>window.onload=()=>setTimeout(()=>window.print(),200)</script></body>"));
-      w!.document.close();
-    } else saveWord(d);
-    if (andEnd) {
-      const r = await fetch(`/api/meetings/${m.id}/end`, { method: "POST" }).catch(() => null);
-      if (!r?.ok) { await fail(r, "끝내지 못했습니다"); return; }
-      setVideo(false); showToast("회의를 마쳤습니다 · 기록을 저장했습니다");
-    } else showToast("기록을 저장했습니다");
+    if (fmt === "pdf") printMinutes(d, w); else if (fmt === "word") saveWord(d); else saveText(d);
+    if (andEnd) { if (!(await endNow(true))) return; }
+    else showToast("기록을 저장했습니다");
     setSaving(null); void pull();
   };
   const endOnly = async () => {
-    const r = await fetch(`/api/meetings/${m.id}/end`, { method: "POST" }).catch(() => null);
-    if (!r?.ok) return fail(r, "끝내지 못했습니다");
-    setVideo(false); setSaving(null); showToast("회의를 마쳤습니다"); void pull();
+    if (await endNow(false)) setSaving(null);
+    void pull();
   };
 
   return (
@@ -386,15 +447,27 @@ export default function Room({ initial: init, me, lead, domain, people }: {
           <Link href="/v3/room" className="ed-crumb">회의 /</Link>
           <div className="rm-tl">
             <h1>{m.title}</h1>
-            <span className={`rm-live${ended ? " off" : ""}`}><i />{ended ? "종료됨" : `진행 중 · ${live.length || 1}명`}</span>
+            <span className={`rm-live${ended ? " off" : ""}`}><i />{ended ? (m.endedAuto ? "종료됨 · 아무도 없어 저절로" : "종료됨") : `진행 중 · ${live.length || 1}명`}</span>
+            {m.docPageId && <Link href={`/v3/docs/${m.docPageId}`} className="rm-doclink">문서 › 회의록 →</Link>}
           </div>
         </div>
         <div className="rm-hr">
           <span className={`rm-clock tn${ended ? " off" : ""}`}>{mmss(sec)}</span>
           <div className="rm-faces">{face.map((a) => <span key={a.id} title={a.name}>{initial(a.name)}</span>)}</div>
           {!ended && <button type="button" className={`rm-link${copied ? " ok" : ""}`} onClick={() => void invite()}>{copied ? "복사됨 ✓" : "초대 링크"}</button>}
-          <button type="button" className="rm-link" onClick={() => setSaving("save")}>기록 저장</button>
+          <button type="button" className="rm-link" onClick={() => setSaving("save")}>회의 기록 저장</button>
           {!ended && host_ && <button type="button" className="rm-end" onClick={() => setSaving("end")}>회의 끝내기</button>}
+          {host_ && (
+            <div className="rm-more">
+              <button type="button" className="rm-link" aria-label="회의 더보기" aria-expanded={menu} onClick={() => setMenu((x) => !x)}>···</button>
+              {menu && (
+                <div className="rm-expm" role="menu" onMouseLeave={() => setMenu(false)}>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setRenaming(m.title); }}>이름 고치기</button>
+                  <button type="button" role="menuitem" className="rm-del" onClick={() => void remove()}>회의 지우기<small>실수로 연 회의 · 목록에서 되돌릴 수 있음</small></button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -416,7 +489,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
             {stage !== "notes" && curItem && <span className="rm-cur">지금 안건 · {curItem.body}</span>}
             <span style={{ flex: 1 }} />
             {uploading > 0 && <span className="rm-upl">올리는 중 {uploading}개</span>}
-            <span className="rm-rec"><i className={ended ? "off" : undefined} />{ended ? "종료" : `기록 중 · ${mmss(sec)}`}</span>
+            <span className="rm-rec" title="회의를 연 뒤 흐른 시간(녹음 · 녹화는 하지 않습니다)"><i className={ended ? "off" : undefined} />{ended ? "종료" : `진행 시간 · ${mmss(sec)}`}</span>
           </div>
 
           {present && presentItem && !ended && (
@@ -493,16 +566,12 @@ export default function Room({ initial: init, me, lead, domain, people }: {
             {stage === "notes" && (
               <MeetingNotes meetingId={m.id} remote={m.notes ?? { body: "", rev: 0, by: null, at: null }}
                             onSaved={(n) => setM((x) => ({ ...x, notes: n }))}
-                            doc={() => ({ title: m.title, date: new Date(start + 9 * 3600e3).toISOString().slice(0, 10), time: `${hhmm(m.startedAt)} – ${m.endedAt ? hhmm(m.endedAt) : "진행 중"}`,
-                              attendees: m.attendees.map((a) => a.name), agenda: agenda.map((a) => ({ body: a.body, done: !!a.meta.done })),
-                              decisions: decisions.filter((i) => i.meta.decidedAt).map((i) => i.body),
-                              actions: actions.map((i) => ({ body: i.body, who: nameOf(i.meta.assigneeId, i.createdBy), done: !!i.meta.done })),
-                              links: mats.map((i) => ({ body: i.body, url: i.kind === "link" ? i.url : null })) })}
+                            onText={(t) => { notesText.current = t; }} onMemo={(t) => { memoText.current = t; }}
                             digest={() => {
                               const out: string[] = [];
                               const ds = decisions.filter((i) => i.meta.decidedAt);
                               if (ds.length) out.push("[결정]", ...ds.map((x) => `- ${x.body}`));
-                              if (actions.length) out.push(...(out.length ? [""] : []), "[할 일]", ...actions.map((a) => `- ${a.body} (@${nameOf(a.meta.assigneeId, a.createdBy)})`));
+                              if (actions.length) out.push(...(out.length ? [""] : []), "[할 일]", ...actions.map((a) => `- ${a.body} (@${nameOf(a.meta.assigneeId, a.createdBy)}${typeof a.meta.due === "string" ? ` · ${md(a.meta.due)}까지` : ""})`));
                               return out.join("\n");
                             }} onToast={showToast} />
             )}
@@ -558,7 +627,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
                           {!ended && (
                             <span className="qa">
                               <button type="button" onClick={async () => { if (await addPlan("decision", c.body)) showToast(host_ ? "결정으로 올렸습니다" : "결정 제안으로 올렸습니다"); }}>결정</button>
-                              <button type="button" onClick={async () => { if (await addPlan("action", c.body)) showToast("할 일로 올렸습니다 · 업무에도 등록"); }}>할 일</button>
+                              <button type="button" onClick={() => void addPlan("action", c.body)}>할 일</button>
                             </span>
                           )}
                         </div>
@@ -616,17 +685,62 @@ export default function Room({ initial: init, me, lead, domain, people }: {
                 {actions.map((it) => (
                   <div key={it.id} className={`rm-it${it.meta.done ? " done" : ""}`}>
                     <button type="button" className={`ed-check${it.meta.done ? " on" : ""}`} disabled={ended} aria-label="할 일 완료" onClick={() => void checkAction(it)}>{it.meta.done ? "✓" : ""}</button>
-                    <div className="tx"><span className="b">{it.body}</span><span className="s">@{nameOf(it.meta.assigneeId, it.createdBy)}{it.meta.taskId ? " · 업무 등록됨" : ""}</span></div>
+                    <div className="tx"><span className="b">{it.body}</span>
+                      <span className="s">@{nameOf(it.meta.assigneeId, it.createdBy)}{typeof it.meta.due === "string" ? ` · ${md(it.meta.due)}까지` : ""}
+                        {it.meta.taskId ? <> · <Link href={`/v3/room/${m.id}?task=${Number(it.meta.taskId)}`} scroll={false}>업무 #{Number(it.meta.taskId)}</Link></>
+                          : !ended && (it.createdById === me.id || host_)
+                            ? <> · <button type="button" className="rm-retry" onClick={() => void toTask(it.id, it.body, Number(it.meta.assigneeId) || me.id, typeof it.meta.due === "string" ? it.meta.due : null)}>업무로 등록</button></>
+                            : " · 업무 없음"}</span></div>
                     {!ended && (it.createdById === me.id || host_) && <button type="button" className="rm" onClick={() => void act(it.id, "remove")} aria-label="내리기">✕</button>}
                   </div>
                 ))}
-                {!ended && <PlanIn value={plan.action} ph="+ 할 일 @담당 · Enter (업무로 등록)" onChange={(v) => setPlan((p) => ({ ...p, action: v }))} onEnter={() => void submitPlan("action")} />}
+                {!ended && <PlanIn value={plan.action} ph="+ 할 일 @담당 · Enter (담당 · 기한 고르고 업무로)" onChange={(v) => setPlan((p) => ({ ...p, action: v }))} onEnter={() => void submitPlan("action")} />}
               </div>
             </div>
           )}
         </aside>
       </div>
 
+      {todo && (
+        <Modal onClose={() => setTodo(null)} label="할 일 → 업무" width={440}>
+          <div className="am-h"><b className="rm-sh">할 일 → 업무로 등록</b><span style={{ flex: 1 }} />
+            <button type="button" className="ed-x" onClick={() => setTodo(null)} aria-label="닫기">✕</button></div>
+          <div className="am-b">
+            <label className="am-f"><span>할 일</span>
+              <input className="ed-input" value={todo.body} maxLength={300} autoFocus onChange={(e) => setTodo({ ...todo, body: e.target.value })}
+                     onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void saveTodo(); } }} /></label>
+            <div className="am-grid">
+              <label className="am-f"><span>담당{todo.who === "" && <small className="rm-need"> 골라 주세요</small>}</span>
+                <select className="ed-input" value={todo.who} onChange={(e) => setTodo({ ...todo, who: e.target.value ? Number(e.target.value) : "" })}>
+                  <option value="">담당 고르기</option>
+                  {people.map((p) => <option key={p.id} value={p.id}>{p.id === me.id ? `나 · ${p.name}` : p.name}</option>)}
+                </select></label>
+              <label className="am-f"><span>기한</span>
+                <input type="date" className="ed-input" value={todo.due} min={todayKst()} onChange={(e) => setTodo({ ...todo, due: e.target.value })} /></label>
+            </div>
+            {/@\S+/.test(todo.raw) && todo.who === "" && <div className="ed-err">「{todo.raw.match(/@(\S+)/)?.[1]}」와 맞는 사람이 없거나 여럿입니다. 담당을 골라 주세요.</div>}
+            <small className="rm-hint">업무 설명에 이 회의 이름 · 날짜 · 링크가 붙습니다</small>
+          </div>
+          <div className="am-foot"><span style={{ flex: 1 }} />
+            <button type="button" className="ed-btn sm" onClick={() => setTodo(null)}>취소</button>
+            <button type="button" className="ed-btn sm pri" disabled={!todo.body.trim() || todo.who === "" || busy} onClick={() => void saveTodo()}>{busy ? "등록 중…" : "올리고 업무로 등록"}</button>
+          </div>
+        </Modal>
+      )}
+      {renaming !== null && (
+        <Modal onClose={() => setRenaming(null)} label="회의 이름 고치기" width={420}>
+          <div className="am-h"><b className="rm-sh">회의 이름 고치기</b><span style={{ flex: 1 }} />
+            <button type="button" className="ed-x" onClick={() => setRenaming(null)} aria-label="닫기">✕</button></div>
+          <div className="am-b">
+            <input className="ed-input" value={renaming} maxLength={120} autoFocus aria-label="회의 이름" onChange={(e) => setRenaming(e.target.value)}
+                   onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void rename(); } }} />
+          </div>
+          <div className="am-foot"><span style={{ flex: 1 }} />
+            <button type="button" className="ed-btn sm" onClick={() => setRenaming(null)}>취소</button>
+            <button type="button" className="ed-btn sm pri" disabled={!renaming.trim() || renaming.trim() === m.title} onClick={() => void rename()}>바꾸기</button>
+          </div>
+        </Modal>
+      )}
       {saving && (
         <SaveModal ending={saving === "end"} counts={{ files: mats.length, chat: chat.length, decisions: decisions.length, actions: actions.length, notes: !!m.notes?.body.trim() }}
                    time={mmss(sec)} people={m.attendees.length}
@@ -647,10 +761,10 @@ function PlanIn({ value, ph, onChange, onEnter }: { value: string; ph: string; o
 /** 마치기 · 기록 저장 — 담을 것과 형식만 고르면 한 번에 */
 function SaveModal({ ending, counts, time, people, onClose, onSave, onEndOnly }: {
   ending: boolean; counts: { files: number; chat: number; decisions: number; actions: number; notes: boolean }; time: string; people: number;
-  onClose: () => void; onSave: (inc: Record<string, boolean>, fmt: "pdf" | "word") => void; onEndOnly: () => void;
+  onClose: () => void; onSave: (inc: Record<string, boolean>, fmt: "pdf" | "word" | "text") => void; onEndOnly: () => void;
 }) {
   const [inc, setInc] = useState({ notes: true, plan: true, files: true, chat: false, memo: false });
-  const [fmt, setFmt] = useState<"pdf" | "word">("pdf");
+  const [fmt, setFmt] = useState<"pdf" | "word" | "text">("pdf");
   const opts: [keyof typeof inc, string, string][] = [
     ["notes", "회의록", counts.notes ? "함께 쓴 본문" : "비어 있음"],
     ["plan", "안건 · 결정 · 할 일", `결정 ${counts.decisions} · 할 일 ${counts.actions}`],
@@ -677,7 +791,8 @@ function SaveModal({ ending, counts, time, people, onClose, onSave, onEndOnly }:
         </div>
         <div className="am-f">
           <span>형식</span>
-          <Seg value={fmt} onChange={setFmt} options={[{ v: "pdf", label: "PDF" }, { v: "word", label: "Word" }]} />
+          <Seg value={fmt} onChange={setFmt} options={[{ v: "pdf", label: "PDF" }, { v: "word", label: "Word" }, { v: "text", label: "텍스트" }]} />
+          <small className="rm-hint">{fmt === "pdf" ? "인쇄 창에서 「PDF로 저장」" : fmt === "word" ? ".doc · 한글 · 구글 문서도 열림" : ".txt"}</small>
         </div>
       </div>
       <div className="am-foot">
@@ -685,6 +800,8 @@ function SaveModal({ ending, counts, time, people, onClose, onSave, onEndOnly }:
         <span style={{ flex: 1 }} />
         <button type="button" className="ed-btn sm" onClick={onClose}>취소</button>
         <button type="button" className="ed-btn sm pri" onClick={() => onSave(inc, fmt)}>{ending ? "저장하고 끝내기" : "저장"}</button>
+      </div>
+      <div className="rm-endnote">{ending ? "끝내면 「문서 › 회의록」에 결정 · 할 일 · 회의록 페이지가 생깁니다" : "회의록 · 결정 · 할 일 · 자료 · 채팅 · 내 메모 중 고른 것만 담습니다"}
       </div>
     </Modal>
   );
