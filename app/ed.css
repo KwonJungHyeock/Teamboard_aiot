@@ -117,6 +117,8 @@ summary::-webkit-details-marker { display: none; }
 .ed-nav a.on { padding: 8px 16px; background: var(--ink); color: var(--bg); font-weight: 700; box-shadow: 0 6px 14px -6px color-mix(in oklch,var(--ink) 60%,transparent); }
 /* 메뉴 아홉 — 좁은 PC 폭(1100 이하)에서도 캡슐 안에 다 들어오게 간격만 줄인다 */
 @media (max-width: 1100px) and (min-width: 720px) { .ed-nav a { padding: 8px 10px; font-size: 13px; } .ed-nav a.on { padding: 8px 12px; } }
+/* 2026-12-15 메뉴 일곱(고객 추가) — 휴대폰 폭에서도 캡슐 안에 다 들어가게 */
+@media (max-width: 719px) { .ed-nav a { padding: 8px 9px; font-size: 13px; } .ed-nav a.on { padding: 8px 11px; } }
 /* 하위 탭 줄 — 업무 · 보고 · 더보기 묶음 (2026-10 팀 피드백 2차) */
 .ed-sub { flex-shrink: 0; display: flex; gap: 4px; align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 3px; border-radius: 12px; background: var(--panel2); box-shadow: var(--sunken); }
 .ed-sub::-webkit-scrollbar { display: none; }

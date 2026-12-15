@@ -60,6 +60,8 @@ export const NINE: NineScreen[] = [
   { n: 21, key: "consult", label: "고객상담", path: `${V3_BASE}/consult` },
   // 2026-12-15 문서(0053) — 노션처럼 쓰는 페이지 · 표
   { n: 22, key: "docs", label: "문서", path: `${V3_BASE}/docs`, prefix: true },
+  // 2026-12-15 플랫폼 현황(0054) — 에듀이노 플랫폼(AWS) 고객 · 이용권 · 활성지수
+  { n: 23, key: "platform", label: "플랫폼 현황", path: `${V3_BASE}/platform` },
 ];
 
 /** 새 화면 스위치 자리. **스위치가 꺼져 있어도** 관리자에게는 열린다(`app/v3/layout.tsx`) */
@@ -175,11 +177,18 @@ export const MENU: MenuItem[] = [
   },
   // 문서 — 노션처럼 쓰는 페이지 · 데이터베이스 표(2026-12-15)
   { label: "문서", href: `${V3_BASE}/docs`, match: [`${V3_BASE}/docs`] },
+  // 고객 — 플랫폼 현황(AWS 고객 데이터) · 고객상담을 한 메뉴로(2026-12-15). 고객상담은 더보기에서 옮겨 왔다
   {
-    label: "더보기", href: `${V3_BASE}/log`, match: [`${V3_BASE}/log`, `${V3_BASE}/report`, `${V3_BASE}/consult`],
+    label: "고객", href: `${V3_BASE}/platform`, match: [`${V3_BASE}/platform`, `${V3_BASE}/consult`],
+    tabs: [
+      { label: "플랫폼 현황", href: `${V3_BASE}/platform`, match: [`${V3_BASE}/platform`] },
+      { label: "고객상담", href: `${V3_BASE}/consult`, match: [`${V3_BASE}/consult`] },
+    ],
+  },
+  {
+    label: "더보기", href: `${V3_BASE}/log`, match: [`${V3_BASE}/log`, `${V3_BASE}/report`],
     tabs: [
       { label: "업무일지", href: `${V3_BASE}/log`, match: [`${V3_BASE}/log`] },
-      { label: "고객상담", href: `${V3_BASE}/consult`, match: [`${V3_BASE}/consult`] },
       { label: "월간 보고 (내 기록)", href: `${V3_BASE}/report`, match: [`${V3_BASE}/report`] },
     ],
   },
