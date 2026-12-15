@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getLiveSession } from "@/lib/auth";
 import Platform from "@/components/ed/screens/Platform";
 import "../../ed-platform.css";
+import "../../ed-charts.css";
 
 export const dynamic = "force-dynamic";
 

@@ -87,3 +87,31 @@
 .in-row span small { margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: var(--panel2); }
 @media (max-width: 1100px) { .in-gauges.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .in-gauges.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 2차 — 차트 조각(cx-)과 함께 */
+.ed-page.in .in-gauges { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ed-page.in .in-gauges.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.in-gap { height: 12px; }
+.in-two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pf-tr.sc { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); font-size: 13px; }
+.pf-tr.sc.now { background: color-mix(in srgb, var(--accent) 8%, transparent); font-weight: 700; }
+.pf-tr.seg { grid-template-columns: minmax(0, 1.1fr) repeat(5, minmax(52px, .8fr)); font-size: 13px; }
+.pf-tr.pz { grid-template-columns: minmax(150px, 1.6fr) repeat(7, minmax(80px, .8fr)); font-size: 13px; min-width: 860px; }
+.pf-table.scroll { overflow-x: auto; }
+.pf-tr.sc .num, .pf-tr.seg .num, .pf-tr.pz .num { text-align: right; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.pf-tr.pz .num.low { color: var(--red); font-weight: 800; }
+.pf-tr.pz span:not(.nm) { white-space: nowrap; }
+.in-kpis.three { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0; }
+.in-sim { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 14px; align-items: end; }
+.in-sim label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--sub); }
+.in-sim label b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.in-sim input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+.in-kpi span .cx-term { font-weight: 600; }
+@media (max-width: 1100px) { .ed-page.in .in-gauges.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .ed-page.in .in-gauges, .ed-page.in .in-gauges.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .in-two, .in-sim { grid-template-columns: minmax(0, 1fr); }
+  .pf-tr.hd.sc:not(.kit):not(.plan), .pf-tr.hd.seg:not(.kit):not(.plan), .pf-tr.hd.pz:not(.kit):not(.plan) { display: grid; font-size: 11px; }
+  .pf-tr.seg { grid-template-columns: minmax(0, 1fr) repeat(3, minmax(44px, .7fr)); }
+  .pf-tr.seg > span:nth-child(3), .pf-tr.seg > span:nth-child(4) { display: none; }
+  .in-kpis.three { grid-template-columns: minmax(0, 1fr); }
+}

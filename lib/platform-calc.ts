@@ -16,6 +16,9 @@ export interface Targets { costRatio: [number, number]; activeRate: [number, num
 export interface Settings {
   fx: number; fixed: FixedCost[]; prices: Record<string, number>; adminGrantIsSale: boolean; renewPct: number; contentMap: Record<string, number[]>;
   priceRows?: PriceRow[]; fees?: { cafe24: number | null; pg: number | null }; targets?: Targets;
+  awsHistory?: Record<string, Record<string, { amount: number; currency: string }>>;
+  /** 서버 증설 기준 — 활성 회원이 이 수를 넘을 때마다 월 stepUSD 가 더 든다(가정) */
+  capacity?: { activeLimit: number; stepUSD: number };
 }
 export const DEFAULT_TARGETS: Targets = { costRatio: [0.5, 1], activeRate: [0.4, 0.2], paidRate: [0.15, 0.05], avgScore: [60, 25], revenueMonthly: null };
 export interface WebProj { name: string; enabled: boolean; v30?: { visitors: number; pageviews: number } }
@@ -29,6 +32,17 @@ export interface CalcInput {
 export interface Anomaly { level: "high" | "mid" | "info"; title: string; detail: string; kind: "usage" | "cost" | "account" | "data" }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/**
+ * 고정비 / 변동비 — 회원 · 사용량이 늘어도 그대로인 돈인가.
+ *   고정: Vercel 요금제 · 팀 좌석, AWS RDS · EC2 기본 · 세금 · VPC 등(서버를 켜 둔 값)
+ *   변동: 함수 실행 · 전송량 · 빌드 · 분석 이벤트 · 저장 공간 · 데이터 전송 · S3
+ */
+export function costKind(label: string): "fixed" | "variable" {
+  const l = label.toLowerCase();
+  if (/\bpro\b|team seats|좌석|rds|ec2|세금|부가세|기타 aws|lightsail|vpc/.test(l)) return "fixed";
+  return "variable";
+}
 const mean = (xs: number[]) => (xs.length ? sum(xs) / xs.length : 0);
 const sd = (xs: number[]) => { const m = mean(xs); return Math.sqrt(mean(xs.map((x) => (x - m) ** 2))); };
 const md = (d: string) => `${d.slice(5, 7)}.${d.slice(8, 10)}`;
@@ -103,7 +117,19 @@ export function compute(x: CalcInput) {
   const costParts = [
     ...Object.entries(svcSource).map(([k, v]) => ({ label: `Vercel · ${k}`, krw: v * projScale * fx, group: "vercel" as const })),
     ...S.fixed.map((f) => ({ label: f.name, krw: f.currency === "USD" ? f.amount * fx : f.amount, group: f.group })),
-  ].filter((r) => r.krw >= 1).sort((a, b) => b.krw - a.krw);
+  ].filter((r) => r.krw >= 1).sort((a, b) => b.krw - a.krw).map((r) => ({ ...r, kind: costKind(r.label) }));
+  const fixedAll = sum(costParts.filter((r) => r.kind === "fixed").map((r) => r.krw));
+  const variableAll = sum(costParts.filter((r) => r.kind === "variable").map((r) => r.krw));
+  // 월별 비용 흐름 — AWS(요청서 · 월별 청구) + Vercel(지난달 · 이번 달 추정)
+  const awsHist = (S as Settings & { awsHistory?: Record<string, Record<string, { amount: number; currency: string }>> }).awsHistory ?? {};
+  const monthsCost = Array.from(new Set([...Object.keys(awsHist), c?.prevMonth, c?.month].filter(Boolean) as string[])).sort().slice(-6).map((m) => {
+    const aws = sum(Object.values(awsHist[m] ?? {}).map((v) => (v.currency === "USD" ? v.amount * fx : v.amount)));
+    const vUSD = m === c?.prevMonth ? vercelPrevUSD : m === c?.month ? vercelProjUSD : 0;
+    const partial = m === c?.month;
+    // 이번 달 AWS 는 지금까지 금액 → 월말 추정
+    const awsAdj = partial && c?.dayOfMonth ? (aws / c.dayOfMonth) * (c.daysInMonth ?? 30) : aws;
+    return { m, aws: awsAdj, vercel: vUSD * fx, partial };
+  });
 
   const perActive = active30 ? monthCost / active30 : 0;
   const perPaid = paidUsers.size ? monthCost / paidUsers.size : 0;
@@ -129,6 +155,15 @@ export function compute(x: CalcInput) {
   const T = { ...DEFAULT_TARGETS, ...(S.targets ?? {}) };
   const target = T.revenueMonthly;
   const pace = day ? (revenueMonth / day) * dim : 0;
+  // 이번 달 하루씩 쌓이는 매출(목표 그래프)
+  const cumulative: number[] = [];
+  for (let d = 1, acc = 0; d <= dim; d++) {
+    if (d <= day) {
+      const key = `${monthStart.slice(0, 8)}${String(d).padStart(2, "0")}`;
+      acc += sum(salesMonth.filter((q) => seoulDate(q.p.grantedAt!) === key).map((q) => priceOf(q.p, S))) * (1 - feeRate);
+      cumulative.push(acc);
+    }
+  }
   // 월 반복 매출 환산: 기간이 있는 이용 중 판매권은 가격 × 30 / 기간
   const mrr = sum(sales.filter((q) => passLive(q.s) && (q.p.durationDays ?? 0) > 0).map((q) => priceOf(q.p, S) * 30 / (q.p.durationDays as number)));
   // 다음 30일 예상: ① 신규 = 최근 4주 하루 평균 가입 × 30 × 가입→구매 비율 × 평균 판매가
@@ -232,8 +267,8 @@ export function compute(x: CalcInput) {
       paidRate: people.length ? paidUsers.size / people.length : 0,
       avgScore: avgScore / 100,
     },
-    cost: { month: monthCost, vercelKRW, fixedKRW, awsKRW, basis: costBasis, parts: costParts, perActive, perPaid, perSession, perUser, mtdUSD: c?.mtd?.usd ?? 0, projUSD: vercelProjUSD, prevUSD: vercelPrevUSD, byDay: c?.mtd?.byDay ?? {} },
-    revenue: { r30: revenue30, r30Gross: revenue30Gross, feeRate, estimated, adminPaid, month: revenueMonth, target, pace, day, dim, mrr, forecast, forecastLow, forecastHigh, fNew, fRenew, conv, avgPrice, signupsPerDay, ending: ending.length, unpriced, profit: forecast - monthCost, sales30: sales30.length },
+    cost: { month: monthCost, vercelKRW, fixedKRW, awsKRW, basis: costBasis, parts: costParts, fixedAll, variableAll, monthsCost, perActive, perPaid, perSession, perUser, mtdUSD: c?.mtd?.usd ?? 0, projUSD: vercelProjUSD, prevUSD: vercelPrevUSD, byDay: c?.mtd?.byDay ?? {} },
+    revenue: { r30: revenue30, r30Gross: revenue30Gross, feeRate, estimated, adminPaid, month: revenueMonth, target, pace, day, dim, cumulative, mrr, forecast, forecastLow, forecastHigh, fNew, fRenew, conv, avgPrice, signupsPerDay, ending: ending.length, unpriced, profit: forecast - monthCost, sales30: sales30.length },
     contents, unmappedProjects, sharedKRW: shared, ownKRW,
     anomalies,
     seoulToday: seoulDate(now),
