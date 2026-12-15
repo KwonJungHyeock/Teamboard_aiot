@@ -4,7 +4,10 @@
 //   등록: 「학원 / 010-… / 상담 내용 / 요청 사항」 한 줄을 붙여 넣으면 칸이 채워진다
 //   상세: 오른쪽 서랍(업무 상세와 같은 방식) — 칸 고치기 · 연락 기록 · 업무로 등록 · 지우기(소프트)
 //   엑셀: 지금 거른 목록 그대로 내려받기
-import { useCallback, useEffect, useMemo, useState } from "react";
+//   「내 담당」: 내가 맡은 것만(?mine=1 — 다음 연락 알림이 이 주소로 연다) · 휴대폰에서도 담당이 보인다
+//   업무로 등록은 한 번만 — 등록돼 있으면 「업무 #n 열기」. 연락 기록의 「업무 #n」은 누르면 업무가 열린다
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { todayKst, md } from "@/lib/ed/core";
 import { CONSULT_CHANNELS, CONSULT_KINDS, CONSULT_STATUSES, consultStatusLabel, parseConsultLine, type ConsultStatus } from "@/lib/consult-words";
@@ -17,12 +20,21 @@ export interface Consult {
   id: number; receivedOn: string; kind: string; customer: string; contact: string; channel: string; body: string; request: string;
   status: string; ownerId: number | null; ownerName: string | null; nextOn: string | null;
   createdById: number | null; createdByName: string | null; createdAt: string; updatedAt: string; notes: number;
+  taskId?: number | null;
 }
 interface Note { id: number; authorName: string; body: string; at: string }
 type Filter = "all" | ConsultStatus;
 
 const kstTime = (pg: string) => { const s = new Date(Date.parse(pg.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00")) + 9 * 3600e3).toISOString(); return `${s.slice(5, 7)}.${s.slice(8, 10)} ${s.slice(11, 16)}`; };
 const who = (c: Consult) => [c.kind, c.customer].filter(Boolean).join(" ") || "고객";
+/** 연락 기록 글 — 「업무 #12」를 업무 열기 링크로 */
+function NoteText({ body, path }: { body: string; path: string }) {
+  const parts = body.split(/(업무\s?#\d+)/g);
+  return <>{parts.map((x, i) => {
+    const m = /^업무\s?#(\d+)$/.exec(x);
+    return m ? <Link key={i} href={`${path}?task=${m[1]}`} scroll={false} className="cs-tlink">{x}</Link> : <Fragment key={i}>{x}</Fragment>;
+  })}</>;
+}
 
 export default function Consults() {
   const router = useRouter();
@@ -31,6 +43,7 @@ export default function Consults() {
   const [data, setData] = useState<{ consults: Consult[]; me: { id: number; lead: boolean } } | null>(null);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
@@ -42,9 +55,17 @@ export default function Consults() {
   }, []);
   useEffect(() => { void load(); }, [load]);
   useOnChanged(() => { void load(); });
-  useEffect(() => { const id = Number(sp.get("c")); if (Number.isInteger(id) && id > 0) { setOpen(id); router.replace(path, { scroll: false }); } }, [sp, path, router]);
+  useEffect(() => {
+    const id = Number(sp.get("c")); const m = sp.get("mine") === "1";
+    if (m) setMine(true);
+    if (Number.isInteger(id) && id > 0) setOpen(id);
+    if ((Number.isInteger(id) && id > 0) || m) router.replace(path, { scroll: false });
+  }, [sp, path, router]);
 
-  const all = data?.consults ?? [];
+  const everyone = data?.consults ?? [];
+  const myId = data?.me.id ?? 0;
+  const mineN = everyone.filter((c) => c.ownerId === myId && c.status !== "done").length;
+  const all = useMemo(() => (mine ? everyone.filter((c) => c.ownerId === myId) : everyone), [everyone, mine, myId]);
   const count = (f: Filter) => (f === "all" ? all.length : all.filter((c) => c.status === f).length);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = useMemo(() => all.filter((c) => (filter === "all" || c.status === filter)
@@ -68,6 +89,8 @@ export default function Consults() {
         <h1 className="ed-h1">고객상담</h1>
         <Seg value={filter} onChange={setFilter}
              options={[{ v: "all" as Filter, label: "전체", n: count("all") }, ...CONSULT_STATUSES.map((s) => ({ v: s.key as Filter, label: s.label, n: count(s.key) }))]} />
+        <button type="button" className={`cs-mine${mine ? " on" : ""}`} aria-pressed={mine} onClick={() => setMine((x) => !x)}
+                title="내가 담당인 상담만">내 담당{mineN > 0 && <i>{mineN}</i>}</button>
         <span className="cs-sp" />
         <input className="ed-input cs-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="고객 · 연락처 · 내용 찾기" aria-label="찾기" />
         <button type="button" className="ed-btn sm" onClick={exportXlsx} disabled={!shown.length}>엑셀</button>
@@ -100,7 +123,7 @@ export default function Consults() {
             );
           })}
           {shown.length === 0 && (
-            <div className="cs-empty">{all.length ? "찾는 상담이 없습니다" : "아직 등록한 상담이 없습니다. 「+ 상담 등록」에서 한 줄을 붙여 넣어 보세요."}</div>
+            <div className="cs-empty">{all.length ? "찾는 상담이 없습니다" : mine ? "내가 담당인 상담이 없습니다. 「내 담당」을 다시 누르면 전체가 보입니다." : "아직 등록한 상담이 없습니다. 「+ 상담 등록」에서 한 줄을 붙여 넣어 보세요."}</div>
           )}
         </section>
       )}
@@ -180,6 +203,9 @@ function Compose({ onClose, onDone }: { onClose: () => void; onDone: (id: number
 /** 상세 서랍 — 칸은 고치면 바로 저장(입력칸은 벗어날 때) */
 function Detail({ id, me, onClose, onChanged }: { id: number; me: { id: number; lead: boolean }; onClose: () => void; onChanged: () => void }) {
   const meta = useMeta();
+  const router = useRouter();
+  const path = usePathname();
+  const [busy, setBusy] = useState(false);
   const [d, setD] = useState<{ consult: Consult; notes: Note[] } | null>(null);
   const [form, setForm] = useState<Consult | null>(null);
   const [note, setNote] = useState("");
@@ -194,6 +220,9 @@ function Detail({ id, me, onClose, onChanged }: { id: number; me: { id: number; 
   if (err) return <Drawer onClose={onClose} label="상담"><div className="dh"><div className="ed-err" style={{ flex: 1 }}>{err}</div><button type="button" className="ed-x" onClick={onClose}>✕</button></div></Drawer>;
   if (!d || !form) return <Drawer onClose={onClose} label="상담"><div className="dh"><div className="ed-empty" style={{ flex: 1 }}>불러오는 중</div><button type="button" className="ed-x" onClick={onClose}>✕</button></div></Drawer>;
   const c = d.consult;
+  // 예전에 등록한 상담(task_id 없음)은 연락 기록의 「업무 #n 로 등록」으로 알아본다
+  const legacy = d.notes.map((n) => /^업무 #(\d+) 로 등록$/.exec(n.body)).find(Boolean);
+  const linked = c.taskId ?? (legacy ? Number(legacy[1]) : null);
 
   const patch = async (body: Record<string, unknown>, msg?: string) => {
     try { await api(`/api/ed/consults/${id}`, { method: "PATCH", body }); if (msg) show(msg); await load(); onChanged(); }
@@ -207,14 +236,31 @@ function Detail({ id, me, onClose, onChanged }: { id: number; me: { id: number; 
     try { await api(`/api/ed/consults/${id}/notes`, { method: "POST", body: { body: b } }); setNote(""); await load(); onChanged(); }
     catch (e) { show(e instanceof Error ? e.message : "남기지 못했습니다"); }
   };
+  const openTask = (tid: number) => router.push(`${path}?task=${tid}`, { scroll: false });
+  // 한 상담에 업무는 하나 — 등록돼 있으면 연다. 두 번 누르거나 동시에 눌러도 하나만 남게 서버에 먼저 묻는다
   const toTask = async () => {
-    const title = `[상담] ${who(c)}: ${(c.request || c.body).replace(/\s+/g, " ").slice(0, 60)}`;
+    if (busy) return;
+    if (linked) { openTask(linked); return; }
+    setBusy(true);
     try {
+      const fresh = await api<{ consult: Consult }>(`/api/ed/consults/${id}`);
+      if (fresh.consult.taskId) { await load(); openTask(fresh.consult.taskId); return; }
+      const title = `[상담] ${who(c)}: ${(c.request || c.body).replace(/\s+/g, " ").slice(0, 60)}`;
       const { id: tid } = await createTask({ title, assigneeId: c.ownerId ?? me.id, dueDate: c.nextOn, status: "todo",
         description: [`고객상담 #${c.id} · 접수 ${c.receivedOn}`, `${who(c)}${c.contact ? ` · ${c.contact}` : ""}`, c.body && `상담 내용: ${c.body}`, c.request && `요청 사항: ${c.request}`].filter(Boolean).join("\n") });
-      await api(`/api/ed/consults/${id}/notes`, { method: "POST", body: { body: `업무 #${tid} 로 등록` } });
-      await load(); onChanged(); emitChanged(); show(`업무 #${tid} 로 등록했습니다`);
+      const r = await fetch(`/api/ed/consults/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ taskId: tid }) });
+      if (r.status === 409) {
+        const j = await r.json().catch(() => ({}));
+        await load(); onChanged();
+        show(`이미 업무 #${j.taskId ?? "?"} 로 등록돼 있습니다`, j.taskId ? { label: "열기", run: () => openTask(j.taskId) } : undefined);
+        return;
+      }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "업무와 잇지 못했습니다");
+      await api(`/api/ed/consults/${id}/notes`, { method: "POST", body: { body: `업무 #${tid} 로 등록` } }).catch(() => {});
+      await load(); onChanged(); emitChanged();
+      show(`업무 #${tid} 로 등록했습니다`, { label: "열기", run: () => openTask(tid) });
     } catch (e) { show(e instanceof Error ? e.message : "업무로 등록하지 못했습니다"); }
+    finally { setBusy(false); }
   };
   const remove = async () => {
     if (!window.confirm("이 상담을 지울까요? 목록에서 빠집니다.")) return;
@@ -269,13 +315,15 @@ function Detail({ id, me, onClose, onChanged }: { id: number; me: { id: number; 
                    onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void addNote(); } }} />
             <button type="button" className="ed-btn sm pri" disabled={!note.trim()} onClick={() => void addNote()}>남기기</button>
           </div>
-          {d.notes.map((n) => <div key={n.id} className="cs-note"><small>{kstTime(n.at)} · {n.authorName}</small><p>{n.body}</p></div>)}
+          {d.notes.map((n) => <div key={n.id} className="cs-note"><small>{kstTime(n.at)} · {n.authorName}</small><p><NoteText body={n.body} path={path} /></p></div>)}
         </div>
       </div>
       <div className="df">
         {(c.createdById === me.id || me.lead) && <button type="button" className="ed-btn sm gh cs-del" onClick={() => void remove()}>지우기</button>}
         <span style={{ flex: 1 }} />
-        <button type="button" className="ed-btn sm" onClick={() => void toTask()}>업무로 등록</button>
+        {linked
+          ? <button type="button" className="ed-btn sm" onClick={() => openTask(linked)}>업무 #{linked} 열기</button>
+          : <button type="button" className="ed-btn sm" disabled={busy} onClick={() => void toTask()}>{busy ? "등록 중…" : "업무로 등록"}</button>}
       </div>
       {toast}
     </Drawer>

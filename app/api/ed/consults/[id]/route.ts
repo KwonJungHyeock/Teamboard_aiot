@@ -1,7 +1,7 @@
-// 고객상담 한 건 — GET: 상세 + 연락 기록 / PATCH: 칸 고치기 / DELETE: 지우기(소프트, 등록한 사람 · 팀장)
+// 고객상담 한 건 — GET: 상세 + 연락 기록 / PATCH: 칸 고치기 · { taskId } 업무로 등록한 업무 붙이기(한 번만) / DELETE: 지우기(소프트, 등록한 사람 · 팀장)
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { getConsult, mustSee, removeConsult, updateConsult } from "@/lib/consult";
+import { getConsult, linkConsultTask, mustSee, removeConsult, updateConsult } from "@/lib/consult";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";
@@ -20,7 +20,9 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   try {
     const s = requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
-    await updateConsult(s, id, await request.json().catch(() => ({})));
+    const b = await request.json().catch(() => ({})) as Record<string, unknown>;
+    if ("taskId" in b) await linkConsultTask(s, id, b.taskId);
+    else await updateConsult(s, id, b);
     return NextResponse.json({ ok: true });
   } catch (e) { return fail(e); }
 }
