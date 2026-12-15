@@ -23,14 +23,31 @@ export interface InsightSettings {
   adminGrantIsSale: boolean;
   /** 만료되는 유료 이용권 중 다시 사는 비율(%) — 예상 매출용 */
   renewPct: number;
-  /** Vercel 프로젝트 이름 → 플랫폼 키트 번호들 (콘텐츠 원가 배분) */
+  /** Vercel 프로젝트 이름 → 플랫폼 키트 번호들 (콘텐츠 원가 배분). [0] 은 「공통」(공통비로 나눔) */
   contentMap: Record<string, number[]>;
+  /** 가격표 — 기간(개월) × 학생 수. 요청서 「A 가격」에서 온다 */
+  priceRows: PriceRow[];
+  /** 판매 수수료(%) — 모르면 null */
+  fees: { cafe24: number | null; pg: number | null };
+  /** 게이지 기준 [좋음, 나쁨] + 월 매출 목표(원) */
+  targets: { costRatio: [number, number]; activeRate: [number, number]; paidRate: [number, number]; avgScore: [number, number]; revenueMonthly: number | null };
+  /** AWS 월별 청구(요청서 「B 비용」) — 월 → 항목 → 금액 */
+  awsHistory: Record<string, Record<string, { amount: number; currency: "KRW" | "USD" }>>;
+  /** 알림 · 내려받기 바람 (다음 단계에서 쓴다) */
+  alerts: { situation: string; on: boolean; who: string; how: string }[];
+  downloads: { file: string; on: boolean; columns: string; format: string; fullEmail: boolean; cycle: string }[];
 }
-export const DEFAULT_SETTINGS: InsightSettings = { fx: 1400, fixed: [], prices: {}, adminGrantIsSale: false, renewPct: 30, contentMap: {} };
+export interface PriceRow { group: string; name: string; months: number; capacity: number; price: number; ratio: number; free: boolean }
+export const DEFAULT_SETTINGS: InsightSettings = {
+  fx: 1400, fixed: [], prices: {}, adminGrantIsSale: false, renewPct: 30, contentMap: {}, priceRows: [], fees: { cafe24: null, pg: null },
+  targets: { costRatio: [0.5, 1], activeRate: [0.4, 0.2], paidRate: [0.15, 0.05], avgScore: [60, 25], revenueMonthly: null },
+  awsHistory: {}, alerts: [], downloads: [],
+};
 
 export async function getSettings(): Promise<InsightSettings> {
   const r = await queryOne<{ value: Partial<InsightSettings> }>(`SELECT value FROM config WHERE key = $1`, [SETTINGS_KEY]);
-  return { ...DEFAULT_SETTINGS, ...(r?.value ?? {}) };
+  const v = r?.value ?? {};
+  return { ...DEFAULT_SETTINGS, ...v, targets: { ...DEFAULT_SETTINGS.targets, ...(v.targets ?? {}) }, fees: { ...DEFAULT_SETTINGS.fees, ...(v.fees ?? {}) } };
 }
 
 const num = (v: unknown, min: number, max: number, dflt: number) => {
@@ -59,8 +76,33 @@ export async function setSettings(s: SessionUser, body: unknown): Promise<Insigh
   }
   if (b.contentMap && typeof b.contentMap === "object") {
     next.contentMap = Object.fromEntries(Object.entries(b.contentMap as Record<string, unknown>).slice(0, 60)
-      .map(([k, v]) => [k.slice(0, 100), Array.isArray(v) ? v.map(Number).filter((x) => Number.isInteger(x) && x > 0).slice(0, 20) : []]));
+      .map(([k, v]) => [k.slice(0, 100), Array.isArray(v) ? v.map(Number).filter((x) => Number.isInteger(x) && x >= 0).slice(0, 20) : []]));
   }
+  const o = (x: unknown) => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
+  const txt = (x: unknown, n = 120) => String(x ?? "").trim().slice(0, n);
+  const pct = (x: unknown) => (x === null || x === "" || x === undefined ? null : num(x, 0, 100, 0));
+  if (Array.isArray(b.priceRows)) {
+    next.priceRows = b.priceRows.slice(0, 80).flatMap((x) => {
+      const r = o(x); const name = txt(r.name, 80);
+      if (!name) return [];
+      return [{ group: txt(r.group, 30), name, months: num(r.months, 0, 60, 0), capacity: num(r.capacity, 0, 10_000, 0),
+        price: num(r.price, 0, 1e9, 0), ratio: num(r.ratio, 0, 1, 1), free: r.free === true }];
+    });
+  }
+  if (b.fees !== undefined) { const f = o(b.fees); next.fees = { cafe24: pct(f.cafe24), pg: pct(f.pg) }; }
+  if (b.targets !== undefined) {
+    const t = o(b.targets), pair = (x: unknown, d: [number, number]): [number, number] =>
+      Array.isArray(x) && x.length === 2 ? [num(x[0], 0, 1e4, d[0]), num(x[1], 0, 1e4, d[1])] : d;
+    const c = cur.targets;
+    next.targets = { costRatio: pair(t.costRatio, c.costRatio), activeRate: pair(t.activeRate, c.activeRate), paidRate: pair(t.paidRate, c.paidRate),
+      avgScore: pair(t.avgScore, c.avgScore), revenueMonthly: t.revenueMonthly === null || t.revenueMonthly === "" ? null : (t.revenueMonthly === undefined ? c.revenueMonthly : num(t.revenueMonthly, 0, 1e11, 0)) };
+  }
+  if (b.awsHistory !== undefined) {
+    next.awsHistory = Object.fromEntries(Object.entries(o(b.awsHistory)).filter(([m]) => /^\d{4}-\d{2}$/.test(m)).slice(0, 36).map(([m, items]) => [m,
+      Object.fromEntries(Object.entries(o(items)).slice(0, 30).map(([k, v]) => { const it = o(v); return [txt(k, 60), { amount: num(it.amount, 0, 1e10, 0), currency: it.currency === "KRW" ? "KRW" : "USD" }]; }))]));
+  }
+  if (Array.isArray(b.alerts)) next.alerts = b.alerts.slice(0, 20).map((x) => { const a = o(x); return { situation: txt(a.situation, 100), on: a.on === true, who: txt(a.who, 60), how: txt(a.how, 30) }; });
+  if (Array.isArray(b.downloads)) next.downloads = b.downloads.slice(0, 20).map((x) => { const d = o(x); return { file: txt(d.file, 40), on: d.on === true, columns: txt(d.columns, 300), format: txt(d.format, 20), fullEmail: d.fullEmail === true, cycle: txt(d.cycle, 20) }; });
   await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
     [SETTINGS_KEY, JSON.stringify(next)]);
   return next;

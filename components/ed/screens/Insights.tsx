@@ -4,7 +4,9 @@
 //   비용: Vercel 자동 + 관리자가 넣는 고정비(AWS 등) / 매출: 판매 이용권 × 관리자가 넣는 플랜 가격
 //   계산은 lib/platform-calc.ts 한 곳 — 숫자 옆 「?」에 어떻게 셌는지 적는다
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { compute, type Calc, type CostData, type FixedCost, type Settings, type WebProj } from "@/lib/platform-calc";
+import { compute, type Calc, type CostData, type FixedCost, type PriceRow, type Settings, type Targets, type WebProj } from "@/lib/platform-calc";
+import { readXlsx } from "@/lib/ed/xlsx-read";
+import { importRequestForm, type ImportResult } from "@/lib/ed/insight-import";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
 import { api, Modal, useToast } from "../ui";
 
@@ -61,7 +63,7 @@ export default function Insights() {
     );
   }
   const C = calc, R = C.revenue, K = C.cost;
-  const needPrices = R.unpriced.length > 0 || Object.keys(ins.settings.prices).length === 0;
+  const needPrices = R.unpriced.length > 0 || (Object.keys(ins.settings.prices).length === 0 && !(ins.settings.priceRows ?? []).length);
   return (
     <div className="ed-page pf in">
       <div className="pf-head">
@@ -77,12 +79,16 @@ export default function Insights() {
       {ins.cost.error && <div className="pf-stale">Vercel 비용을 새로 못 가져왔습니다: {ins.cost.error}</div>}
       {needPrices && <div className="pf-stale">플랜 가격이 비어 있어 매출 · 원가율이 0으로 나옵니다.{ins.admin ? " 「설정」에서 가격을 넣어 주세요." : " 관리자가 가격을 넣으면 계산됩니다."}</div>}
 
-      <div className="in-gauges">
-        <Gauge label="원가율" sub="한 달 비용 ÷ 최근 30일 매출" value={C.gauges.costRatio} max={1.5} fmt={(v) => pct(v)} good="low"
-               empty={needPrices ? "매출 0 — 가격 입력 필요" : "최근 30일 판매 없음"} bands={[0.5, 1]} />
-        <Gauge label="7일 활성 비율" sub={`7일 접속 ${C.active7}명 ÷ 고객 ${C.people}명`} value={C.gauges.activeRate} max={1} fmt={pct} good="high" bands={[0.2, 0.4]} />
-        <Gauge label="유료 비율" sub={`유료 이용 중 ${C.paidUsers}명 ÷ 고객 ${C.people}명`} value={C.gauges.paidRate} max={0.5} fmt={pct} good="high" bands={[0.05, 0.15]} />
-        <Gauge label="평균 활성지수" sub={`30일 안에 들어온 ${C.active30}명 평균`} value={C.gauges.avgScore} max={1} fmt={(v) => String(Math.round(v * 100))} good="high" bands={[0.25, 0.6]} />
+      <div className={`in-gauges${C.gauges.revenueTarget !== null ? " five" : ""}`}>
+        {C.gauges.revenueTarget !== null && (
+          <Gauge label="이번 달 목표 매출" sub={`${wonS(R.month)} ÷ 목표 ${wonS(R.target ?? 0)} · 이대로면 ${wonS(R.pace)}`} value={C.gauges.revenueTarget} max={1.2} fmt={pct} good="high"
+                 bands={[(R.day / R.dim) * 0.8, R.day / R.dim]} />
+        )}
+        <Gauge label="원가율" sub="한 달 비용 ÷ 최근 30일 매출" value={C.gauges.costRatio} max={Math.max(1.5, C.targets.costRatio[1] * 1.5)} fmt={(v) => pct(v)} good="low"
+               empty={needPrices ? "매출 0 — 가격 입력 필요" : "최근 30일 판매 없음"} bands={[C.targets.costRatio[0], C.targets.costRatio[1]]} />
+        <Gauge label="7일 활성 비율" sub={`7일 접속 ${C.active7}명 ÷ 고객 ${C.people}명`} value={C.gauges.activeRate} max={1} fmt={pct} good="high" bands={[C.targets.activeRate[1], C.targets.activeRate[0]]} />
+        <Gauge label="유료 비율" sub={`유료 이용 중 ${C.paidUsers}명 ÷ 고객 ${C.people}명`} value={C.gauges.paidRate} max={Math.max(0.5, C.targets.paidRate[0] * 2)} fmt={pct} good="high" bands={[C.targets.paidRate[1], C.targets.paidRate[0]]} />
+        <Gauge label="평균 활성지수" sub={`30일 안에 들어온 ${C.active30}명 평균`} value={C.gauges.avgScore} max={1} fmt={(v) => String(Math.round(v * 100))} good="high" bands={[C.targets.avgScore[1] / 100, C.targets.avgScore[0] / 100]} />
       </div>
 
       <div className="in-kpis">
@@ -90,7 +96,7 @@ export default function Insights() {
         <Kpi label="활성 계정당 월 비용" v={won(K.perActive)} how={`한 달 비용 ÷ 30일 안에 들어온 ${C.active30}명`} />
         <Kpi label="유료 계정당 월 비용" v={C.paidUsers ? won(K.perPaid) : "—"} how={`한 달 비용 ÷ 유료 이용 중 ${C.paidUsers}명`} />
         <Kpi label="수업 1회당 비용" v={C.sessions30 ? won(K.perSession) : "—"} how={`한 달 비용 ÷ 최근 30일 수업 ${C.sessions30.toLocaleString()}회`} />
-        <Kpi label="최근 30일 매출 (추정)" v={won(R.r30)} how={`판매 이용권 ${R.sales30}건 × 플랜 가격`} />
+        <Kpi label="최근 30일 매출 (추정)" v={won(R.r30)} how={`판매 이용권 ${R.sales30}건 × 가격표${R.estimated ? ` (학생 수 추정 ${R.estimated}건)` : ""}${R.feeRate ? ` − 수수료 ${(R.feeRate * 100).toFixed(1)}%` : ""}`} />
         <Kpi label="다음 30일 예상 매출" v={`${wonS(R.forecastLow)} ~ ${wonS(R.forecastHigh)}`} how={`신규 ${won(R.fNew)} + 갱신 ${won(R.fRenew)} (아래 「예상 매출」)`} tone={R.forecast >= K.month ? "good" : "bad"} />
       </div>
 
@@ -173,7 +179,8 @@ export default function Insights() {
         </section>
       </div>
       <p className="pf-note">내부 계정(플랫폼 현황에서 정한 우리 팀 · 테스트)은 모든 계산에서 뺍니다. 돈은 원 기준이고 Vercel 은 설정 환율로 바꿉니다.</p>
-      {setOpen && raw && <SettingsModal ins={ins} raw={raw} web={web} onClose={() => setSetOpen(false)} onSaved={(s) => { setIns({ ...ins, settings: s }); show("저장했습니다 — 다시 계산했습니다"); }} />}
+      {setOpen && raw && <SettingsModal ins={ins} raw={raw} web={web} onClose={() => setSetOpen(false)}
+        onSaved={(s, reload) => { setIns({ ...ins, settings: s }); show("저장했습니다 — 다시 계산했습니다"); if (reload) void load(); }} />}
       {toast}
     </div>
   );
@@ -242,10 +249,33 @@ function DayBars({ data }: { data: { d: string; v: number }[] }) {
 }
 
 // ── 설정 (관리자) ──────────────────────────────────────────────────
-function SettingsModal({ ins, raw, web, onClose, onSaved }: { ins: Ins; raw: Raw; web: WebProj[]; onClose: () => void; onSaved: (s: Settings) => void }) {
+function SettingsModal({ ins, raw, web, onClose, onSaved }: { ins: Ins; raw: Raw; web: WebProj[]; onClose: () => void; onSaved: (s: Settings, reload?: boolean) => void }) {
   const [s, setS] = useState<Settings>(() => JSON.parse(JSON.stringify(ins.settings)));
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  const [imp, setImp] = useState<ImportResult | null>(null);
+  const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+  const onFile = async (f: File) => {
+    try { setImp(importRequestForm(readXlsx(await f.arrayBuffer()), raw.kits, today)); setMsg(""); }
+    catch (e) { setMsg(e instanceof Error ? e.message : "엑셀을 읽지 못했습니다"); }
+  };
+  const applyImport = async () => {
+    if (!imp) return;
+    setSaving(true);
+    try {
+      const r = await api<{ settings: Settings }>("/api/ed/platform/insights", { method: "PUT", body: imp.settings });
+      // 내부 계정 규칙은 지금 규칙에 더한다(바꾸지 않는다) — 예시 줄에 있던 기존 도메인이 빠지지 않게
+      const cur = raw.internal, u = (a: string[] = [], b: string[] = []) => Array.from(new Set([...a, ...b]));
+      await api("/api/ed/platform/internal", { method: "PUT", body: {
+        domains: u(cur.domains, imp.internal.domains), schools: u(cur.schools, imp.internal.schools),
+        names: u(cur.names, imp.internal.names), prefixes: u(cur.prefixes, imp.internal.prefixes) } });
+      onSaved(r.settings, true); onClose();
+    } catch (e) { setMsg(e instanceof Error ? e.message : "저장하지 못했습니다"); }
+    finally { setSaving(false); }
+  };
+  const T: Targets = { costRatio: [0.5, 1], activeRate: [0.4, 0.2], paidRate: [0.15, 0.05], avgScore: [60, 25], revenueMonthly: null, ...(s.targets ?? {}) };
+  const setT = (patch: Partial<Targets>) => setS({ ...s, targets: { ...T, ...patch } });
+  const setRow = (i: number, patch: Partial<PriceRow>) => setS({ ...s, priceRows: (s.priceRows ?? []).map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   // 가격을 넣을 플랜 — 실제 이용권에 나오는 플랜 이름(무료 제외) + 이미 넣은 것
   const plans = useMemo(() => {
     const m = new Map<string, { n: number; sale: boolean }>();
@@ -275,7 +305,33 @@ function SettingsModal({ ins, raw, web, onClose, onSaved }: { ins: Ins; raw: Raw
     <Modal onClose={onClose} label="운영 분석 설정" width={640}>
       <div className="pf-key in-set">
         <h2>운영 분석 설정</h2>
-        <h3>플랜 가격 <small>판매가(원). 무료권은 빼고 보여 줍니다</small></h3>
+        <div className="in-import">
+          <b>요청서 엑셀로 한 번에 넣기</b>
+          <span>「운영 분석 필요 자료 요청서」를 채운 파일을 올리면 가격표 · 비용 · 콘텐츠 연결 · 목표 · 내부 계정이 채워집니다.</span>
+          <input type="file" accept=".xlsx" aria-label="요청서 엑셀" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void onFile(f); }} />
+          {imp && (
+            <div className="in-imp-res">
+              <ul>{imp.summary.map((t) => <li key={t}>{t}</li>)}</ul>
+              {imp.warnings.length > 0 && <ul className="warn">{imp.warnings.map((t) => <li key={t}>{t}</li>)}</ul>}
+              <button type="button" className="ed-btn pri" disabled={saving} onClick={() => void applyImport()}>{saving ? "넣는 중" : "이대로 넣기"}</button>
+            </div>
+          )}
+        </div>
+        {(s.priceRows ?? []).length > 0 && (
+          <>
+            <h3>가격표 <small>기간 × 학생 수 · 판매가(원) · 매출로 볼 비율</small></h3>
+            {(s.priceRows ?? []).map((r, i) => (
+              <label key={`${r.name}${i}`} className="in-row"><span>{r.name}{r.free ? <small>무료</small> : null}</span>
+                <input className="ed-input" type="number" min={0} value={r.price} onChange={(e) => setRow(i, { price: Number(e.target.value) || 0 })} /><em>원</em></label>
+            ))}
+            <div className="in-row"><span>수수료 (카페24 · 결제, %)</span>
+              <div className="in-pair">
+                <input className="ed-input" type="number" min={0} step={0.1} value={s.fees?.cafe24 ?? ""} placeholder="카페24" onChange={(e) => setS({ ...s, fees: { cafe24: e.target.value === "" ? null : Number(e.target.value), pg: s.fees?.pg ?? null } })} />
+                <input className="ed-input" type="number" min={0} step={0.1} value={s.fees?.pg ?? ""} placeholder="결제" onChange={(e) => setS({ ...s, fees: { cafe24: s.fees?.cafe24 ?? null, pg: e.target.value === "" ? null : Number(e.target.value) } })} />
+              </div><em>%</em></div>
+          </>
+        )}
+        <h3>플랜 이름별 가격 <small>가격표에 없는 플랜만 (판매가 · 원)</small></h3>
         {plans.map(([plan, info]) => (
           <label key={plan} className="in-row"><span>{plan || "키트 구매 (플랜 없음)"} <small>이용권 {info.n}개</small></span>
             <input className="ed-input" type="number" min={0} inputMode="numeric" value={s.prices[plan] ?? ""} placeholder="0"
@@ -300,11 +356,23 @@ function SettingsModal({ ins, raw, web, onClose, onSaved }: { ins: Ins; raw: Raw
         <label className="in-row"><span>환율 (1 USD)</span>
           <input className="ed-input" type="number" min={100} value={s.fx} onChange={(e) => setS({ ...s, fx: Number(e.target.value) || 1400 })} /><em>원</em></label>
 
+        <h3>목표 · 기준 <small>게이지 색 기준 (좋음 / 나쁨)</small></h3>
+        {([["costRatio", "원가율 (%, 낮을수록 좋음)", 100], ["activeRate", "7일 활성 비율 (%)", 100], ["paidRate", "유료 비율 (%)", 100], ["avgScore", "평균 활성지수 (점)", 1]] as const).map(([k, label, mul]) => (
+          <div key={k} className="in-row"><span>{label}</span>
+            <div className="in-pair">
+              <input className="ed-input" type="number" value={Math.round(T[k][0] * mul * 10) / 10} aria-label={`${label} 좋음`} onChange={(e) => setT({ [k]: [Number(e.target.value) / mul, T[k][1]] } as Partial<Targets>)} />
+              <input className="ed-input" type="number" value={Math.round(T[k][1] * mul * 10) / 10} aria-label={`${label} 나쁨`} onChange={(e) => setT({ [k]: [T[k][0], Number(e.target.value) / mul] } as Partial<Targets>)} />
+            </div><em /></div>
+        ))}
+        <label className="in-row"><span>월 매출 목표 (비우면 게이지 없음)</span>
+          <input className="ed-input" type="number" min={0} value={T.revenueMonthly ?? ""} onChange={(e) => setT({ revenueMonthly: e.target.value === "" ? null : Number(e.target.value) })} /><em>원</em></label>
+
         <h3>콘텐츠 연결 <small>Vercel 프로젝트 비용을 어느 키트(콘텐츠) 원가로 볼지</small></h3>
         {projects.map((p) => (
           <label key={p} className="in-row"><span>{p}</span>
-            <select className="ed-input" value={s.contentMap[p]?.[0] ?? ""} onChange={(e) => setS({ ...s, contentMap: { ...s.contentMap, [p]: e.target.value ? [Number(e.target.value)] : [] } })}>
+            <select className="ed-input" value={s.contentMap[p]?.[0] ?? ""} onChange={(e) => setS({ ...s, contentMap: { ...s.contentMap, [p]: e.target.value !== "" ? [Number(e.target.value)] : [] } })}>
               <option value="">연결 안 함 (웹 콘텐츠로 따로)</option>
+              <option value="0">공통 (플랫폼 전체 공통비로 나눔)</option>
               {kits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
             </select></label>
         ))}

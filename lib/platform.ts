@@ -120,23 +120,32 @@ const INTERNAL_CONFIG = "platform_internal";
 export async function getInternal(): Promise<PfInternal> {
   const r = await queryOne<{ value: Partial<PfInternal> }>(`SELECT value FROM config WHERE key = $1`, [INTERNAL_CONFIG]);
   const v = r?.value;
-  return v ? { domains: Array.isArray(v.domains) ? v.domains : [], ids: Array.isArray(v.ids) ? v.ids : [] } : DEFAULT_INTERNAL;
+  if (!v) return DEFAULT_INTERNAL;
+  const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+  return { domains: arr(v.domains), ids: arr(v.ids), schools: arr(v.schools), names: arr(v.names), prefixes: arr(v.prefixes), keepIds: arr(v.keepIds) };
 }
 /** 관리자 — 도메인 목록을 통째로 바꾸거나, 한 사람을 넣고 뺀다 */
 export async function setInternal(s: SessionUser, body: unknown): Promise<PfInternal> {
   if (!isAdmin(s) || viaClaude(s)) throw new PfError("내부 계정은 관리자가 정합니다.", 403);
   const b = obj(body), cur = await getInternal();
   let { domains, ids } = cur;
+  let keepIds = cur.keepIds ?? [];
+  const list = (x: unknown, max: number) => Array.from(new Set((x as unknown[]).map((v) => String(v).trim().slice(0, 60)).filter(Boolean))).slice(0, max);
   if (Array.isArray(b.domains)) {
     domains = Array.from(new Set(b.domains.map((d) => String(d).trim().toLowerCase().replace(/^@/, ""))
       .filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)))).slice(0, 30);
   }
+  const schools = Array.isArray(b.schools) ? list(b.schools, 30) : cur.schools ?? [];
+  const names = Array.isArray(b.names) ? list(b.names, 100) : cur.names ?? [];
+  const prefixes = Array.isArray(b.prefixes) ? list(b.prefixes, 20) : cur.prefixes ?? [];
   if (b.id !== undefined) {
     const id = Number(b.id);
     if (!Number.isInteger(id) || id <= 0) throw new PfError("고객 번호가 이상합니다.");
-    ids = b.internal === true ? Array.from(new Set([...ids, id])) : ids.filter((x) => x !== id);
+    // 내부로: 직접 표시 + 예외에서 뺌 / 고객으로: 직접 표시에서 빼고, 규칙에 걸리면 예외로
+    if (b.internal === true) { ids = Array.from(new Set([...ids, id])); keepIds = keepIds.filter((x) => x !== id); }
+    else { ids = ids.filter((x) => x !== id); keepIds = Array.from(new Set([...keepIds, id])); }
   }
-  const next = { domains, ids: ids.slice(0, 500) };
+  const next: PfInternal = { domains, ids: ids.slice(0, 500), schools, names, prefixes, keepIds: keepIds.slice(0, 500) };
   await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
     [INTERNAL_CONFIG, JSON.stringify(next)]);
   return next;

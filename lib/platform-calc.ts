@@ -11,7 +11,13 @@ const DAY = 86_400_000;
 export interface CostPart { usd: number; byService: Record<string, number>; byProject: Record<string, number>; byDay: Record<string, number> }
 export interface CostData { month?: string; mtd?: CostPart; daysInMonth?: number; dayOfMonth?: number; prevMonth?: string; prev?: CostPart; fetchedAt?: string }
 export interface FixedCost { name: string; amount: number; currency: "KRW" | "USD"; group: "aws" | "other" }
-export interface Settings { fx: number; fixed: FixedCost[]; prices: Record<string, number>; adminGrantIsSale: boolean; renewPct: number; contentMap: Record<string, number[]> }
+export interface PriceRow { group: string; name: string; months: number; capacity: number; price: number; ratio: number; free: boolean }
+export interface Targets { costRatio: [number, number]; activeRate: [number, number]; paidRate: [number, number]; avgScore: [number, number]; revenueMonthly: number | null }
+export interface Settings {
+  fx: number; fixed: FixedCost[]; prices: Record<string, number>; adminGrantIsSale: boolean; renewPct: number; contentMap: Record<string, number[]>;
+  priceRows?: PriceRow[]; fees?: { cafe24: number | null; pg: number | null }; targets?: Targets;
+}
+export const DEFAULT_TARGETS: Targets = { costRatio: [0.5, 1], activeRate: [0.4, 0.2], paidRate: [0.15, 0.05], avgScore: [60, 25], revenueMonthly: null };
 export interface WebProj { name: string; enabled: boolean; v30?: { visitors: number; pageviews: number } }
 export interface CalcInput {
   now: number; users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
@@ -32,7 +38,37 @@ export function isSale(p: PfPass, s: Settings): boolean {
   if (p.source === "purchase") return true;
   return s.adminGrantIsSale && p.source === "admin_grant" && p.kind === "paid";
 }
-export const priceOf = (p: PfPass, s: Settings) => s.prices[p.plan] ?? 0;
+/** 이용권 기간(개월) — 플랜 이름(「12개월권」)이 먼저, 없으면 기간(일) */
+export function monthsOf(p: PfPass): number | null {
+  const m = p.plan.match(/(\d+)\s*개월/);
+  if (m) return Number(m[1]);
+  if (p.durationDays) return Math.max(1, Math.round(p.durationDays / 30));
+  return null;
+}
+/**
+ * 판매가(원, 매출로 볼 몫까지 곱한 값). 가격표(기간 × 학생 수)에서 찾는다:
+ *   같은 기간 줄 중 학생 수가 같거나 바로 위인 줄 — 없으면 가장 큰 줄. 정확히 안 맞으면 est(추정).
+ *   가격표에 없으면 플랜 이름 가격(prices), 그래도 없으면 null(가격 미정).
+ */
+export function priceInfo(p: PfPass, s: Settings): { price: number; est: boolean } | null {
+  const rows = s.priceRows ?? [];
+  if (!p.plan && p.source === "purchase") {
+    const kit = rows.find((r) => r.group === "키트 구매");
+    if (kit) return { price: kit.price * kit.ratio, est: false };
+  }
+  const mo = monthsOf(p);
+  if (mo && rows.length) {
+    const same = rows.filter((r) => r.months === mo && !r.free).sort((a, b) => a.capacity - b.capacity);
+    if (same.length) {
+      const cap = p.capacity ?? 1;
+      const hit = same.find((r) => r.capacity >= cap) ?? same[same.length - 1];
+      return { price: hit.price * hit.ratio, est: hit.capacity !== cap };
+    }
+  }
+  if (p.plan in s.prices) return { price: s.prices[p.plan], est: false };
+  return null;
+}
+export const priceOf = (p: PfPass, s: Settings) => priceInfo(p, s)?.price ?? 0;
 
 export function compute(x: CalcInput) {
   const { now, settings: S } = x;
@@ -78,8 +114,21 @@ export function compute(x: CalcInput) {
   const sales = passes.filter((q) => isSale(q.p, S));
   const in30 = (iso: string | null) => !!iso && now - Date.parse(iso) <= 30 * DAY;
   const sales30 = sales.filter((q) => in30(q.p.grantedAt));
-  const revenue30 = sum(sales30.map((q) => priceOf(q.p, S)));
-  const unpriced = Array.from(new Set(sales.filter((q) => !(q.p.plan in S.prices)).map((q) => q.p.plan)));
+  const feeRate = ((S.fees?.cafe24 ?? 0) + (S.fees?.pg ?? 0)) / 100;
+  const revenue30Gross = sum(sales30.map((q) => priceOf(q.p, S)));
+  const revenue30 = revenue30Gross * (1 - feeRate);
+  const estimated = sales30.filter((q) => priceInfo(q.p, S)?.est).length;
+  const unpriced = Array.from(new Set(sales.filter((q) => !priceInfo(q.p, S)).map((q) => q.p.plan)));
+  const adminPaid = passes.filter((q) => q.p.source === "admin_grant" && q.p.kind === "paid").length;
+  // 이번 달(서울) 매출 · 목표
+  const monthStart = `${seoulDate(now).slice(0, 7)}-01`;
+  const salesMonth = sales.filter((q) => q.p.grantedAt && seoulDate(q.p.grantedAt) >= monthStart);
+  const revenueMonth = sum(salesMonth.map((q) => priceOf(q.p, S))) * (1 - feeRate);
+  const day = Number(seoulDate(now).slice(8, 10));
+  const dim = new Date(Date.UTC(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), 0)).getUTCDate();
+  const T = { ...DEFAULT_TARGETS, ...(S.targets ?? {}) };
+  const target = T.revenueMonthly;
+  const pace = day ? (revenueMonth / day) * dim : 0;
   // 월 반복 매출 환산: 기간이 있는 이용 중 판매권은 가격 × 30 / 기간
   const mrr = sum(sales.filter((q) => passLive(q.s) && (q.p.durationDays ?? 0) > 0).map((q) => priceOf(q.p, S) * 30 / (q.p.durationDays as number)));
   // 다음 30일 예상: ① 신규 = 최근 4주 하루 평균 가입 × 30 × 가입→구매 비율 × 평균 판매가
@@ -89,10 +138,10 @@ export function compute(x: CalcInput) {
   const prices90 = sales.filter((q) => q.p.grantedAt && now - Date.parse(q.p.grantedAt) <= 90 * DAY).map((q) => priceOf(q.p, S)).filter((v) => v > 0);
   const avgPrice = mean(prices90);
   const signupsPerDay = mean(x.daily.slice(-28).map((d) => d.signups));
-  const fNew = signupsPerDay * 30 * conv * avgPrice;
+  const fNew = signupsPerDay * 30 * conv * avgPrice * (1 - feeRate);
   // ② 갱신 = 30일 안에 끝나는 판매권 × 갱신 비율 × 가격
   const ending = sales.filter((q) => passLive(q.s) && q.p.expiresAt && Date.parse(q.p.expiresAt) - now <= 30 * DAY);
-  const fRenew = sum(ending.map((q) => priceOf(q.p, S))) * (S.renewPct / 100);
+  const fRenew = sum(ending.map((q) => priceOf(q.p, S))) * (S.renewPct / 100) * (1 - feeRate);
   const forecast = fNew + fRenew;
   // 범위: 최근 4주 주별 가입 흔들림만큼
   const weeks = [0, 1, 2, 3].map((w) => sum(x.daily.slice(-(w + 1) * 7, w ? -w * 7 : undefined).map((d) => d.signups)));
@@ -110,7 +159,9 @@ export function compute(x: CalcInput) {
   const webByName = new Map(x.web.map((w) => [w.name, w]));
   for (const [proj, usd] of Object.entries(projSource)) {
     const krw = usd * projScale * fx;
-    const kitsFor = (S.contentMap[proj] ?? []).filter((id) => kitById.has(id));
+    const map = S.contentMap[proj] ?? [];
+    if (map.includes(0)) continue; // 「공통」 — 공통비로 나눈다
+    const kitsFor = map.filter((id) => kitById.has(id));
     if (kitsFor.length) {
       directTotal += krw;
       for (const id of kitsFor) direct.set(id, (direct.get(id) ?? 0) + krw / kitsFor.length);
@@ -167,19 +218,22 @@ export function compute(x: CalcInput) {
   if (soonStart.length) anomalies.push({ level: "info", kind: "account", title: `3일 안에 시작 기한이 끝나는 무료권 ${soonStart.length}개`, detail: "시작 안내 연락 대상" });
   if (x.quality && x.quality.longSessions > 0) anomalies.push({ level: "info", kind: "data", title: `종료를 안 누른 수업 ${x.quality.longSessions}회`, detail: `수업 시간 계산은 3시간까지만 셉니다 (중간값 ${x.quality.medianMinutes ?? "—"}분)` });
   if (unpriced.length) anomalies.push({ level: "info", kind: "data", title: "가격이 안 정해진 판매 플랜이 있습니다", detail: `${unpriced.map((p) => p || "키트 구매(플랜 없음)").join(" · ")} — 설정에서 가격을 넣어야 매출이 계산됩니다` });
+  if (!S.adminGrantIsSale && adminPaid) anomalies.push({ level: "info", kind: "data", title: `관리자가 지급한 유료 이용권 ${adminPaid}개는 매출에 안 들어갑니다`, detail: "실제 판매를 관리자가 넣어 준 것이면 설정에서 「관리자 지급도 매출로 셈」을 켜세요 (주문 현황과 맞춰 보기)" });
   const order = { high: 0, mid: 1, info: 2 };
   anomalies.sort((a, b) => order[a.level] - order[b.level]);
 
   return {
     people: people.length, active7, active30, paidUsers: paidUsers.size, sessions30, minutes30, avgScore,
+    targets: T,
     gauges: {
       costRatio: revenue30 > 0 ? monthCost / revenue30 : null,
+      revenueTarget: target ? revenueMonth / target : null,
       activeRate: people.length ? active7 / people.length : 0,
       paidRate: people.length ? paidUsers.size / people.length : 0,
       avgScore: avgScore / 100,
     },
     cost: { month: monthCost, vercelKRW, fixedKRW, awsKRW, basis: costBasis, parts: costParts, perActive, perPaid, perSession, perUser, mtdUSD: c?.mtd?.usd ?? 0, projUSD: vercelProjUSD, prevUSD: vercelPrevUSD, byDay: c?.mtd?.byDay ?? {} },
-    revenue: { r30: revenue30, mrr, forecast, forecastLow, forecastHigh, fNew, fRenew, conv, avgPrice, signupsPerDay, ending: ending.length, unpriced, profit: forecast - monthCost, sales30: sales30.length },
+    revenue: { r30: revenue30, r30Gross: revenue30Gross, feeRate, estimated, adminPaid, month: revenueMonth, target, pace, day, dim, mrr, forecast, forecastLow, forecastHigh, fNew, fRenew, conv, avgPrice, signupsPerDay, ending: ending.length, unpriced, profit: forecast - monthCost, sales30: sales30.length },
     contents, unmappedProjects, sharedKRW: shared, ownKRW,
     anomalies,
     seoulToday: seoulDate(now),

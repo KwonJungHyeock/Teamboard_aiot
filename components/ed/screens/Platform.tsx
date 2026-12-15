@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  LOGIN_METHODS, PASS_STATE_LABEL, TIER_LABEL, classScore, classTier, inLast7, isInternal, isPaid, levelLabel, passLive, passState,
+  LOGIN_METHODS, PASS_STATE_LABEL, TIER_LABEL, classScore, classTier, inLast7, internalReason, isInternal, isPaid, levelLabel, passLive, passState,
   sourceLabel, summarize, typeLabel, userScore, userTier,
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
@@ -488,8 +488,9 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
   const ps = (passByUser.get(u.id) ?? []).map((p) => ({ p, s: passState(p, now) }));
   const cls = v.classes.filter((c) => c.teacherId === u.id).map((c) => ({ c, s: classScore(c, now) }));
   const cs = v.consults[u.id] ?? [];
-  const internal = isInternal(u, v.internal);
-  const byDomain = internal && !v.internal.ids.includes(u.id);
+  const reason = internalReason(u, v.internal);
+  const internal = reason !== null;
+  const locked = reason === "플랫폼 관리자";
   const mark = async () => {
     try { await api("/api/ed/platform/internal", { method: "PUT", body: { id: u.id, internal: !internal } }); onChanged(); }
     catch (e) { window.alert(e instanceof Error ? e.message : "바꾸지 못했습니다"); }
@@ -510,9 +511,9 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
           <dt>수업</dt><dd>7일 {u.s7} · 14일 {u.s14} · 30일 {u.s30} · 전체 {u.sAll}회{u.lastSessionAt && ` (마지막 ${ago(u.lastSessionAt, now)})`}</dd>
           <dt>마케팅 동의</dt><dd>{u.marketing ? "동의" : "안 함"}</dd>
           {u.suspendedAt && <><dt>정지</dt><dd>{ymd(u.suspendedAt)}</dd></>}
-          {internal && <><dt>구분</dt><dd>내부 계정{byDomain ? " (이메일 도메인)" : ""} — 고객 숫자에서 뺍니다</dd></>}
+          {internal && <><dt>구분</dt><dd>내부 계정 ({reason}) — 고객 숫자에서 뺍니다</dd></>}
         </dl>
-        {v.me.admin && !byDomain && (
+        {v.me.admin && !locked && (
           <button type="button" className="ed-btn sm pf-mark" onClick={() => void mark()}>{internal ? "고객으로 되돌리기" : "내부 계정으로 표시 (우리 팀 · 테스트)"}</button>
         )}
         <h3>이용권 <small>{ps.length}</small></h3>
@@ -580,30 +581,49 @@ function KeyModal({ v, onClose, onMade }: { v: View; onClose: () => void; onMade
 
 // ── 내부 계정 (관리자) ─────────────────────────────────────────────
 function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; onSaved: () => void }) {
-  const [text, setText] = useState(v.internal.domains.join(", "));
+  const I = v.internal;
+  const [f, setF] = useState({
+    domains: I.domains.join(", "), schools: (I.schools ?? []).join(", "), names: (I.names ?? []).join(", "), prefixes: (I.prefixes ?? []).join(", "),
+  });
   const [msg, setMsg] = useState("");
-  const marked = v.users.filter((u) => v.internal.ids.includes(u.id));
+  const split = (t: string) => t.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean);
+  const draft: PfInternal = { ...I, domains: split(f.domains).map((d) => d.toLowerCase().replace(/^@/, "")), schools: split(f.schools), names: split(f.names), prefixes: split(f.prefixes) };
+  const hit = v.users.filter((u) => !u.deletedAt && isInternal(u, draft)).length;
+  const marked = v.users.filter((u) => I.ids.includes(u.id));
+  const kept = v.users.filter((u) => (I.keepIds ?? []).includes(u.id));
   const save = async () => {
     try {
-      await api("/api/ed/platform/internal", { method: "PUT", body: { domains: text.split(/[,\s]+/).filter(Boolean) } });
+      await api("/api/ed/platform/internal", { method: "PUT", body: { domains: draft.domains, schools: draft.schools, names: draft.names, prefixes: draft.prefixes } });
       onSaved(); onClose();
     } catch (e) { setMsg(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
-  const unmark = async (id: number) => {
-    try { await api("/api/ed/platform/internal", { method: "PUT", body: { id, internal: false } }); onSaved(); }
+  const toggle = async (id: number, internal: boolean) => {
+    try { await api("/api/ed/platform/internal", { method: "PUT", body: { id, internal } }); onSaved(); }
     catch (e) { setMsg(e instanceof Error ? e.message : "바꾸지 못했습니다"); }
   };
+  const field = (k: keyof typeof f, label: string, ph: string) => (
+    <label className="ed-field"><span>{label}</span>
+      <input className="ed-input" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={ph} /></label>
+  );
   return (
-    <Modal onClose={onClose} label="내부 계정">
+    <Modal onClose={onClose} label="내부 계정" width={600}>
       <div className="pf-key">
         <h2>내부 계정</h2>
-        <p>우리 팀 · 테스트 계정은 고객 숫자 · 목록에서 뺍니다(화면 위 「내부 계정 빼기」를 끄면 다시 보입니다).</p>
-        <label className="ed-field"><span>이 이메일 도메인은 모두 내부 계정 (쉼표로 여러 개)</span>
-          <input className="ed-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="robodyne.co.kr" /></label>
-        <p className="st">한 사람씩은 고객 정보 서랍의 「내부 계정으로 표시」로 넣습니다. 지금 {marked.length}명.</p>
+        <p>우리 팀 · 테스트 계정은 고객 숫자 · 목록에서 뺍니다(화면 위 「내부 계정 빼기」를 끄면 다시 보입니다). 쉼표로 여러 개.</p>
+        {field("domains", "이메일 도메인", "robodyne.co.kr, edulab.io")}
+        {field("schools", "테스트 학교 · 기관 (이름에 이 글자가 들어가면)", "로보다인초등학교")}
+        {field("names", "직원 이름 (한글 · 영문 — 영문은 순서 · 철자가 조금 달라도 같은 사람)", "홍길동, Hong Gildong")}
+        {field("prefixes", "테스트 계정 앞글자 (이메일 앞부분 · 이름이 이렇게 시작하면)", "teacher")}
+        <p className="st">이 규칙이면 내부 계정 <b>{hit}명</b> (저장 전 미리 보기)</p>
+        {marked.length > 0 && <p className="st">직접 표시한 내부 계정 {marked.length}명</p>}
         {marked.map((u) => (
           <div key={u.id} className="pf-dr-row"><span><b>{u.name || "(이름 없음)"}</b><small>{u.school || typeLabel(u.accountType)}</small></span>
-            <button type="button" className="ed-btn sm" onClick={() => void unmark(u.id)}>빼기</button></div>
+            <button type="button" className="ed-btn sm" onClick={() => void toggle(u.id, false)}>빼기</button></div>
+        ))}
+        {kept.length > 0 && <p className="st">규칙에 걸리지만 고객으로 둔 계정 {kept.length}명</p>}
+        {kept.map((u) => (
+          <div key={u.id} className="pf-dr-row"><span><b>{u.name || "(이름 없음)"}</b><small>{u.school || typeLabel(u.accountType)}</small></span>
+            <button type="button" className="ed-btn sm" onClick={() => void toggle(u.id, true)}>다시 내부로</button></div>
         ))}
         <button type="button" className="ed-btn pri" onClick={() => void save()}>저장</button>
         {msg && <p className="st">{msg}</p>}
