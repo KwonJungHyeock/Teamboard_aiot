@@ -15,7 +15,7 @@ export default async function V3Report({ searchParams }: { searchParams: { m?: s
   const live = await getLiveSession();
   if (!live) redirect("/api/auth/logout?reason=inactive");
   const lead = hasLead(live.user.role) || live.user.adminGrant;
-  let month = /^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.m ?? "") ? searchParams.m! : kstToday().slice(0, 7);
+  let month = /^(\d{4}-(0[1-9]|1[0-2])|W\d{4}-\d{2}-\d{2})$/.test(searchParams.m ?? "") ? searchParams.m! : kstToday().slice(0, 7);
   let tab: "mine" | "team" = searchParams.tab === "team" && lead ? "team" : "mine";
   const rid = Number(searchParams.r);
   if (Number.isInteger(rid) && rid > 0) {
