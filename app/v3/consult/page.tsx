@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getLiveSession } from "@/lib/auth";
 import Consults from "@/components/ed/screens/Consults";
 import "../../ed-consult.css";
+import "../../ed-open.css";
 
 export const dynamic = "force-dynamic";
 
