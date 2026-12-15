@@ -10,17 +10,26 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { jsonError } from "@/lib/api";
 import { isLeadUser } from "@/lib/task-permission";
-import { ReportError } from "@/lib/team-report";
+import { getReportRow, memberMonthly, ReportError } from "@/lib/team-report";
 import { createRow, reorder } from "@/lib/team-report-rows";
 import { queryOne } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/team-reports/:id/pdf — 확정 때 보관한 PDF 를 내려받기(팀원 모두) */
+/**
+ * GET /api/team-reports/:id/pdf      — 확정 때 보관한 PDF 를 내려받기(팀원 모두)
+ * GET /api/team-reports/:id/members  — 그 기간 팀원이 낸 개인 월간 보고(팀장만 · 편집 칸 「팀원 월간 보고」)
+ */
 export async function GET(_request: Request, { params }: { params: { id: string; res: string } }) {
   try {
-    requireSession();
+    const s = requireSession();
+    if (params.res === "members") {
+      if (!isLeadUser(s)) return NextResponse.json({ error: "팀원 월간 보고는 팀장만 봅니다." }, { status: 403 });
+      const r = await getReportRow(Number(params.id) || 0);
+      if (!r) return NextResponse.json({ error: "보고를 찾을 수 없습니다." }, { status: 404 });
+      return NextResponse.json({ reports: await memberMonthly(r.kind, r.period_start) });
+    }
     if (params.res !== "pdf") return new NextResponse(null, { status: 404 });
     const r = await queryOne<{ pdf_path: string | null; title: string }>(`SELECT pdf_path, title FROM team_report WHERE id = $1 AND is_active`, [Number(params.id)]);
     if (!r?.pdf_path) return NextResponse.json({ error: "보관한 PDF 가 없습니다." }, { status: 404 });

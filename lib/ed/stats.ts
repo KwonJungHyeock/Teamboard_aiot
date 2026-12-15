@@ -6,15 +6,15 @@
 //   · 주간 완료     기준일이 든 주까지 8주, 주마다 완료한 건수
 //   · 처리 기간     그 달에 완료한 업무 — 시작일(없으면 만든 날) → 완료일 일수
 //   · 지연 노후도   기준일에 기한이 지난 미완 업무 — 지난 일수 구간
-//   · 가오픈 추이   이 달 1일 ~ 가오픈 사이, 가오픈까지 기한인 업무의 잔여(실제) · 계획(직선) · 지금 속도 예상
+//   · 소진 추이     고른 달 1일 ~ 말일, 그 달에 기한인 업무의 잔여(실제) · 계획(직선) · 지금 속도 예상(2026-12 — 가오픈 추이를 바꿨다)
 //   · 이 달 기한    기한이 그 달인 업무 — 상태별(교차표와 같은 모집단)
+//   · 기한 구분     지금 미완 업무 — 고른 달 이전 · 그 달 · 이후 · 기한 없음
 //   · 담당자 부하   지금 미완 업무 — 지남 · 진행 · 검토 · 시작 전
 //   · 기한 준수율   그 달에 완료한 업무 중 기한이 있는 것 — 기한 안(완료일 ≤ 기한) / 늦음. 사람별로도
 // 기준일: 고른 달이 이번 달이면 오늘, 지난 달이면 그 달 말일, 앞 달이면 그 달 1일.
 import { query } from "../db";
 import { countableSql } from "../progress";
 import { visibleTaskSql } from "../visibility";
-import { getPlatformOpen } from "../platform-config";
 
 export type St4 = "doing" | "review" | "todo" | "done";
 export const ST4: St4[] = ["doing", "review", "todo", "done"];
@@ -25,12 +25,14 @@ export interface StatsData {
   weeks: { label: string; n: number }[];
   cycle: { avg: number | null; median: number | null; buckets: number[] };
   aging: { buckets: number[]; max: number };
+  /** 그 달 기한 업무 소진 — x 0 = 1일 … days = 말일. remaining 은 기준일까지만 */
   burn: {
-    start: string; open: string; days: number; todayIdx: number; scope: number;
-    remaining: number[]; rate: number; need: number; projected: number; past: boolean;
+    start: string; end: string; days: number; todayIdx: number; scope: number;
+    remaining: number[]; rate: number; need: number; projected: number; past: boolean; future: boolean;
   };
   monthDue: Record<St4, number>;
-  launch: { before: number; after: number; none: number; done: number };
+  /** 지금 미완 업무의 기한 — 고른 달 이전 · 그 달 · 이후 · 없음 */
+  dueSplit: { before: number; inMonth: number; after: number; none: number };
   cross: { cat: { id: number; label: string; v: number[] }[]; who: { id: number; label: string; v: number[] }[] };
   load: { name: string; v: number[] }[];
   /** 그 달 완료 · 기한 있는 업무의 기한 준수 — on 기한 안 · late 늦음 */
@@ -55,7 +57,7 @@ const monday = (iso: string) => { const w = new Date(`${iso}T00:00:00Z`).getUTCD
 const norm = (s: string): St4 => (s === "doing" || s === "review" || s === "done" ? s : "todo");
 
 export async function getStats(viewerId: number, month: string, today: string): Promise<StatsData> {
-  const [rows, people, areas, { openAt }] = await Promise.all([
+  const [rows, people, areas] = await Promise.all([
     query<Row>(
       `SELECT t.id, t.status, t.due_date::text AS due,
               ((t.completed_at AT TIME ZONE 'Asia/Seoul')::date)::text AS done_on,
@@ -65,7 +67,6 @@ export async function getStats(viewerId: number, month: string, today: string): 
         WHERE ${countableSql("t")} AND t.parent_task_id IS NULL AND ${visibleTaskSql("$1")}`, [viewerId]),
     query<{ id: number; name: string }>(`SELECT id, display_name AS name FROM actor WHERE type = 'human' AND is_active ORDER BY id`),
     query<{ id: number; name: string }>(`SELECT id, name FROM area WHERE is_active ORDER BY sort_order, id`),
-    getPlatformOpen(),
   ]);
   const curMonth = today.slice(0, 7);
   const live = month === curMonth;
@@ -109,21 +110,18 @@ export async function getStats(viewerId: number, month: string, today: string): 
     max: late.length ? Math.max(...late) : 0,
   };
 
-  // ── 가오픈 잔여 추이 ────────────────────────────────────
-  const open = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(openAt));
-  const past = today > open;
-  const anchor = past ? addDays(open, -1) : today;
-  const start = `${anchor.slice(0, 7)}-01`;
-  const days = Math.max(1, diff(open, start));
-  const todayIdx = Math.min(days, Math.max(0, diff(today, start)));
-  const scopeRows = rows.filter((r) => r.due && r.due <= open && !(isDone(r) && r.done_on && r.done_on < start));
+  // ── 이 달 기한 업무 소진 추이 ────────────────────────────
+  // 대상: 기한이 그 달인 업무 중 그 달 1일 전에 이미 끝낸 것을 뺀 것. 날마다 「그날까지 안 끝난 수」.
+  const days = diff(mEnd, mStart);
+  const todayIdx = Math.min(days, Math.max(0, diff(ref, mStart)));
+  const scopeRows = rows.filter((r) => r.due && r.due >= mStart && r.due <= mEnd && !(isDone(r) && r.done_on && r.done_on < mStart));
   const scope = scopeRows.length;
-  const remaining = Array.from({ length: todayIdx + 1 }, (_, d) => scope - scopeRows.filter((r) => doneBy(r, addDays(start, d))).length);
+  const remaining = Array.from({ length: todayIdx + 1 }, (_, d) => scope - scopeRows.filter((r) => doneBy(r, addDays(mStart, d))).length);
   const doneInWin = scope - remaining[todayIdx];
   const rate = todayIdx > 0 ? doneInWin / todayIdx : 0;
   const left = days - todayIdx;
   const burn = {
-    start, open, days, todayIdx, scope, remaining, past,
+    start: mStart, end: mEnd, days, todayIdx, scope, remaining, past: month < curMonth, future: month > curMonth,
     rate: +rate.toFixed(2), need: left > 0 ? +(remaining[todayIdx] / left).toFixed(2) : 0,
     projected: Math.max(0, Math.round(remaining[todayIdx] - rate * left)),
   };
@@ -137,13 +135,13 @@ export async function getStats(viewerId: number, month: string, today: string): 
     who: people.map((p) => ({ id: p.id, label: p.name, v: vec(monthRows.filter((r) => r.assignee_id === p.id)) })),
   };
 
-  // ── 가오픈 기준 구분 · 담당자 부하(지금) ────────────────
+  // ── 기한 구분 · 담당자 부하(지금) ───────────────────────
   const openNow = rows.filter((r) => !isDone(r));
-  const launch = {
-    before: openNow.filter((r) => r.due && r.due <= open).length,
-    after: openNow.filter((r) => r.due && r.due > open).length,
+  const dueSplit = {
+    before: openNow.filter((r) => r.due && r.due < mStart).length,
+    inMonth: openNow.filter((r) => r.due && r.due >= mStart && r.due <= mEnd).length,
+    after: openNow.filter((r) => r.due && r.due > mEnd).length,
     none: openNow.filter((r) => !r.due).length,
-    done: rows.filter(isDone).length,
   };
   const load = people.map((p) => {
     const xs = openNow.filter((r) => r.assignee_id === p.id);
@@ -157,7 +155,7 @@ export async function getStats(viewerId: number, month: string, today: string): 
   const onOf = (xs: Row[]) => ({ on: xs.filter((r) => r.done_on! <= r.due!).length, late: xs.filter((r) => r.done_on! > r.due!).length });
   const onTime = { ...onOf(doneDue), who: people.map((p) => ({ id: p.id, name: p.name, ...onOf(doneDue.filter((r) => r.assignee_id === p.id)) })).filter((x) => x.on + x.late > 0) };
 
-  return { month, today, ref, live, rings, weeks, cycle, aging, burn, monthDue, launch, cross, load, onTime };
+  return { month, today, ref, live, rings, weeks, cycle, aging, burn, monthDue, dueSplit, cross, load, onTime };
 }
 
 /** AI 에게 보내는 것 — 숫자만. 업무 제목 · 사람 이름은 보내지 않는다 */
@@ -169,10 +167,11 @@ export function statsFacts(s: StatsData) {
   const third = Math.max(1, Math.floor(b.todayIdx / 3));
   const doneIn = (a: number, z: number) => (b.remaining[a] ?? b.scope) - (b.remaining[z] ?? b.scope);
   return {
-    가오픈까지_남은_일수: b.days - b.todayIdx, 가오픈_대상_업무: b.scope, 남은_업무: b.remaining[b.todayIdx],
-    하루_완료_속도: b.rate, 필요_속도: b.need, 지금_속도면_가오픈때_남음: b.projected,
+    기준: b.past ? "지난 달(끝남)" : b.future ? "앞 달(시작 전)" : "이번 달(진행 중)",
+    말일까지_남은_일수: b.days - b.todayIdx, 이달_기한_업무: b.scope, 남은_업무: b.remaining[b.todayIdx],
+    하루_완료_속도: b.rate, 필요_속도: b.need, 지금_속도면_말일에_남음: b.projected,
     구간별_완료: { 앞: doneIn(0, third), 가운데: doneIn(third, third * 2), 최근: doneIn(third * 2, b.todayIdx) },
-    계획_대비_차이: Math.round(b.remaining[b.todayIdx] - b.scope * (1 - b.todayIdx / b.days)),
+    계획_대비_차이: Math.round(b.remaining[b.todayIdx] - b.scope * (1 - b.todayIdx / Math.max(1, b.days))),
     주간_완료_8주: s.weeks.map((w) => w.n), 지연_업무: overAll, 지연_최다_한사람_건수: topOver, 지연_최장_일수: s.aging.max,
     처리기간_평균일: s.cycle.avg, 이달_기한_상태: s.monthDue, 담당자_수: loads.length, 적정_부하: 8,
     부하_초과_인원: loads.filter((l) => l.total > 8).length,

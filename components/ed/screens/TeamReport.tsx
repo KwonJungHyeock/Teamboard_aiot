@@ -3,7 +3,8 @@
 // 팀 보고 상세 = 발표 화면 (2026-10-30 지시서 PART 3 · 4).
 //   보기: 페이지(1600×900)를 차례로 — ① 목표 ② 한눈에 ③ 종합표 ④ 업무 상세 ⑤ 결정 · 요청 ⑥ 이슈(분기 · 연간) ⑦ 계획
 //   발표: 한 장씩 풀스크린, ← → 로 넘기고 영상 · iframe 은 그 자리에서 재생. 빈 에셋 자리는 숨긴다
-//   편집(팀장 · 작성중): 업무 넣기 · 설명 · 멘트 · 에셋 · 순서 · 결정/요청 · 이슈 · 계획 · 파트 순서
+//   편집(팀장 · 작성중): 업무 넣기 · 설명 · 멘트 · 에셋 · 순서(끌기 또는 ↑↓) · 결정/요청 · 이슈 · 계획 · 파트 순서
+//                       · 팀원 월간 보고 — 팀원이 낸 개인 보고를 한 줄씩 계획 · 결정/요청 · 핵심 멘트로 옮긴다(2026-12)
 //   PDF: 같은 페이지를 이미지로 떠서 16:9 PDF. 확정하면 PDF 를 만들어 보관한다
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,7 +13,7 @@ import { api, useToast } from "../ui";
 import { buildPages, fileUrl, PART_LABEL, statusWord, type Item, type Part, type ReportData } from "../report/Pages";
 import { Fit, pagesToPdf, pdfName, saveBlob, sizeError, uploadReportFile, videoPosters, kindOfFile } from "../report/tools";
 
-type Tab = "setup" | "pick" | "items" | "requests" | "issues" | "plans" | "tidy";
+type Tab = "setup" | "pick" | "items" | "requests" | "issues" | "plans" | "members" | "tidy";
 
 export default function TeamReport({ id }: { id: number }) {
   const router = useRouter();
@@ -99,7 +100,7 @@ export default function TeamReport({ id }: { id: number }) {
   const reopen = async () => { if (window.confirm("확정을 해제할까요? 굳힌 숫자와 보관한 PDF 가 비워지고 다시 작성중이 됩니다.")) await call(`/api/team-reports/${id}`, "PATCH", { status: "draft" }); };
   const remove = async () => { if (window.confirm("이 보고를 지울까요?")) { if (await call(`/api/team-reports/${id}`, "DELETE")) router.push("/v3/reports"); } };
 
-  if (err) return <div className="ed-page"><div className="ed-err">{err}</div><Link href="/v3/reports">보고 목록</Link></div>;
+  if (err) return <div className="ed-page"><div className="ed-err">{err}</div><Link href="/v3/reports">팀 보고 목록</Link></div>;
   if (!d) return <div className="ed-page"><div className="ed-empty">불러오는 중</div></div>;
   const r = d.report;
   const item = d.items.find((i) => i.id === sel) ?? null;
@@ -107,7 +108,7 @@ export default function TeamReport({ id }: { id: number }) {
   return (
     <div className="ed-page trp">
       <div className="trp-top">
-        <Link href="/v3/reports" className="ed-crumb">보고 /</Link>
+        <Link href="/v3/reports" className="ed-crumb">팀 보고 /</Link>
         <h1 className="ed-h1">{r.title}</h1>
         <span className={`trp-st${r.status === "final" ? " final" : ""}`}>{r.status === "final" ? `확정 · ${r.finalizedBy ?? ""}` : "작성중"}</span>
         <button type="button" className="ed-btn pri" onClick={() => setShow(0)}>발표</button>
@@ -155,14 +156,13 @@ export default function TeamReport({ id }: { id: number }) {
 }
 
 // ── 편집 패널 ────────────────────────────────────────────────────
-type Fn = (...a: never[]) => Promise<boolean>;
 function Editor({ d, tab, setTab, item, setSel, row, drop, add, call, toast }: {
   d: ReportData; tab: Tab; setTab: (t: Tab) => void; item: Item | null; setSel: (n: number | null) => void;
   row: (res: string, id: number, b: Record<string, unknown>) => Promise<boolean>; drop: (res: string, id: number) => Promise<boolean>;
   add: (res: string, b: Record<string, unknown>) => Promise<boolean>; call: (u: string, m: string, b?: unknown) => Promise<boolean>; toast: (s: string) => void;
 }) {
   const r = d.report;
-  const TABS: [Tab, string][] = [["setup", "구성"], ["pick", "업무 넣기"], ["items", "항목"], ["requests", "결정·요청"], ...(r.kind !== "month" ? [["issues", "이슈"] as [Tab, string]] : []), ["plans", "계획"], ["tidy", `정리 필요 ${d.agg.tidy.length}`]];
+  const TABS: [Tab, string][] = [["setup", "구성"], ["pick", "업무 넣기"], ["items", "항목"], ["requests", "결정·요청"], ...(r.kind !== "month" ? [["issues", "이슈"] as [Tab, string]] : []), ["plans", "계획"], ["members", "팀원 월간 보고"], ["tidy", `정리 필요 ${d.agg.tidy.length}`]];
   return (
     <aside className="trp-side">
       <div className="ed-chips">{TABS.map(([k, l]) => <button key={k} type="button" className={`ed-chip${tab === k ? " on" : ""}`} onClick={() => setTab(k)}>{l}</button>)}</div>
@@ -172,6 +172,7 @@ function Editor({ d, tab, setTab, item, setSel, row, drop, add, call, toast }: {
       {tab === "requests" && <Requests d={d} row={row} drop={drop} add={add} />}
       {tab === "issues" && <Issues d={d} row={row} drop={drop} add={add} />}
       {tab === "plans" && <Plans d={d} row={row} drop={drop} add={add} />}
+      {tab === "members" && <Members d={d} add={add} call={call} />}
       {tab === "tidy" && (
         <div className="trp-list">
           <p className="trp-hint">기간 전 업무가 이번에 완료 처리됨 · 실적에서 빠집니다</p>
@@ -239,23 +240,34 @@ function Items({ d, setSel, call }: { d: ReportData; setSel: (n: number) => void
   const [dragId, setDragId] = useState<number | null>(null);
   return (
     <>
-      <p className="trp-hint">끌어서 순서 변경</p>
+      <p className="trp-hint">끌거나 ↑↓ 로 순서 변경</p>
       {d.report.partOrder.map((p) => {
         const xs = d.items.filter((i) => i.task?.part === p).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
         if (!xs.length) return null;
+        const save = (ids: number[]) => {
+          const all = d.report.partOrder.flatMap((pp) => (pp === p ? ids : d.items.filter((i) => i.task?.part === pp).sort((a, b) => a.sortOrder - b.sortOrder).map((i) => i.id)));
+          void call(`/api/team-reports/${d.report.id}/reorder`, "POST", { res: "items", ids: all });
+        };
         const drop = (target: number) => {
           if (dragId === null || dragId === target) return;
           const ids = xs.map((x) => x.id).filter((x) => x !== dragId);
           ids.splice(ids.indexOf(target), 0, dragId);
-          const all = d.report.partOrder.flatMap((pp) => (pp === p ? ids : d.items.filter((i) => i.task?.part === pp).sort((a, b) => a.sortOrder - b.sortOrder).map((i) => i.id)));
-          void call(`/api/team-reports/${d.report.id}/reorder`, "POST", { res: "items", ids: all });
+          save(ids);
+        };
+        /** ↑↓ — 마우스 끌기 없이(터치 · 키보드) */
+        const nudge = (k: number, dir: -1 | 1) => {
+          const ids = xs.map((x) => x.id);
+          [ids[k], ids[k + dir]] = [ids[k + dir], ids[k]];
+          save(ids);
         };
         return (
           <div key={p} className="trp-list"><h3>{PART_LABEL[p as Part]}</h3>
-            {xs.map((i) => (
+            {xs.map((i, k) => (
               <div key={i.id} className={`trp-li${dragId === i.id ? " drag" : ""}`} draggable onDragStart={() => setDragId(i.id)} onDragEnd={() => setDragId(null)}
                    onDragOver={(e) => e.preventDefault()} onDrop={() => drop(i.id)} onClick={() => setSel(i.id)}>
                 <span>⋮⋮</span><span className="t">{i.task?.title}</span><small>{i.assets.length ? `에셋 ${i.assets.length}` : "에셋 없음"}{i.visible ? "" : " · 숨김"}</small>
+                <button type="button" className="x" disabled={k === 0} onClick={(e) => { e.stopPropagation(); nudge(k, -1); }} aria-label="위로">↑</button>
+                <button type="button" className="x" disabled={k === xs.length - 1} onClick={(e) => { e.stopPropagation(); nudge(k, 1); }} aria-label="아래로">↓</button>
               </div>
             ))}
           </div>
@@ -386,4 +398,50 @@ function Plans({ d, row, drop, add }: { d: ReportData; row: (r: string, i: numbe
     </>
   );
 }
-export type { Fn };
+
+/** 팀원 월간 보고 — 그 기간 팀원이 낸 개인 보고. 줄마다 계획 · 결정/요청 · 핵심 멘트로 옮긴다 */
+interface Member { id: number; month: string; actorId: number; name: string; body: string; submittedAt: string | null; read: boolean }
+function Members({ d, add, call }: { d: ReportData; add: (r: string, b: Record<string, unknown>) => Promise<boolean>; call: (u: string, m: string, b?: unknown) => Promise<boolean> }) {
+  const [list, setList] = useState<Member[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    api<{ reports: Member[] }>(`/api/team-reports/${d.report.id}/members`).then((x) => setList(x.reports)).catch((e) => setErr(e instanceof Error ? e.message : "불러오지 못했습니다"));
+  }, [d.report.id]);
+  const clean = (l: string) => l.replace(/^\s*[-*]\s+/, "").trim();
+  const inPlans = (t: string) => d.plans.some((p) => p.body === t);
+  const inReqs = (t: string) => d.requests.some((q) => q.body === t);
+  const inHead = (t: string) => d.report.headline.includes(t);
+  const toHead = (t: string) => {
+    const h = d.report.headline.trim();
+    const next = h ? `${h} ${t}` : t;
+    if (next.length > 400) return;
+    void call(`/api/team-reports/${d.report.id}`, "PATCH", { headline: next });
+  };
+  if (err) return <p className="trp-hint">{err}</p>;
+  if (!list) return <p className="trp-hint">불러오는 중</p>;
+  return (
+    <>
+      <p className="trp-hint">팀원이 낸 개인 월간 보고입니다. 줄 옆 버튼으로 계획 · 결정/요청 · 핵심 멘트에 넣습니다.</p>
+      {!list.length && <p className="trp-hint">이 기간에 낸 팀원 월간 보고가 없습니다.</p>}
+      {list.map((m) => (
+        <div key={m.id} className="trp-asset trp-mem">
+          <div className="trp-row"><b style={{ flex: 1 }}>{m.name}</b><small>{Number(m.month.slice(5))}월{m.read ? " · 확인함" : ""}</small></div>
+          {m.body.split("\n").map((raw, i) => {
+            const l = raw.trim();
+            if (!l || /^#\s/.test(l)) return null;
+            if (/^#{2,}\s/.test(l)) return <small key={i} className="hd">{l.replace(/^#+\s+/, "")}</small>;
+            const t = clean(l).slice(0, 300);
+            return (
+              <div key={i} className="ln">
+                <span className="t">{t}</span>
+                <button type="button" className="ed-btn sm gh" disabled={inPlans(t)} onClick={() => void add("plans", { body: t })}>{inPlans(t) ? "계획 ✓" : "계획"}</button>
+                <button type="button" className="ed-btn sm gh" disabled={inReqs(t)} onClick={() => void add("requests", { kind: "decide", body: t })}>{inReqs(t) ? "요청 ✓" : "요청"}</button>
+                <button type="button" className="ed-btn sm gh" disabled={inHead(t) || d.report.headline.length + t.length > 399} onClick={() => toHead(t)}>{inHead(t) ? "멘트 ✓" : "멘트"}</button>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </>
+  );
+}

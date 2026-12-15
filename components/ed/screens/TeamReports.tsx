@@ -1,14 +1,15 @@
 "use client";
 
-// 「보고」 목록 — 월간 · 분기 · 연간 탭, 기간별 카드(작성중 · 확정 · PDF). 만들기는 팀장.
+// 「팀 보고」 목록 — 월간 · 분기 · 연간 탭, 기간별 카드(작성중 · 확정 · PDF). 만들기는 팀장.
+//   불러오기 실패는 오류로(빈 목록으로 보이지 않게), 빈 화면 안내는 팀장 · 팀원을 나눠 쓴다(2026-12).
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, Seg, useToast } from "../ui";
-import { fileUrl } from "../report/Pages";
 import { todayKst } from "@/lib/ed/core";
 
 type Kind = "month" | "quarter" | "year";
+const KIND_WORD: Record<Kind, string> = { month: "월간", quarter: "분기", year: "연간" };
 interface Row { id: number; kind: Kind; start: string; label: string; title: string; status: "draft" | "final"; pdf: boolean; items: number; updatedAt: string;
   counts: { total: number; done: number; doing: number; todo: number } | null }
 
@@ -17,12 +18,16 @@ export default function TeamReports() {
   const [kind, setKind] = useState<Kind>("month");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [canEdit, setCanEdit] = useState(false);
+  const [err, setErr] = useState("");
   const today = todayKst();
   const [pick, setPick] = useState(today.slice(0, 7));
   const [toast, showToast] = useToast();
   const load = useCallback(async () => {
-    const d = await api<{ reports: Row[]; canEdit: boolean }>(`/api/team-reports?kind=${kind}`).catch(() => null);
-    setRows(d?.reports ?? []); setCanEdit(!!d?.canEdit);
+    setErr("");
+    try {
+      const d = await api<{ reports: Row[]; canEdit: boolean }>(`/api/team-reports?kind=${kind}`);
+      setRows(d.reports ?? []); setCanEdit(!!d.canEdit);
+    } catch (e) { setRows(null); setErr(e instanceof Error ? e.message : "팀 보고를 불러오지 못했습니다"); }
   }, [kind]);
   useEffect(() => { void load(); }, [load]);
 
@@ -40,7 +45,7 @@ export default function TeamReports() {
   return (
     <div className="ed-page trp">
       <div className="trp-top">
-        <h1 className="ed-h1">보고</h1>
+        <h1 className="ed-h1">팀 보고</h1>
         <Seg value={kind} onChange={setK} options={[{ v: "month", label: "월간" }, { v: "quarter", label: "분기" }, { v: "year", label: "연간" }]} />
       </div>
       {canEdit && (
@@ -55,14 +60,18 @@ export default function TeamReports() {
           <button type="button" className="ed-btn pri" onClick={() => void create()}>보고 만들기</button>
         </div>
       )}
-      {rows === null ? <div className="ed-empty">불러오는 중</div> : rows.length === 0 ? <div className="ed-empty">{canEdit ? "아직 보고가 없습니다" : "아직 보고가 없습니다"}</div> : (
+      {err ? <div className="ed-err trp-err">{err} <button type="button" className="ed-btn sm" onClick={() => void load()}>다시 불러오기</button></div>
+        : rows === null ? <div className="ed-empty">불러오는 중</div>
+        : rows.length === 0 ? <div className="ed-empty">{canEdit
+          ? `아직 만든 ${KIND_WORD[kind]} 보고가 없습니다 — 위에서 기간을 고르고 「보고 만들기」를 누르세요.`
+          : `팀장이 아직 ${KIND_WORD[kind]} 보고를 만들지 않았습니다. 만들면 여기에서 볼 수 있습니다.`}</div> : (
         <div className="trp-cards">
           {rows.map((r) => (
             <div key={r.id} className="trp-card">
               <Link href={`/v3/reports/${r.id}`} style={{ color: "inherit", textDecoration: "none", display: "flex", flexDirection: "column", gap: 8 }}>
                 <div className="trp-row"><span className={`trp-st${r.status === "final" ? " final" : ""}`}>{r.status === "final" ? "확정" : "작성중"}</span><small>{r.label}</small></div>
                 <b>{r.title}</b>
-                <div className="n">{r.counts ? <><span>업무 {r.counts.total}</span><span>완료 {r.counts.done}</span></> : <span>작성중</span>}<span>상세 {r.items}건</span></div>
+                <div className="n">{r.counts && <><span>업무 {r.counts.total}</span><span>완료 {r.counts.done}</span></>}<span>상세 {r.items}건</span></div>
               </Link>
               {r.pdf && <a className="ed-btn sm" style={{ alignSelf: "flex-start" }} href={`/api/team-reports/${r.id}/pdf`}>PDF 받기</a>}
             </div>
@@ -73,4 +82,3 @@ export default function TeamReports() {
     </div>
   );
 }
-export { fileUrl };
