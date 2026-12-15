@@ -61,11 +61,13 @@ export const NINE: NineScreen[] = [
   // 2026-12-15 문서(0053) — 노션처럼 쓰는 페이지 · 표
   { n: 22, key: "docs", label: "문서", path: `${V3_BASE}/docs`, prefix: true },
   // 2026-12-15 플랫폼 현황(0054) — 에듀이노 플랫폼(AWS) 고객 · 이용권 · 활성지수
-  { n: 23, key: "platform", label: "플랫폼 데이터", path: `${V3_BASE}/platform` },
+  { n: 23, key: "platform", label: "회원 · 이용", path: `${V3_BASE}/platform` },
   // 2026-12-15 운영 분석 — 원가 · 계정당 비용 · 예상 매출 · 특이사항(플랫폼 현황 + Vercel 비용 계산)
   { n: 24, key: "insights", label: "비용 · 매출 분석", path: `${V3_BASE}/insights` },
   // 2026-12-15 회원 단가 · 가격 분석
-  { n: 25, key: "unit", label: "회원 단가 · 가격", path: `${V3_BASE}/unit` },
+  { n: 25, key: "unit", label: "가격 분석", path: `${V3_BASE}/unit` },
+  // 2026-12-15 요약 — 고객 메뉴 첫 화면(오늘의 팀 미션 · 월 목표 · 오늘 연락할 회원)
+  { n: 26, key: "pulse", label: "요약", path: `${V3_BASE}/pulse` },
 ];
 
 /** 새 화면 스위치 자리. **스위치가 꺼져 있어도** 관리자에게는 열린다(`app/v3/layout.tsx`) */
@@ -183,11 +185,12 @@ export const MENU: MenuItem[] = [
   { label: "문서", href: `${V3_BASE}/docs`, match: [`${V3_BASE}/docs`] },
   // 고객 — 플랫폼 현황(AWS 고객 데이터) · 고객상담을 한 메뉴로(2026-12-15). 고객상담은 더보기에서 옮겨 왔다
   {
-    label: "고객", href: `${V3_BASE}/platform`, match: [`${V3_BASE}/platform`, `${V3_BASE}/insights`, `${V3_BASE}/unit`, `${V3_BASE}/consult`],
+    label: "고객", href: `${V3_BASE}/pulse`, match: [`${V3_BASE}/pulse`, `${V3_BASE}/platform`, `${V3_BASE}/insights`, `${V3_BASE}/unit`, `${V3_BASE}/consult`],
     tabs: [
-      { label: "플랫폼 데이터", href: `${V3_BASE}/platform`, match: [`${V3_BASE}/platform`] },
+      { label: "요약", href: `${V3_BASE}/pulse`, match: [`${V3_BASE}/pulse`] },
+      { label: "회원 · 이용", href: `${V3_BASE}/platform`, match: [`${V3_BASE}/platform`] },
       { label: "비용 · 매출", href: `${V3_BASE}/insights`, match: [`${V3_BASE}/insights`] },
-      { label: "회원 단가 · 가격", href: `${V3_BASE}/unit`, match: [`${V3_BASE}/unit`] },
+      { label: "가격 분석", href: `${V3_BASE}/unit`, match: [`${V3_BASE}/unit`] },
       { label: "고객상담", href: `${V3_BASE}/consult`, match: [`${V3_BASE}/consult`] },
     ],
   },

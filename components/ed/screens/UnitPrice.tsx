@@ -7,6 +7,7 @@ import { compute, type CalcInput, type CostData, type Settings, type WebProj } f
 import { computeUnit, costAt, scenario } from "@/lib/platform-unit";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
 import { api } from "../ui";
+import { Glossary } from "../platform-help";
 import { Bars, Chart, Gauge, Split, Term, toneOf } from "../charts";
 
 interface Raw {
@@ -47,10 +48,10 @@ export default function UnitPrice() {
   const [paid, setPaid] = useState(10);
   const [plan, setPlan] = useState(0);
 
-  if (err) return <div className="ed-page pf in"><h1 className="ed-h1">회원 단가 · 가격 분석</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf in"><h1 className="ed-h1">회원 단가 · 가격 분석</h1><div className="ed-empty">계산하는 중</div></div>;
+  if (err) return <div className="ed-page pf in"><h1 className="ed-h1">가격 분석</h1><div className="ed-err">{err}</div></div>;
+  if (!raw || !ins) return <div className="ed-page pf in"><h1 className="ed-h1">가격 분석</h1><div className="ed-empty">계산하는 중</div></div>;
   if (!C || !U) return (
-    <div className="ed-page pf in"><h1 className="ed-h1">회원 단가 · 가격 분석</h1>
+    <div className="ed-page pf in"><h1 className="ed-h1">가격 분석</h1>
       <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>「플랫폼 데이터」에 데이터가 들어오면 계산합니다.</p></div></div>
   );
   const M = U.perMember;
@@ -67,8 +68,11 @@ export default function UnitPrice() {
   return (
     <div className="ed-page pf in">
       <div className="pf-head">
-        <h1 className="ed-h1">회원 단가 · 가격 분석</h1>
-        <span className="pf-when">활성 회원 {nowActive}명 기준(30일 안에 들어온 고객 · 내부 계정 제외) · 한 달</span>
+        <h1 className="ed-h1">가격 분석</h1>
+        <span className="pf-when">활성 회원 {nowActive}명 기준(30일 안에 들어온 회원 · 내부 계정 제외) · 한 달</span>
+        <em className="cx-chip mid pu-adm">관리자용</em>
+        <span className="pf-sp" />
+        <Glossary />
       </div>
       {!pr.length && <div className="pf-stale">가격표가 없어 가격 분석이 비어 있습니다. 「비용 · 매출 분석 → 설정」에서 요청서 엑셀을 올려 주세요.</div>}
 
@@ -83,10 +87,10 @@ export default function UnitPrice() {
       </div>
 
       <div className="in-kpis">
-        <div className="in-kpi"><span><Term term="회원 1명당 월 비용" plain="한 달 서버 · 운영비를 30일 안에 들어온 고객 수로 나눈 값" src="계산" /></span><b>{won(M.total)}</b><small>고정 {won(M.fixed)} + 변동 {won(M.variable)}</small></div>
+        <div className="in-kpi"><span><Term term="회원 1명당 월 비용" plain="한 달 서버 · 운영비를 30일 안에 들어온 회원 수로 나눈 값" src="계산" /></span><b>{won(M.total)}</b><small>고정 {won(M.fixed)} + 변동 {won(M.variable)}</small></div>
         <div className="in-kpi"><span><Term term="1명당 페이지뷰" plain="플랫폼 화면(Vercel) 30일 페이지뷰 ÷ 활성 회원" src="Vercel" /></span><b>{M.pageviews.toFixed(1)}</b><small>방문 {M.visits.toFixed(1)}회</small></div>
         <div className="in-kpi"><span><Term term="1명당 수업" plain="최근 30일 수업 수 ÷ 활성 회원" src="AWS DB" /></span><b>{M.sessions.toFixed(1)}회</b><small>수업 1회당 {won(M.perSession)}</small></div>
-        <div className="in-kpi"><span><Term term="수업한 교사 1명당 시간" plain="최근 30일 수업 시간(한 수업 3시간까지) ÷ 수업을 연 고객" src="AWS DB" /></span><b>{Math.round(M.lessonMinPerTeacher)}분</b><small>30일</small></div>
+        <div className="in-kpi"><span><Term term="수업한 교사 1명당 시간" plain="최근 30일 수업 시간(한 수업 3시간까지) ÷ 수업을 연 회원" src="AWS DB" /></span><b>{Math.round(M.lessonMinPerTeacher)}분</b><small>30일</small></div>
         <div className="in-kpi"><span><Term term="1명당 콘텐츠 소비 원가" plain="키트별 원가(연결된 프로젝트 비용 + 수업 수 비율로 나눈 공통비) 합 ÷ 활성 회원" src="계산" /></span><b>{won(M.contentCost)}</b><small>콘텐츠 원가 기준</small></div>
         <div className="in-kpi"><span><Term term="나가는 데이터 1명당" plain="서버가 밖으로 보낸 양(EC2) ÷ 활성 회원 — 수집 2차에서 들어옵니다" src="수집 2차" /></span><b>—</b><small>수집 2차 후 표시</small></div>
       </div>

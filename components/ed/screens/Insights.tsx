@@ -10,7 +10,8 @@ import { compute, type Calc, type CalcInput, type CostData, type FixedCost, type
 import { readXlsx } from "@/lib/ed/xlsx-read";
 import { importRequestForm, type ImportResult } from "@/lib/ed/insight-import";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
-import { api, Modal, useToast } from "../ui";
+import { api, Modal, Seg, useToast } from "../ui";
+import { Glossary } from "../platform-help";
 
 interface Raw {
   latest: { takenAt: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -33,6 +34,7 @@ export default function Insights() {
   const [err, setErr] = useState("");
   const [setOpen, setSetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sec, setSec] = useState<"sum" | "cost" | "rev" | "fc">("sum");
   const [toast, show] = useToast();
 
   const load = useCallback(async (refresh = false) => {
@@ -76,6 +78,7 @@ export default function Insights() {
         <h1 className="ed-h1">비용 · 매출 분석</h1>
         <span className="pf-when">플랫폼 {kst(raw.latest.takenAt)} 기준{ins.cost.fetchedAt ? ` · Vercel 비용 ${kst(ins.cost.fetchedAt)}` : ""} · 매일 새벽 4시 갱신</span>
         <span className="pf-sp" />
+        <Glossary />
         {ins.admin && <div className="pf-admin">
           <button type="button" className="ed-btn sm" disabled={busy} onClick={() => void load(true)}>{busy ? "가져오는 중" : "비용 새로 가져오기"}</button>
           <button type="button" className="ed-btn sm pri" onClick={() => setSetOpen(true)}>설정 (가격 · 고정비 · 콘텐츠)</button>
@@ -83,8 +86,12 @@ export default function Insights() {
       </div>
       {!ins.cost.configured && <div className="pf-stale">Vercel 토큰이 아직 없어 Vercel 비용이 0으로 계산됩니다. teamboard-aiot 환경변수 VERCEL_ANALYTICS_TOKEN 을 넣어 주세요.</div>}
       {ins.cost.error && <div className="pf-stale">Vercel 비용을 새로 못 가져왔습니다: {ins.cost.error}</div>}
+      <Seg<"sum" | "cost" | "rev" | "fc"> value={sec} onChange={setSec} options={[
+        { v: "sum", label: "요약" }, { v: "cost", label: "비용" }, { v: "rev", label: "매출 · 목표" }, { v: "fc", label: "예측" },
+      ]} />
       {needPrices && <div className="pf-stale">플랜 가격이 비어 있어 매출 · 원가율이 0으로 나옵니다.{ins.admin ? " 「설정」에서 가격을 넣어 주세요." : " 관리자가 가격을 넣으면 계산됩니다."}</div>}
 
+      {sec === "sum" && (<>
       <div className={`in-gauges${C.gauges.revenueTarget !== null ? " five" : ""}`}>
         {C.gauges.revenueTarget !== null && (
           <Gauge label="이번 달 목표 매출" value={Math.min(1, C.gauges.revenueTarget)} display={pct(C.gauges.revenueTarget)}
@@ -94,9 +101,9 @@ export default function Insights() {
         <Gauge label="원가율" value={C.gauges.costRatio === null ? null : C.gauges.costRatio / 1.5} display={C.gauges.costRatio === null ? "—" : pct(C.gauges.costRatio)}
                sub={C.gauges.costRatio === null ? (needPrices ? "매출 0 — 가격 입력 필요" : "최근 30일 판매 없음") : "한 달 비용 ÷ 최근 30일 매출"}
                tone={toneOf(C.gauges.costRatio, C.targets.costRatio[0], C.targets.costRatio[1])} marks={[{ at: C.targets.costRatio[0] / 1.5, label: "목표" }]} />
-        <Gauge label="7일 활성 비율" value={C.gauges.activeRate} display={pct(C.gauges.activeRate)} sub={`7일 접속 ${C.active7}명 ÷ 고객 ${C.people}명`}
+        <Gauge label="7일 활성 비율" value={C.gauges.activeRate} display={pct(C.gauges.activeRate)} sub={`7일 접속 ${C.active7}명 ÷ 회원 ${C.people}명`}
                tone={toneOf(C.gauges.activeRate, C.targets.activeRate[0], C.targets.activeRate[1])} marks={[{ at: C.targets.activeRate[0], label: "목표" }]} />
-        <Gauge label="유료 비율" value={C.gauges.paidRate / 0.5} display={pct(C.gauges.paidRate)} sub={`유료 이용 중 ${C.paidUsers}명 ÷ 고객 ${C.people}명`}
+        <Gauge label="유료 비율" value={C.gauges.paidRate / 0.5} display={pct(C.gauges.paidRate)} sub={`유료 이용 중 ${C.paidUsers}명 ÷ 회원 ${C.people}명`}
                tone={toneOf(C.gauges.paidRate, C.targets.paidRate[0], C.targets.paidRate[1])} marks={[{ at: C.targets.paidRate[0] / 0.5, label: "목표" }]} />
         <Gauge label="평균 활성지수" value={C.gauges.avgScore} display={String(Math.round(C.gauges.avgScore * 100))} sub={`30일 안에 들어온 ${C.active30}명 평균`}
                tone={toneOf(C.gauges.avgScore * 100, C.targets.avgScore[0], C.targets.avgScore[1])} marks={[{ at: C.targets.avgScore[0] / 100, label: "목표" }]} />
@@ -110,8 +117,10 @@ export default function Insights() {
         <Kpi label="최근 30일 매출 (추정)" v={won(R.r30)} how={`판매 이용권 ${R.sales30}건 × 가격표${R.estimated ? ` (학생 수 추정 ${R.estimated}건)` : ""}${R.feeRate ? ` − 수수료 ${(R.feeRate * 100).toFixed(1)}%` : ""}`} />
         <Kpi label="다음 30일 예상 매출" v={`${wonS(R.forecastLow)} ~ ${wonS(R.forecastHigh)}`} how={`신규 ${won(R.fNew)} + 갱신 ${won(R.fRenew)}`} tone={R.forecast >= K.month ? "good" : "bad"} />
       </div>
+      </>)}
 
       <div className="pf-grid">
+        {sec === "rev" && (<>
         <section className="pf-card wide">
           <h2>이번 달 매출 {R.target ? "· 목표" : ""} <small>{R.target ? `목표 ${won(R.target)} · 오늘까지 ${won(R.month)} · 이대로면 월말 ${won(R.pace)}` : "누적 · 월 매출 목표를 정하면 목표선이 생깁니다"}</small></h2>
           <Chart ariaLabel="이번 달 누적 매출" fmt={wonS}
@@ -123,6 +132,8 @@ export default function Insights() {
                  refLine={{ value: K.month, label: `한 달 비용 ${wonS(K.month)}` }} />
         </section>
 
+        </>)}
+        {sec === "cost" && (<>
         <section className="pf-card">
           <h2>비용 구조 <small>한 달 · 고정비 / 변동비</small></h2>
           <Split fmt={wonS} parts={[
@@ -152,6 +163,8 @@ export default function Insights() {
           ) : <div className="ed-empty">이번 달 Vercel 비용 자료가 없습니다</div>}
         </section>
 
+        </>)}
+        {sec === "fc" && (<>
         {U && (
           <section className="pf-card wide">
             <h2>사용량에 따른 비용 예측 <small>활성 회원이 늘면 · 고정비 그대로 + 변동비(활성 1명당 {won(U.base.variablePerActive)}) + 서버 증설(활성 {U.cap.activeLimit.toLocaleString()}명마다 ${U.cap.stepUSD}, 가정)</small></h2>
@@ -173,6 +186,8 @@ export default function Insights() {
           </section>
         )}
 
+        </>)}
+        {sec === "rev" && (<>
         <section className="pf-card">
           <h2>예상 손익 <small>다음 30일</small></h2>
           <div className="in-pl">
@@ -194,6 +209,8 @@ export default function Insights() {
           </div>
         </section>
 
+        </>)}
+        {sec === "sum" && (<>
         <section className="pf-card wide">
           <h2>특이사항 <small>{C.anomalies.length}건 · 자동 감지</small></h2>
           {C.anomalies.length === 0 ? <div className="ed-empty">눈에 띄는 변화가 없습니다</div> : (
@@ -202,14 +219,15 @@ export default function Insights() {
                 <div key={i} className={`in-anom ${a.level}`}>
                   <i>{a.level === "high" ? "!" : a.level === "mid" ? "▲" : "i"}</i>
                   <span><b>{a.title}</b><small>{a.detail}</small></span>
-                  <em>{a.kind === "usage" ? "이용" : a.kind === "cost" ? "비용" : a.kind === "account" ? "고객" : "데이터"}</em>
+                  <em>{a.kind === "usage" ? "이용" : a.kind === "cost" ? "비용" : a.kind === "account" ? "회원" : "데이터"}</em>
                 </div>
               ))}
             </div>
           )}
         </section>
+        </>)}
       </div>
-      <p className="pf-note">내부 계정(플랫폼 현황에서 정한 우리 팀 · 테스트)은 모든 계산에서 뺍니다. 돈은 원 기준이고 Vercel 은 설정 환율로 바꿉니다.</p>
+      <p className="pf-note">내부 계정(회원 · 이용에서 정한 우리 팀 · 테스트)은 모든 계산에서 뺍니다. 돈은 원 기준이고 Vercel 은 설정 환율로 바꿉니다.</p>
       {setOpen && raw && <SettingsModal ins={ins} raw={raw} web={web} onClose={() => setSetOpen(false)}
         onSaved={(s, reload) => { setIns({ ...ins, settings: s }); show("저장했습니다 — 다시 계산했습니다"); if (reload) void load(); }} />}
       {toast}
