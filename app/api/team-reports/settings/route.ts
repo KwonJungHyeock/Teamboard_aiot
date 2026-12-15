@@ -19,7 +19,8 @@ export async function GET() {
 export async function PUT(request: Request) {
   try {
     const s = requireSession();
-    if (!isLeadUser(s)) return NextResponse.json({ error: "팀장만 바꿉니다." }, { status: 403 });
+    if (!isLeadUser(s)) return NextResponse.json({ error: "팀장 또는 관리자만 바꿉니다." }, { status: 403 });
+    if (s.via === "claude") return NextResponse.json({ error: "설정은 Claude 로 바꿀 수 없습니다. 화면에서 하세요." }, { status: 403 });
     const p = await request.json().catch(() => ({}));
     const order = normalizeOrder(p.partOrder);
     await query(`INSERT INTO config (key, value, updated_by, updated_at) VALUES ($1, $2::jsonb, $3, now())
