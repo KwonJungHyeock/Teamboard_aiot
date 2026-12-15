@@ -4,7 +4,7 @@
 //   비용: Vercel 자동 + 관리자가 넣는 고정비(AWS 등) / 매출: 판매 이용권 × 관리자가 넣는 플랜 가격
 //   계산은 lib/platform-calc.ts 한 곳 — 숫자 옆 「?」에 어떻게 셌는지 적는다
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bars, Chart, Gauge, Split, toneOf } from "../charts";
+import { Bars, Chart, Gauge, Num, Split, toneOf } from "../charts";
 import { computeUnit, costAt, type Unit } from "@/lib/platform-unit";
 import { compute, type Calc, type CalcInput, type CostData, type FixedCost, type PriceRow, type Settings, type Targets, type WebProj } from "@/lib/platform-calc";
 import { readXlsx } from "@/lib/ed/xlsx-read";
@@ -238,7 +238,7 @@ export default function Insights() {
 
 // ── 그림 조각 ──────────────────────────────────────────────────────
 const Kpi = ({ label, v, how, tone }: { label: string; v: string; how: string; tone?: "good" | "bad" }) => (
-  <div className={`in-kpi${tone ? ` ${tone}` : ""}`} title={how}><span>{label}</span><b>{v}</b><small>{how}</small></div>
+  <div className={`in-kpi${tone ? ` ${tone}` : ""}`} title={how}><span>{label}</span><b><Num v={v} /></b><small>{how}</small></div>
 );
 const Step = ({ k, v, note, strong }: { k: string; v: string; note?: string; strong?: boolean }) => (
   <div className={`in-step${strong ? " strong" : ""}`}><span>{k}</span><b>{v}</b>{note && <small>{note}</small>}</div>

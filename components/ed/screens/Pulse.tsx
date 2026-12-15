@@ -11,7 +11,7 @@ import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/pl
 import { api, Modal, useToast } from "../ui";
 import { Glossary } from "../platform-help";
 import { RequestUpload } from "../request-upload";
-import { Chart } from "../charts";
+import { Chart, Num, Spark } from "../charts";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -93,7 +93,8 @@ export default function Pulse() {
       <div className="lw-grid">
         <section className="lw w4" aria-label="오늘의 팀 미션">
           <h2>오늘 팀 미션</h2>
-          <div className="lw-big">{P.todayContacts}<small> / {P.mission}명</small></div>
+          <div className="lw-big"><Num v={String(P.todayContacts)} /><small> / {P.mission}명</small></div>
+          <div className="lw-pips" aria-hidden="true">{Array.from({ length: Math.min(P.mission, 20) }, (_, i) => <i key={i} className={i < P.todayContacts ? "on" : ""} style={{ animationDelay: `${i * 60}ms` }} />)}</div>
           <p className="lw-say">{ring >= 1 ? "달성! 내일도 이어 가면 연속 기록이 늘어요." : `${P.mission - P.todayContacts}명 남았어요. 아래 목록에서 결과만 눌러 주세요.`}</p>
           <div className="lw-foot">
             <div className="pu-week" aria-label="최근 7일 미션">
@@ -146,11 +147,12 @@ export default function Pulse() {
 
         {TREND.map((t) => (
           <section key={t.key} className="lw w3 stat">
-            <h2>{t.label}</h2><div className="lw-big">{t.value(C, raw.daily)}</div><small>{t.sub(C)}</small>
+            <h2>{t.label}</h2><div className="lw-big"><Num v={t.value(C, raw.daily)} /></div><small>{t.sub(C)}</small>
+            <Spark values={last30.map((d) => d[t.field])} />
           </section>
         ))}
-        <Link href="/v3/insights" className="lw w6 stat link"><h2>한 달 운영비 <i>↗</i></h2><div className="lw-big">{won(C.cost.month)}</div><small>회원 1명당 {won(C.cost.perActive)}</small></Link>
-        <Link href="/v3/insights" className="lw w6 stat link"><h2>최근 30일 매출 <i>↗</i></h2><div className="lw-big">{won(C.revenue.r30)}</div><small>{C.revenue.r30 ? `원가율 ${Math.round((C.cost.month / C.revenue.r30) * 100)}%` : "확인된 판매 없음"}</small></Link>
+        <Link href="/v3/insights" className="lw w6 stat link"><h2>한 달 운영비 <i>↗</i></h2><div className="lw-big"><Num v={won(C.cost.month)} /></div><small>회원 1명당 {won(C.cost.perActive)}</small></Link>
+        <Link href="/v3/insights" className="lw w6 stat link"><h2>최근 30일 매출 <i>↗</i></h2><div className="lw-big"><Num v={won(C.revenue.r30)} /></div><small>{C.revenue.r30 ? `원가율 ${Math.round((C.cost.month / C.revenue.r30) * 100)}%` : "확인된 판매 없음"}</small></Link>
 
         <section className="lw w12 pu-acts" aria-label="오늘 연락할 회원">
           <h2>오늘 연락할 회원 <small>{P.acts.length}명 · 결과를 누르면 팀 미션에 더해져요{canAct ? "" : " · 보기 전용 계정은 기록할 수 없어요"}</small></h2>

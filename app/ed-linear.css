@@ -2,7 +2,7 @@
    · 위젯 하나 = 질문 하나. 큰 제목, 큰 숫자 하나, 표는 줄 선
    · 무채색 바탕, 색은 상태(좋음/주의/나쁨)와 그래프 선에만
    · 요약은 12칸 격자(.lw), 다른 화면은 기존 조각(pf- · in- · cx-)을 같은 위젯 모양으로 덮는다. 페이지 CSS 중 마지막에 부른다. */
-.ed-page.lin { --lw-bg: #ffffff; --lw-line: #e6e6ea; --lw-head: #6e6e7a; --ink2: #1c1c21; --sub: #55555f; --faint: #6e6e7a; gap: 16px; }
+.ed-page.lin { --lw-bg: #ffffff; --lw-line: #e6e6ea; --lw-head: #6e6e7a; --ink2: #1c1c21; --sub: #55555f; --faint: #6e6e7a; --surface-solid: var(--lw-bg); gap: 16px; }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .ed-page.lin { --lw-bg: #121214; --lw-line: #26262b; --lw-head: #8d8d97; --ink2: #f1f1f3; --sub: #b4b4bd; --faint: #8d8d97; } }
 :root[data-theme="dark"] .ed-page.lin { --lw-bg: #121214; --lw-line: #26262b; --lw-head: #8d8d97; --ink2: #f1f1f3; --sub: #b4b4bd; --faint: #8d8d97; }
 .ed-app:has(.ed-page.lin) { background: #f6f6f7; }
@@ -209,3 +209,44 @@ a.lw.link:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-lin
   .ed-page.lin .pf-card .in-kpi { padding: 10px 0; }
   .ed-page.lin .pf-card .in-kpi + .in-kpi { border-left: 0; border-top: 1px solid var(--lw-line); }
 }
+
+/* ── 세부 효과 ──────────────────────────────────────────────────── */
+/* 위젯이 위에서부터 차례로 떠오른다 */
+@media (prefers-reduced-motion: no-preference) {
+  .ed-page.lin :is(.lw, .pf-card, .pf-tile, .in-kpi, .cx-gauge, .pv-chart) { animation: lw-in .55s cubic-bezier(.22, 1, .36, 1) both; }
+  .ed-page.lin .pf-card.pv-top { animation: none; }
+  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(2) { animation-delay: .04s; }
+  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(3) { animation-delay: .08s; }
+  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(4) { animation-delay: .12s; }
+  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(5) { animation-delay: .16s; }
+  .ed-page.lin :is(.lw-grid, .pf-tiles, .in-kpis, .in-gauges, .pf-grid) > :nth-child(n+6) { animation-delay: .2s; }
+  .ed-page.lin .pf-card .in-kpi { animation: none; }
+}
+@keyframes lw-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* 위젯 위에 올리면 살짝 뜬다 */
+.ed-page.lin :is(.lw, .pf-card:not(.pv-top), .pf-tile, .in-kpi, .cx-gauge, .pv-chart) { transition: border-color .2s, box-shadow .25s; }
+.ed-page.lin :is(.lw, .pf-card:not(.pv-top), .pf-tile, .in-kpi, .cx-gauge, .pv-chart):hover { box-shadow: 0 1px 2px rgba(20, 20, 30, .04), 0 12px 28px -18px rgba(20, 20, 30, .28); }
+.ed-page.lin .pf-card .in-kpi:hover { box-shadow: none; }
+:root[data-theme="dark"] .ed-page.lin :is(.lw, .pf-card, .pf-tile, .in-kpi, .cx-gauge, .pv-chart):hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink2) 10%, transparent); }
+
+/* 숫자 위젯 아래 작은 추이선 */
+.lw.stat .cx-spark { margin-top: auto; height: 30px; opacity: .9; }
+.lw.stat > small { margin-bottom: 2px; }
+
+/* 오늘 미션 칸: 연락 1건 = 칩 하나 */
+.lw-pips { display: flex; gap: 5px; flex-wrap: wrap; }
+.lw-pips i { width: 22px; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--ink2) 9%, transparent); }
+.lw-pips i.on { background: var(--green); }
+@media (prefers-reduced-motion: no-preference) { .lw-pips i.on { animation: lw-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; } }
+@keyframes lw-pop { from { transform: scaleX(.2); opacity: 0; } }
+
+/* 게이지: 위젯 안 크기 */
+.ed-page.lin .cx-gauge svg { max-width: 190px; }
+.ed-page.lin .cx-gauge .tk { stroke: color-mix(in srgb, var(--ink2) 10%, transparent); }
+.ed-page.lin .cx-gauge.on .tk.lit { stroke: var(--g); }
+.ed-page.lin .cx-gauge.none .tk.lit { stroke: color-mix(in srgb, var(--ink2) 55%, transparent); }
+.ed-page.lin .cx-gauge.none { --g: var(--lw-head); }
+
+/* 키보드 초점 */
+.ed-page.lin :is(.pf-tile, a.lw, .lw-tabs button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

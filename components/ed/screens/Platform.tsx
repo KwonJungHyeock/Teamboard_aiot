@@ -12,7 +12,7 @@ import {
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 import { api, Drawer, Modal, Seg, useToast } from "../ui";
-import { Chart, Term } from "../charts";
+import { Chart, Num, Term } from "../charts";
 import { GLOSS } from "@/lib/platform-glossary";
 import { Glossary } from "../platform-help";
 
@@ -258,7 +258,7 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
       <div className={`pf-tile link${opt.warn ? " warn" : ""}${opt.pick && trend === opt.pick ? " on" : ""}`} onClick={act} role="button" tabIndex={0}
            aria-pressed={opt.pick ? trend === opt.pick : undefined}
            onKeyDown={(e) => { if (act && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); act(); } }}>
-        <span>{g ? <Term term={label} plain={g.plain} src={g.src} /> : label}{opt.go && <i className="pv-go">↗</i>}</span><b>{n(val)}{opt.d}</b><small>{sub}</small>
+        <span>{g ? <Term term={label} plain={g.plain} src={g.src} /> : label}{opt.go && <i className="pv-go">↗</i>}</span><b><Num v={n(val)} />{opt.d}</b><small>{sub}</small>
       </div>
     );
   };
