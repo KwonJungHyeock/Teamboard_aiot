@@ -175,16 +175,22 @@ export function DocsHome() {
         </div>
       )}
       <h2 className="dc-h2">쓰는 법</h2>
-      <ul className="dc-tips">
-        <li>빈 줄 왼쪽의 <kbd>+</kbd> 나 <kbd>/</kbd> 로 주제(제목) · 표 · 이미지 · 데이터베이스 · 토글 · 강조 상자 · 파일을 넣습니다.</li>
-        <li>사진 · 캡처는 붙여넣거나 끌어다 놓으면 바로 들어갑니다. 그림 모서리를 끌면 크기가 바뀝니다.</li>
-        <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 로 지금 블록을 위아래로 옮깁니다.</li>
-        <li><kbd>#</kbd> 띄어쓰기는 제목, <kbd>-</kbd> 는 목록, <kbd>[]</kbd> 는 할 일, <kbd>&gt;</kbd> 는 인용입니다.</li>
-        <li>글자를 고르면 굵게 · 형광 · 글자 색 · 링크 메뉴가 뜹니다. 쓰는 대로 저장됩니다.</li>
-        <li>페이지 오른쪽 위 <kbd>☆</kbd> 는 즐겨찾기, <kbd>···</kbd> 에서 복제 · 넓게 보기 · 인쇄 · PDF 를 고릅니다.</li>
-        <li>표 페이지에 구글 시트 · 엑셀에서 복사한 칸을 붙여 넣으면 줄이 들어옵니다. CSV 가져오기 · 엑셀 내려받기도 됩니다.</li>
-        <li>노션 · 구글 문서에서 복사한 글은 제목 · 목록 모양 그대로 붙습니다.</li>
-      </ul>
+      <ol className="dc-steps">
+        <li><b>1</b><span><strong>「＋ 빈 페이지」를 누르고 제목을 씁니다.</strong>쓰는 대로 저장돼서 저장 단추가 없습니다.</span></li>
+        <li><b>2</b><span><strong>글 위 도구줄에서 주제 · 표 · 이미지 · 파일을 넣습니다.</strong>사진 · 캡처는 붙여넣거나 끌어다 놓아도 됩니다.</span></li>
+        <li><b>3</b><span><strong>실수하면 「↶ 되돌리기」.</strong>지운 페이지도 왼쪽 아래 휴지통에서 되살릴 수 있습니다.</span></li>
+      </ol>
+      <details className="dc-more-tips">
+        <summary>더 빠르게 쓰는 법</summary>
+        <ul className="dc-tips">
+          <li>빈 줄에서 <kbd>/</kbd> 를 치면 넣을 수 있는 것이 모두 나옵니다. 「/표」처럼 이어 쳐서 찾을 수도 있습니다.</li>
+          <li>글자를 고르면 굵게 · 형광 · 글자 색 · 링크 메뉴가 뜹니다.</li>
+          <li><kbd>#</kbd> 띄어쓰기는 주제, <kbd>-</kbd> 는 목록, <kbd>[]</kbd> 는 할 일입니다.</li>
+          <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 로 지금 줄을 위아래로 옮깁니다.</li>
+          <li>시트 표에 구글 시트 · 엑셀에서 복사한 칸을 붙여 넣으면 줄이 들어옵니다.</li>
+          <li>페이지 오른쪽 위 <kbd>☆</kbd> 는 즐겨찾기, <kbd>···</kbd> 에서 복제 · 넓게 보기 · 인쇄를 고릅니다.</li>
+        </ul>
+      </details>
     </div>
   );
 }

@@ -112,12 +112,45 @@
 .dc-prose p.is-empty::before, .dc-prose h1.is-empty::before, .dc-prose h2.is-empty::before, .dc-prose h3.is-empty::before {
   content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--faint); }
 .dc-loading { color: var(--faint); font-size: 14px; }
-.dc-bubble { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--ink); box-shadow: 0 10px 28px -8px rgba(0,0,0,.45); }
+.dc-bubble { z-index: 20; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--ink); box-shadow: 0 10px 28px -8px rgba(0,0,0,.45); }
 .dc-bubble button { border: 0; cursor: pointer; min-width: 28px; height: 28px; padding: 0 7px; border-radius: 7px; background: none; color: var(--bg); font: inherit; font-size: 12.5px; font-weight: 700; }
 .dc-bubble button:hover { background: color-mix(in srgb, var(--bg) 16%, transparent); }
 .dc-bubble button.on { background: color-mix(in srgb, var(--bg) 26%, transparent); }
 .dc-bubble .sep { width: 1px; height: 18px; margin: 0 3px; background: color-mix(in srgb, var(--bg) 25%, transparent); }
-.dc-tbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 6px 8px; margin-bottom: 6px; border-radius: 10px; background: var(--panel2); font-size: 12px; }
+.dc-tbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 6px 8px; margin-bottom: 6px; border-radius: 10px; background: var(--panel2); font-size: 12px; }
+/* 넣기 도구줄 — 처음 쓰는 사람도 단추만 보고 쓸 수 있게 글자와 함께 */
+.dc-toolwrap { position: sticky; top: 0; z-index: 6; display: flex; flex-direction: column; gap: 6px; margin: 0 -8px 8px; padding: 6px 8px; background: var(--surface); }
+.dc-tools { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 4px; border-radius: 12px; background: var(--panel2); }
+.dc-tools::-webkit-scrollbar { display: none; }
+.dc-tools button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 11px; border: 0; border-radius: 9px; background: transparent; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 650; color: var(--ink); white-space: nowrap; }
+.dc-tools button i { font-style: normal; font-size: 14px; line-height: 1; color: var(--sub); min-width: 14px; text-align: center; }
+.dc-tools button:hover:not(:disabled) { background: var(--surface); box-shadow: var(--elev1); }
+.dc-tools button:active:not(:disabled) { transform: translateY(1px); }
+.dc-tools button.on { background: var(--surface); box-shadow: var(--elev1); color: var(--accent, #2f5bea); }
+.dc-tools button.on i { color: inherit; }
+.dc-tools button:disabled { opacity: .35; cursor: default; }
+.dc-tools button.un { padding: 0 9px; }
+.dc-tools button.more { margin-left: auto; color: var(--sub); }
+.dc-tools .sep { flex-shrink: 0; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
+.dc-tail { min-height: 120px; cursor: text; }
+.dc-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dc-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.dc-steps b { flex-shrink: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--panel2); font-size: 13px; color: var(--ink); }
+.dc-steps span { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; line-height: 1.5; color: var(--sub); }
+.dc-steps strong { font-size: 14.5px; color: var(--ink); font-weight: 700; }
+.dc-more-tips { margin-top: 6px; }
+.dc-more-tips summary { cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--sub); padding: 6px 0; }
+.dc-more-tips .dc-tips { margin-top: 6px; }
+.dc-tools button.un i { font-size: 17px; }
+/* 휴대폰: 옆으로 숨지 않게 줄을 바꿔 다 보이고, 화면을 덜 가리게 위에 붙이지 않는다 */
+@media (max-width: 760px) {
+  .dc-toolwrap { position: static; }
+  .dc-tools { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+  .dc-tools button { height: 36px; padding: 0 9px; }
+  .dc-tools button.un span { display: none; }
+  .dc-tools button.more { margin-left: 0; }
+  .dc-tools .sep { display: none; }
+}
 .dc-tbar span { font-weight: 800; color: var(--sub); margin-right: 4px; }
 .dc-tbar button { border: 0; cursor: pointer; padding: 5px 9px; border-radius: 7px; background: var(--surface); box-shadow: var(--elev1); font: inherit; font-size: 12px; font-weight: 600; color: var(--ink); }
 .dc-tbar button.rm { color: var(--red); }
@@ -298,7 +331,7 @@
 @media print {
   @page { margin: 14mm; }
   body { background: #fff !important; }
-  .ed-top, .ed-sub, .ed-live, .ed-toast, .dc-side, .dc-side-btn, .dc-top, .dc-tpl, .dc-children, .dc-tbar, .dc-plus, .dc-bubble, .dc-dbbar, .dc-dbhint, .dc-addrow, .dc-db td.rmc, .dc-db th.plus, .dc-icon.empty, .dc-banner, .dc-embed-h .open { display: none !important; }
+  .ed-top, .ed-sub, .ed-live, .ed-toast, .dc-side, .dc-side-btn, .dc-top, .dc-tpl, .dc-children, .dc-tbar, .dc-toolwrap, .dc-tail, .dc-plus, .dc-bubble, .dc-dbbar, .dc-dbhint, .dc-addrow, .dc-db td.rmc, .dc-db th.plus, .dc-icon.empty, .dc-banner, .dc-embed-h .open { display: none !important; }
   .ed-app, .ed-main, .dc-shell, .dc-main { display: block !important; height: auto !important; overflow: visible !important; box-shadow: none !important; background: none !important; padding: 0 !important; max-width: none !important; }
   .dc-page, .dc-page.wide { max-width: none; padding: 0; }
   .dc-prose { min-height: 0; }

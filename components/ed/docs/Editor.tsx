@@ -194,6 +194,21 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
     const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = true;
     i.onchange = () => ok(Array.from(i.files ?? [])); i.click();
   });
+  /** 「/」 메뉴와 도구줄이 같이 쓰는 넣기 동작 (이미지 · 파일 · 시트 표 · 하위 페이지) */
+  const ctxNow = (): Ctx => ({
+    subpage: subRef.current ? async (e: TEditor, r: Range) => {
+      e.chain().focus().deleteRange(r).run();
+      const made = await subRef.current?.();
+      if (made) e.chain().focus().insertContent([{ type: "text", text: `📄 ${made.title || "새 페이지"}`, marks: [{ type: "link", attrs: { href: `/v3/docs/${made.id}` } }] }, { type: "text", text: " " }]).run();
+    } : undefined,
+    image: upRef.current ? async (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); await insertFiles(e, await pick("image/*")); } : undefined,
+    file: upRef.current ? async (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); await insertFiles(e, await pick("*/*")); } : undefined,
+    db: dbRef.current ? async (e: TEditor, r: Range) => {
+      e.chain().focus().deleteRange(r).run();
+      const id = await dbRef.current?.();
+      if (id) e.chain().focus().insertContent([{ type: "dbEmbed", attrs: { pageId: id } }, { type: "paragraph" }]).run();
+    } : undefined,
+  });
   const editor = useEditor({
     immediatelyRender: false,
     editable,
@@ -207,23 +222,10 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
       TableKit.configure({ table: { resizable: true } }),
       Highlight,
       Placeholder.configure({
-        placeholder: ({ node }) => (node.type.name === "heading" ? "주제" : node.type.name === "detailsSummary" ? "토글 제목" : "「/」 또는 왼쪽 + 로 제목 · 표 · 이미지 · 데이터베이스 넣기"),
+        placeholder: ({ node }) => (node.type.name === "heading" ? "주제" : node.type.name === "detailsSummary" ? "토글 제목" : "여기에 쓰세요 · 표 · 이미지는 위 도구줄에서 (「/」도 됨)"),
         showOnlyCurrent: true,
       }),
-      slashExtension(() => ({
-        subpage: subRef.current ? async (e: TEditor, r: Range) => {
-          e.chain().focus().deleteRange(r).run();
-          const made = await subRef.current?.();
-          if (made) e.chain().focus().insertContent([{ type: "text", text: `📄 ${made.title || "새 페이지"}`, marks: [{ type: "link", attrs: { href: `/v3/docs/${made.id}` } }] }, { type: "text", text: " " }]).run();
-        } : undefined,
-        image: upRef.current ? async (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); await insertFiles(e, await pick("image/*")); } : undefined,
-        file: upRef.current ? async (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); await insertFiles(e, await pick("*/*")); } : undefined,
-        db: dbRef.current ? async (e: TEditor, r: Range) => {
-          e.chain().focus().deleteRange(r).run();
-          const id = await dbRef.current?.();
-          if (id) e.chain().focus().insertContent([{ type: "dbEmbed", attrs: { pageId: id } }, { type: "paragraph" }]).run();
-        } : undefined,
-      })),
+      slashExtension(() => ctxNow()),
     ],
     content: content && Object.keys(content).length ? content : undefined,
     onUpdate: ({ editor: e }) => { if (touched.current) onChange(e.getJSON()); },
@@ -271,6 +273,8 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
       h1: e.isActive("heading", { level: 1 }), h2: e.isActive("heading", { level: 2 }),
       color: (e.getAttributes("textStyle").color as string | undefined) ?? "",
       plusAt: plusPos(e),
+      undo: e.can().undo(), redo: e.can().redo(),
+      bullet: e.isActive("bulletList"), task: e.isActive("taskList"), callout: e.isActive("callout"),
     } : null,
   });
   // 빈 줄 왼쪽 「+」 — 위치는 그려진 뒤 그 줄 높이에서 잰다
@@ -278,10 +282,17 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
   const plusAt = st?.plusAt ?? null;
   useLayoutEffect(() => {
     if (!editor || plusAt === null || !wrapRef.current) { setPlusTop(null); return; }
-    const dom = editor.view.nodeDOM(plusAt) as HTMLElement | null;
-    if (!dom?.getBoundingClientRect) { setPlusTop(null); return; }
-    const r = dom.getBoundingClientRect(), w = wrapRef.current.getBoundingClientRect();
-    setPlusTop(r.top - w.top + r.height / 2 - 13);
+    const measure = () => {
+      const dom = editor.view.nodeDOM(plusAt) as HTMLElement | null;
+      if (!dom?.getBoundingClientRect || !wrapRef.current) { setPlusTop(null); return; }
+      const r = dom.getBoundingClientRect(), w = wrapRef.current.getBoundingClientRect();
+      setPlusTop(r.top - w.top + r.height / 2 - 13);
+    };
+    measure();
+    // 그림 · 표가 늦게 그려져 높이가 바뀌면 다시 잰다
+    const ro = new ResizeObserver(measure);
+    ro.observe(editor.view.dom);
+    return () => ro.disconnect();
   }, [editor, plusAt]);
   if (!editor || !st) return <div className="dc-prose dc-loading">불러오는 중</div>;
 
@@ -293,21 +304,70 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
     if (!url.trim()) editor.chain().focus().extendMarkRange("link").unsetLink().run();
     else editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
   };
+  // ── 위 도구줄: 누르면 지금 커서 자리에 넣는다. 아직 편집기를 안 눌렀으면 맨 끝에 ──
+  const here = () => {
+    touched.current = true;
+    if (!editor.isFocused) editor.commands.focus(editor.state.selection.from > 1 ? undefined : "end");
+    const at = editor.state.selection.to;
+    return { from: at, to: at };
+  };
+  const tool = (key: string) => {
+    const r = here();
+    const c = editor.chain().focus();
+    if (key === "h2") { (st.h2 ? c.setParagraph() : c.setNode("heading", { level: 2 })).run(); return; }
+    if (key === "callout" && st.callout) { c.lift("callout").run(); return; }
+    const it = slashItems(ctxNow()).find((x) => x.key === key);
+    if (it) void it.run(editor, r);
+  };
+  /** 「더보기」 — 빈 줄에서 「/」 메뉴를 연다 (글이 있는 줄이면 아래에 새 줄을 만들고) */
+  const more = () => {
+    here();
+    const { $from } = editor.state.selection;
+    const c = editor.chain().focus();
+    if ($from.parent.content.size) c.setTextSelection($from.end()).splitBlock();
+    c.insertContent("/").run();
+  };
+  const tb = (key: string, label: string, mark: string, on: boolean, title: string) => (
+    <button type="button" className={on ? "on" : undefined} aria-pressed={on || undefined} title={title}
+            onMouseDown={(e) => e.preventDefault()} onClick={() => tool(key)}><i>{mark}</i>{label}</button>
+  );
+  const ctx = ctxNow();
   const mk = (label: string, on: boolean, run: () => void, title: string) => (
     <button type="button" className={on ? "on" : undefined} title={title} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={run}>{label}</button>
   );
 
   return (
     <div className="dc-ed" ref={wrapRef}>
-      {editable && inTable && (
-        <div className="dc-tbar" role="toolbar" aria-label="표 도구">
-          <span>표</span>
-          <button type="button" onClick={() => editor.chain().focus().addRowAfter().run()}>+ 줄</button>
-          <button type="button" onClick={() => editor.chain().focus().addColumnAfter().run()}>+ 열</button>
-          <button type="button" onClick={() => editor.chain().focus().deleteRow().run()}>줄 지우기</button>
-          <button type="button" onClick={() => editor.chain().focus().deleteColumn().run()}>열 지우기</button>
-          <button type="button" onClick={() => editor.chain().focus().toggleHeaderRow().run()}>머리 줄</button>
-          <button type="button" className="rm" onClick={() => editor.chain().focus().deleteTable().run()}>표 지우기</button>
+      {editable && (
+        <div className="dc-toolwrap">
+          <div className="dc-tools" role="toolbar" aria-label="넣기 도구">
+            <button type="button" className="un" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기" disabled={!st.undo}
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().undo().run()}><i>↶</i><span>되돌리기</span></button>
+            <button type="button" className="un" title="다시 하기 (Ctrl+Shift+Z)" aria-label="다시 하기" disabled={!st.redo}
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().redo().run()}><i>↷</i></button>
+            <b className="sep" />
+            {tb("h2", "주제", "H", st.h2, "이 줄을 큰 글씨 주제로 (한 번 더 누르면 보통 글)")}
+            {tb("ul", "목록", "•", st.bullet, "글머리 목록")}
+            {tb("todo", "할 일", "☑", st.task, "체크하는 할 일 목록")}
+            <b className="sep" />
+            {tb("table", "표", "▦", false, "간단한 3 × 3 표 — 표 안을 누르면 줄 · 열 더하기 단추가 뜹니다")}
+            {ctx.image && tb("img", "이미지", "🖼", false, "사진 · 캡처 올리기 (붙여넣기 · 끌어놓기도 됩니다)")}
+            {ctx.file && tb("file", "파일", "📎", false, "PDF · 엑셀 · 한글 · 영상 첨부 (50MB까지)")}
+            {ctx.db && tb("db", "시트 표", "▤", false, "구글 시트처럼 정렬 · 찾기 · 붙여넣기 되는 표")}
+            {tb("callout", "강조", "💡", st.callout, "눈에 띄는 안내 상자 (한 번 더 누르면 풀기)")}
+            <button type="button" className="more" title="토글 · 인용 · 구분선 · 날짜 · 하위 페이지 …" onMouseDown={(e) => e.preventDefault()} onClick={more}><i>＋</i>더보기</button>
+          </div>
+          {inTable && (
+            <div className="dc-tbar" role="toolbar" aria-label="표 도구">
+              <span>표</span>
+              <button type="button" onClick={() => editor.chain().focus().addRowAfter().run()}>+ 줄</button>
+              <button type="button" onClick={() => editor.chain().focus().addColumnAfter().run()}>+ 열</button>
+              <button type="button" onClick={() => editor.chain().focus().deleteRow().run()}>줄 지우기</button>
+              <button type="button" onClick={() => editor.chain().focus().deleteColumn().run()}>열 지우기</button>
+              <button type="button" onClick={() => editor.chain().focus().toggleHeaderRow().run()}>머리 줄</button>
+              <button type="button" className="rm" onClick={() => editor.chain().focus().deleteTable().run()}>표 지우기</button>
+            </div>
+          )}
         </div>
       )}
       {editable && (
@@ -340,6 +400,8 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
         </div>
       )}
       <EditorContent editor={editor} />
+      {/* 글 아래 빈 곳을 누르면 맨 끝에서 이어 쓴다 */}
+      {editable && <div className="dc-tail" aria-hidden="true" onMouseDown={(e) => { e.preventDefault(); touched.current = true; editor.commands.focus("end"); }} />}
     </div>
   );
 }
