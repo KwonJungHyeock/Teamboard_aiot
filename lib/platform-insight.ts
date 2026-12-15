@@ -1,15 +1,15 @@
 // 운영 분석 (2026-12-15) — 서버 쪽: Vercel 비용 가져오기 · 관리자 설정(환율 · 고정비 · 플랜 가격 · 콘텐츠 연결).
 //   계산은 화면(lib/platform-calc.ts)이 한다 — 설정을 바꾸면 바로 다시 그려지게.
 //   Vercel 비용: GET /v1/billing/charges (FOCUS 형식, 한 줄에 JSON 하나). EffectiveCost(USD) 를 쓴다
-//   결과는 config 에 3시간 둔다(관리자 「새로 가져오기」로 바로 갱신)
+//   매일 새벽 4시(한국) 기준으로 하루 한 번 가져온다(관리자 「새로 가져오기」로 바로 갱신)
 import { query, queryOne } from "@/lib/db";
 import { viaClaude } from "@/lib/claude-guard";
 import { isAdmin, type SessionUser } from "@/lib/types";
 import { PfError } from "@/lib/platform";
+import { lastCycle } from "@/lib/vercel-web";
 
 const SETTINGS_KEY = "platform_insight_settings";
 const COST_KEY = "platform_cost_cache";
-const FRESH_MS = 3 * 3_600_000;
 
 export interface FixedCost { name: string; amount: number; currency: "KRW" | "USD"; group: "aws" | "other" }
 export interface InsightSettings {
@@ -118,7 +118,7 @@ export async function costView(force = false): Promise<CostView> {
   if (!process.env.VERCEL_ANALYTICS_TOKEN) return { configured: false };
   const row = await queryOne<{ value: VercelCost }>(`SELECT value FROM config WHERE key = $1`, [COST_KEY]);
   const cached = row?.value?.fetchedAt ? row.value : null;
-  if (cached && !force && Date.now() - Date.parse(cached.fetchedAt) < FRESH_MS) return { configured: true, stale: false, ...cached };
+  if (cached && !force && Date.parse(cached.fetchedAt) >= lastCycle()) return { configured: true, stale: false, ...cached };
   try {
     const fresh = await fetchCost();
     await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,

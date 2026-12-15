@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/team-watch",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/platform-refresh",
+      "schedule": "20 19 * * *"
     }
   ]
 }
