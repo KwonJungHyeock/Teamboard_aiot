@@ -34,6 +34,7 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
   const [due, setDue] = useState(preset?.end ?? preset?.start ?? today);
   const [evStart, setEvStart] = useState(preset?.start ?? today);
   const [evEnd, setEvEnd] = useState(preset?.end ?? preset?.start ?? today);
+  const [evTime, setEvTime] = useState(""); // 팀 일정 시작 시각(선택) — 비우면 종일
   const [who, setWho] = useState<number | "">("");
   const [area, setArea] = useState<number | null>(null);
   const [goal, setGoal] = useState<number | null>(null);
@@ -68,9 +69,9 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
         if (goal !== null && id) { await api(`/api/tasks/${id}`, { method: "PATCH", body: { goalIds: [goal] } }).catch(() => {}); emitChanged(); }
         onDone?.(`업무 등록 · ${start && due ? `${md(start)}~${md(due)}` : due ? md(due) : "기한 없음"}`, id);
       } else {
-        await api(personal ? "/api/personal-events" : "/api/events", { method: "POST", body: { title: title.trim(), startDate: evStart, endDate: evEnd } });
+        await api(personal ? "/api/personal-events" : "/api/events", { method: "POST", body: { title: title.trim(), startDate: evStart, endDate: evEnd, ...(!personal && evTime ? { startTime: evTime } : {}) } });
         emitChanged();
-        onDone?.(`일정 등록 · ${md(evStart)}${evEnd !== evStart ? `~${md(evEnd)}` : ""}${personal ? " · 나만" : ""}`);
+        onDone?.(`일정 등록 · ${md(evStart)}${!personal && evTime ? ` ${evTime}` : ""}${evEnd !== evStart ? `~${md(evEnd)}` : ""}${personal ? " · 나만" : ""}`);
       }
       onClose();
     } catch (e) { fail(e); setBusy(false); }
@@ -168,6 +169,12 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
                 <DateIn label="종료일" value={evEnd} min={evStart} onChange={setEvEnd} />
               </div>
             </div>
+            {scope === "team" && (
+              <div className="am-f">
+                <span>시각</span>
+                <input type="time" className="ed-input am-date" aria-label="시작 시각(비우면 종일)" title="비우면 종일" step={300} value={evTime} onChange={(e) => setEvTime(e.target.value)} />
+              </div>
+            )}
             <div className="am-f">
               <span>공개</span>
               <Seg value={scope} onChange={setScope} options={[{ v: "team", label: "팀" }, { v: "private", label: "나만" }]} />
