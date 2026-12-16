@@ -1,11 +1,11 @@
 "use client";
 
 // 분석 틀 — 고객 분석 탭(유입 · 수업 · 콘텐츠 · 비용·매출)이 모두 같은 뼈대로 보이게 하는 조각.
-//   ① 흐름 띠: 모든 탭 맨 위. 네 구간을 번호 · 그림 · 이름으로 구별하고, 흐름 순서대로 파랑이 진해진다.
-//      구간마다 대표 숫자 + 지난주 대비, 「끊긴 곳」은 빨간 표. 누르면 그 탭으로.
-//   ② 질문 머리: 탭이 답하는 질문 한 문장 + 자동 결론 한 줄(좋음 · 주의 · 나쁨은 색 + 그림 + 말로).
-//   ③ 숫자 카드: 값 · 단위 · 분모(몇 명 중) · 지난주 대비를 늘 같은 자리에.
-//   ④ 단계 막대: 단계마다 남은 사람, 단계 사이 「멈춘 사람」— 누르면 그 사람 목록.
+//   규칙(docs/design/README.md): 박스 색 띠 · 뻔한 박스(카드 줄 · 상자 안 상자) · 글 많음 금지 — scripts/look-audit.mjs 0건.
+//   ① 흐름 띠: 모든 탭 맨 위, 상자 없이 한 줄 — 번호 동그라미를 선이 잇고(흐름 순서대로 파랑이 진해짐) 아래에 숫자 하나.
+//   ② 머리: 구간 이름 + 결론 한 문장(그림 + 말).
+//   ③ 숫자 줄: 상자 없이 큰 숫자 + 짧은 이름 + 지난주 대비. 분모는 작게.
+//   ④ 단계 막대: 단계마다 남은 사람, 사이의 −n 을 누르면 그 사람 목록.
 //   색 규칙: 파랑 계단 = 흐름 순서(구별용), 빨강 · 주황 · 초록 = 상태에만. 숫자는 늘 글자로도 적는다.
 import type { ReactNode } from "react";
 import type { RunKey, RunPerson, RunStep } from "@/lib/platform-run";
@@ -30,7 +30,7 @@ export function Ico({ d, cls = "an-ico" }: { d: string; cls?: string }) {
 }
 export const DeltaTag = ({ d }: { d?: Delta }) => (d ? <span className={`an-delta ${d.tone}`}>{d.text}</span> : null);
 
-// ① 흐름 띠
+// ① 흐름 띠 — 상자 없이 한 줄로 이어진 흐름. 동그라미(번호) 사이를 선이 잇고, 아래에 숫자 하나 · 짧은 이름.
 export function StageStrip({ current, values, onGo }: {
   current: StageKey | null;
   values: Record<StageKey, { value: string; unit: string; what: string; delta?: Delta; alert?: string }>;
@@ -38,15 +38,17 @@ export function StageStrip({ current, values, onGo }: {
 }) {
   return (
     <nav className="an-strip" aria-label="고객 흐름 — 유입에서 비용·매출까지">
-      {STAGES.map((s, i) => {
+      <span className="an-rail" aria-hidden="true" />
+      {STAGES.map((s) => {
         const v = values[s.key], on = current === s.key;
         return (
-          <button key={s.key} type="button" className={`an-st st${s.no}${on ? " on" : ""}${v.alert ? " alert" : ""}`} aria-current={on ? "page" : undefined} onClick={() => onGo(s.key)}>
-            <span className="an-st-h"><i className="an-no">{s.no}</i><Ico d={s.icon} /><b>{s.label}</b></span>
-            <span className="an-st-v"><strong>{v.value}</strong><small>{v.unit}</small><DeltaTag d={v.delta} /></span>
-            <span className="an-st-w">{v.what}</span>
+          <button key={s.key} type="button" className={`an-st st${s.no}${on ? " on" : ""}`} aria-current={on ? "page" : undefined} onClick={() => onGo(s.key)}
+            aria-label={`${s.no} ${s.label} — ${v.what} ${v.value}${v.unit}${v.alert ? `, ${v.alert}` : ""}`}>
+            <span className="an-node"><Ico d={s.icon} /></span>
+            <b className="an-st-l">{s.no} {s.label}</b>
+            <span className="an-st-v"><strong>{v.value}</strong><small>{v.unit}</small></span>
+            <span className="an-st-w">{v.what} <DeltaTag d={v.delta} /></span>
             {v.alert && <span className="an-st-a"><ToneIcon tone="bad" />{v.alert}</span>}
-            {i < STAGES.length - 1 && <span className="an-arrow" aria-hidden="true" />}
           </button>
         );
       })}
@@ -54,41 +56,34 @@ export function StageStrip({ current, values, onGo }: {
   );
 }
 
-// ② 질문 머리 + 결론
-export function AnHead({ stage, verdict, src }: { stage: StageKey; verdict: { text: ReactNode; tone: Tone; act?: ReactNode }; src?: ReactNode }) {
+// ② 머리 — 구간 이름 + 결론 한 문장(상자 · 띠 없이 그림 + 말)
+export function AnHead({ stage, verdict }: { stage: StageKey; verdict: { text: ReactNode; tone: Tone; act?: ReactNode } }) {
   const s = STAGES.find((x) => x.key === stage)!;
   return (
     <header className={`an-head st${s.no}`}>
-      <p className="an-q"><i className="an-no">{s.no}</i>{s.label} <span>— {s.q}?</span>{src && <em className="an-src">{src}</em>}</p>
-      <div className={`an-verdict ${verdict.tone}`} role="status">
-        <ToneIcon tone={verdict.tone} />
-        {verdict.tone !== "none" && <b className="w">{TONE_WORD[verdict.tone]}</b>}
-        <p>{verdict.text}</p>
-        {verdict.act}
-      </div>
+      <h2 className="an-q"><span className="an-node sm"><Ico d={s.icon} /></span>{s.no} {s.label}</h2>
+      <p className={`an-verdict ${verdict.tone}`} role="status"><ToneIcon tone={verdict.tone} /><span>{verdict.text}</span>{verdict.act}</p>
     </header>
   );
 }
 
-// ③ 숫자 카드
+// ③ 숫자 줄 — 상자 없이 큰 숫자 + 작은 이름. 분모는 작게 한 번.
 export interface Metric { label: string; value: string; unit?: string; base?: string; delta?: Delta; hero?: boolean; pending?: string }
 export function MetricCards({ items }: { items: Metric[] }) {
   return (
-    <div className="an-cards">
+    <dl className="an-nums">
       {items.map((m) => (
-        <div key={m.label} className={`an-card${m.hero ? " hero" : ""}${m.pending ? " pend" : ""}`}>
-          <span className="lb">{m.label}</span>
-          {m.pending
-            ? <span className="an-pend">{m.pending}</span>
-            : <span className="v"><strong>{m.value}</strong>{m.unit && <small>{m.unit}</small>}</span>}
-          <span className="ft">{m.base && <span className="base">{m.base}</span>}<DeltaTag d={m.delta} /></span>
+        <div key={m.label} className={`an-num${m.hero ? " hero" : ""}${m.pending ? " pend" : ""}`} title={m.base}>
+          <dt>{m.label}</dt>
+          <dd>{m.pending ? <span className="an-pend">{m.pending}</span> : <><strong>{m.value}</strong>{m.unit && <small>{m.unit}</small>}<DeltaTag d={m.delta} /></>}</dd>
+          {m.base && !m.pending && <dd className="base">{m.base}</dd>}
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
-// ④ 단계 막대 — 단계 사이에 「멈춘 사람」 줄
+// ④ 단계 막대 — 단계 사이 숫자(−n명)를 누르면 그 사람들. 가장 많이 멈춘 곳만 빨간 그림 + 말.
 export function StepFunnel({ steps, worst, selected, onSelect }: {
   steps: RunStep[]; worst: RunKey | null; selected: RunKey | null; onSelect: (k: RunKey | null) => void;
 }) {
@@ -99,29 +94,24 @@ export function StepFunnel({ steps, worst, selected, onSelect }: {
       {steps.map((s) => {
         const p = prev; if (s.n !== null) prev = s;
         const pend = s.n === null;
-        const keep = !pend && p && p.n ? s.n! / p.n : null;
         const drop = !pend && p && p.n !== null ? p.n - s.n! : null;
+        const lost = drop !== null && p!.n ? Math.round((drop / p!.n) * 100) : 0;
         const isWorst = worst === s.key, sel = selected === s.key;
         return (
-          <li key={s.key} className={pend ? "pend" : ""}>
-            {drop !== null && (
-              <button type="button" className={`an-drop${isWorst ? " worst" : ""}${sel ? " on" : ""}`} disabled={!drop}
-                onClick={() => onSelect(sel ? null : s.key)} aria-pressed={sel}
-                aria-label={`${p!.label}에서 ${s.label} 사이 ${drop}명 멈춤${isWorst ? ", 가장 많이 끊긴 곳" : ""}`}>
-                <span className="ln" aria-hidden="true" />
-                <span className="tx"><b>−{drop.toLocaleString()}명</b> 여기서 멈춤{keep !== null && <small> · {Math.round((1 - keep) * 100)}% 빠짐</small>}
-                  {s.days !== null && <small> · 걸린 날 가운데값 {s.days}일</small>}</span>
-                {isWorst && <span className="tag"><ToneIcon tone="bad" />가장 많이 끊긴 곳</span>}
-                {drop > 0 && <span className="go">{sel ? "목록 닫기" : "누구인지 보기"}</span>}
+          <li key={s.key} className={`${pend ? "pend" : ""}${isWorst ? " worst" : ""}`} title={s.hint}>
+            {drop !== null && drop > 0 && (
+              <button type="button" className={`an-drop${isWorst ? " worst" : ""}${sel ? " on" : ""}`} onClick={() => onSelect(sel ? null : s.key)} aria-pressed={sel}
+                title={`${p!.label} → ${s.label}${s.days !== null ? ` · 걸린 날 가운데값 ${s.days}일` : ""}`}
+                aria-label={`${p!.label}에서 ${s.label} 사이 ${drop}명 멈춤${isWorst ? ", 가장 많이 멈춘 곳" : ""}. 누르면 목록`}>
+                {isWorst && <ToneIcon tone="bad" />}<b>−{drop.toLocaleString()}</b><small>{lost}%</small>{isWorst && <em>가장 많이 멈춤</em>}
+                <svg viewBox="0 0 24 24" className="an-ti chev" aria-hidden="true"><path d={sel ? "M6 15l6-6l6 6" : "M6 9l6 6l6-6"} /></svg>
               </button>
             )}
             <div className="an-step">
-              <span className="nm"><i className="an-no sm">{s.no}</i><b>{s.label}</b><small>{s.hint}</small></span>
-              <span className="tr">{pend
-                ? <span className="hatch">{s.pending}</span>
+              <span className="nm"><i>{s.no}</i>{s.label}</span>
+              <span className="tr">{pend ? <span className="hatch">{s.pending}</span>
                 : <span className="br" style={{ width: `${first ? Math.max(1.5, (s.n! / first) * 100) : 0}%` }} />}</span>
-              <span className="nu">{pend ? <em>—</em> : <><strong>{s.n!.toLocaleString()}</strong><small>명</small></>}
-                {!pend && first > 0 && <small className="pc">처음의 {Math.round((s.n! / first) * 100)}%</small>}</span>
+              <span className="nu">{pend ? "—" : <><strong>{s.n!.toLocaleString()}</strong><small>{first ? `${Math.round((s.n! / first) * 100)}%` : ""}</small></>}</span>
             </div>
           </li>
         );
@@ -137,7 +127,7 @@ export function Breakdown({ cols, rows, worst }: {
   return (
     <div className="an-bd-wrap">
       <table className="an-bd">
-        <thead><tr><th>묶음</th><th>가입</th>{cols.map((c) => <th key={c.key} className={worst === c.key ? "worst" : ""}>{c.label}</th>)}</tr></thead>
+        <thead><tr><th /><th>가입</th>{cols.map((c) => <th key={c.key} className={worst === c.key ? "worst" : ""}>{c.label}</th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.label}>
@@ -152,7 +142,6 @@ export function Breakdown({ cols, rows, worst }: {
           ))}
         </tbody>
       </table>
-      <p className="an-note">칸 = 그 묶음 가입자 중 이 단계까지 온 비율 · 진할수록 많이 옴 · 5명 미만 묶음은 사람 수만</p>
     </div>
   );
 }
@@ -162,18 +151,18 @@ export function PeopleList({ title, people, now, max = 8, onContact }: { title: 
   const ago = (iso: string | null) => (iso ? `${Math.max(0, Math.floor((now - Date.parse(iso)) / 86_400_000))}일 전` : "없음");
   return (
     <div className="an-people">
-      <p className="an-people-h"><b>{title}</b> <span>{people.length}명 · 최근 가입 순</span></p>
+      <p className="an-people-h"><b>{title}</b> <span>{people.length}명</span></p>
       <ul>
         {people.slice(0, max).map((p) => (
           <li key={p.id}>
             <span className="who"><b>{p.name || "(이름 없음)"}</b><small>{p.school || p.email}</small></span>
-            <span className="d"><small>가입</small>{ago(p.signedAt)}</span>
-            <span className="d"><small>마지막 접속</small>{ago(p.lastLoginAt)}</span>
-            {onContact && <button type="button" className="ed-btn sm" onClick={() => onContact(p)}>연락 남기기</button>}
+            <span className="d" title="가입">가입 {ago(p.signedAt)}</span>
+            <span className="d" title="마지막 접속">접속 {ago(p.lastLoginAt)}</span>
+            {onContact && <button type="button" className="ed-btn sm" onClick={() => onContact(p)}>연락</button>}
           </li>
         ))}
       </ul>
-      {people.length > max && <p className="an-note">그 밖 {people.length - max}명 — 회원 탭에서 모두 보기</p>}
+      {people.length > max && <p className="an-note">+{people.length - max}명</p>}
     </div>
   );
 }

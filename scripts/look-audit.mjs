@@ -82,7 +82,7 @@ for (const path of paths) {
       for (let n = walk.currentNode; n; n = walk.nextNode()) {
         if (!vis(n) || n.children.length > 3) continue;
         const t = n.textContent.replace(/\s+/g, " ").trim();
-        if (t.length > 30 && /[가-힣]{2,}.*[가-힣]{2,}/.test(t) && !n.querySelector("p, li, div")) long.push(t);
+        if (t.length > 30 && /[가-힣]{2,}.*[가-힣]{2,}/.test(t) && !n.closest("svg") && !n.querySelector("p, li, div, tr, td, th, dt, dd, svg")) long.push(t);
       }
       if (long.length >= 2) out.push(["글 많음", name(sec), `긴 문장 ${long.length}개: ${long[0].slice(0, 24)}…`]);
     }

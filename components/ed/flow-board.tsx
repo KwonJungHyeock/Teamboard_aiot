@@ -125,6 +125,8 @@ function Bar3D({ b, tone, idx }: { b: Bar; tone: string; idx: number }) {
 }
 
 export function FlowBoard({ model, lines, note }: { model: FlowModel; lines: { text: string; tone: string }[]; note?: string }) {
+  const rank = { bad: 0, mid: 1, good: 2 } as Record<string, number>;
+  const head = [...lines].sort((a, b) => (rank[a.tone] ?? 3) - (rank[b.tone] ?? 3))[0];
   const wrap = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState(false);
   const [still, setStill] = useState(false);
@@ -275,14 +277,12 @@ export function FlowBoard({ model, lines, note }: { model: FlowModel; lines: { t
       </svg>
       </div>
       <div className="fb-foot">
-        <div className="lw-lines fb-lines">
-          {lines.map((l) => <p key={l.text}><i className={`lw-dot ${l.tone}`} />{l.text}</p>)}
-        </div>
+        {head && <p className="fb-say" title={lines.map((l) => l.text).join("\n")}><i className={`lw-dot ${head.tone}`} />{head.text}</p>}
         <p className="fb-key">
-          <span><i className="bar" />막대 = 그 단계 회원</span>
-          <span><i className="flow" />관 · 점 = 최근 넘어간 회원</span>
-          <span><i className="leak" />빨간 표 = 오늘 연락할 회원</span>
-          <span><i className="care" />우리 팀 선 = 오늘 남긴 연락(바로 반영)</span>
+          <span><i className="bar" />회원</span>
+          <span><i className="flow" />넘어간 회원</span>
+          <span><i className="leak" />연락할 회원</span>
+          <span><i className="care" />오늘 남긴 연락</span>
           {note && <span className="when">{note}</span>}
         </p>
       </div>

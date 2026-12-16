@@ -132,9 +132,9 @@ export function RegionMap({ regions, focus, hover, onFocus, onHover, unknown, kn
         )}
       </div>
       <p className="rm-key">
-        <span className="ramp"><i className="l1" /><i className="l2" /><i className="l3" /><i className="l4" />진할수록 · 기둥 높을수록 최근 {metric === "s7" ? "7" : "30"}일 수업 많음</span>
-        <span><i className="pulse" />이번 주 수업 열림</span>
-        <span className="note">학교 이름으로 지역을 읽습니다 · {known}곳 읽음{unknown ? ` · ${unknown}곳 모름` : ""} · {KR_CREDIT}</span>
+        <span className="ramp"><i className="l1" /><i className="l2" /><i className="l3" /><i className="l4" />{metric === "s7" ? "7" : "30"}일 수업</span>
+        <span><i className="pulse" />이번 주 열림</span>
+        <span className="note" title={`학교 이름으로 지역을 읽어요 · ${known}곳 읽음${unknown ? ` · ${unknown}곳 모름` : ""}`}>{unknown ? `모름 ${unknown}곳 · ` : ""}{KR_CREDIT}</span>
       </p>
     </div>
   );

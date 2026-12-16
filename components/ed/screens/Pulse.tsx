@@ -140,18 +140,18 @@ export default function Pulse() {
       {/* Linear Insights 결: 위젯 하나 = 질문 하나 · 큰 제목 · 큰 숫자 · 표는 칸 선 · 색은 상태에만 */}
       <div className="lw-grid">
         <section className="lw w12 fb-card" aria-label="회원 흐름 · 지금 상황">
-          <h2>회원 흐름 <small>{kst(raw.latest.takenAt)} 기준 · 노드를 누르면 그 목록으로</small></h2>
+          <h2 title="노드를 누르면 그 목록으로">회원 흐름 <small>{kst(raw.latest.takenAt)} 기준</small></h2>
           {flow && <FlowBoard model={flow} lines={P.lines} note="회원 숫자 매일 새벽 4시 · 연락은 바로" />}
         </section>
 
         {map && (
           <>
             <section className="lw w7" aria-label="제품별 수업 활성">
-              <h2>제품별 수업 활성 <small>{fReg ? `${fReg} 수업만` : "전체 지역"} · 누르면 지역이 그 제품으로</small></h2>
+              <h2 title="제품을 누르면 지도가 그 제품만">제품별 수업 활성 <small>{fReg ? `${fReg} 수업만` : "전체 지역"}</small></h2>
               <KitChart kits={map.kits} focus={fKit} onFocus={setFKit} onHover={setHKit} />
             </section>
             <section className="lw w5" aria-label="지역별 수업">
-              <h2>지역별 수업 <small>{fKit ? `${raw.kits.find((k) => k.id === fKit)?.name ?? ""}만` : "전체 제품"} · 누르면 제품이 그 지역으로</small></h2>
+              <h2 title="지역을 누르면 제품 그래프가 그 지역만">지역별 수업 <small>{fKit ? `${raw.kits.find((k) => k.id === fKit)?.name ?? ""}만` : "전체 제품"}</small></h2>
               <RegionMap regions={map.regions} focus={fReg} hover={hReg} onFocus={setFReg} onHover={setHReg} unknown={map.unknownSchools} known={map.knownSchools} />
             </section>
             {(fKit || fReg) && (
@@ -220,11 +220,11 @@ export default function Pulse() {
         <Link href="/v3/insights" className="lw w6 stat link"><h2>최근 30일 매출 <i>↗</i></h2><div className="lw-big"><Num v={won(C.revenue.r30)} /></div><small>{C.revenue.r30 ? `원가율 ${Math.round((C.cost.month / C.revenue.r30) * 100)}%` : "확인된 판매 없음"}</small></Link>
 
         <section id="acts" className="lw w12 pu-acts" aria-label="오늘 연락할 회원">
-          <h2>오늘 연락할 회원 <small>{P.acts.length}명 · 결과를 누르면 팀 미션에 더해져요{canAct ? "" : " · 보기 전용 계정은 기록할 수 없어요"}</small></h2>
+          <h2 title={canAct ? "결과를 누르면 팀 미션에 더해져요" : "보기 전용 계정은 기록할 수 없어요"}>오늘 연락할 회원 <small>{P.acts.length}명{canAct ? "" : " · 보기 전용"}</small></h2>
           {P.acts.length === 0 ? <p className="lw-say">지금은 연락할 회원이 없어요 👍</p> : (
             (Object.keys(ACT_LABEL) as ActKind[]).filter((k) => P.acts.some((a) => a.kind === k)).map((k) => (
               <div key={k} id={`act-${k}`} className="pu-group">
-                <h3>{ACT_LABEL[k].title} <small>{ACT_LABEL[k].why} · 이렇게: {ACT_LABEL[k].say}</small></h3>
+                <h3 title={ACT_LABEL[k].why}>{ACT_LABEL[k].title} <small>{ACT_LABEL[k].say}</small></h3>
                 {P.acts.filter((a) => a.kind === k).map((a) => <ActRow key={`${a.kind}${a.pid}`} a={a} canAct={canAct} before={P.todayContacts} onDone={onLogged} onErr={show} />)}
               </div>
             ))

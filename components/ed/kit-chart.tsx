@@ -13,6 +13,12 @@ const tier = (k: KitStat) =>
   : k.index >= 70 ? { label: "평소만큼", cls: "ok" }
   : { label: "조용", cls: "cool" };
 
+// 제품 이름은 「시리즈, 제품(코드)」 꼴이 많아 그래프에는 제품 부분만 — 전체 이름은 툴팁
+const shortKit = (n: string) => {
+  const t = n.replace(/\s*\([^)]*\)\s*/g, " ").trim().split(/,\s*/).pop() || n;
+  return t.length > 14 ? `${t.slice(0, 13)}…` : t;
+};
+
 function Weeks({ w }: { w: number[] }) {
   const top = Math.max(1, ...w);
   return (
@@ -37,12 +43,12 @@ export function KitChart({ kits, focus, onFocus, onHover, max = 6 }: {
   const allIdx = sum30 ? Math.round((sum7 / (sum30 / (30 / 7))) * 100) : 0;
   return (
     <div className="kc">
-      <div className="kc-sum">
-        <p><b>{sum7.toLocaleString()}</b><span>이번 주 수업</span></p>
-        <p><b>{Math.round(sum30 / (30 / 7)).toLocaleString()}</b><span>평소 한 주</span></p>
-        <p className={allIdx >= 130 ? "hot" : allIdx < 70 ? "cool" : "ok"}><b>{allIdx}%</b><span>평소 대비</span></p>
-      </div>
-      <div className="kc-head" aria-hidden="true"><span>제품</span><span>4주 흐름</span><span>30일 수업 · 진한 곳 = 이번 주</span><span>평소 대비</span></div>
+      <dl className="kc-sum">
+        <div><dt>이번 주 수업</dt><dd>{sum7.toLocaleString()}</dd></div>
+        <div><dt>평소 한 주</dt><dd>{Math.round(sum30 / (30 / 7)).toLocaleString()}</dd></div>
+        <div className={allIdx >= 130 ? "hot" : allIdx < 70 ? "cool" : "ok"}><dt>평소 대비</dt><dd>{allIdx}%</dd></div>
+      </dl>
+      <div className="kc-head" aria-hidden="true"><span>제품</span><span>4주 흐름</span><span>30일 · 진한 곳 이번 주</span><span>평소 대비</span></div>
       <ul className="kc-rows">
         {shown.map((k) => {
           const t = tier(k), on = focus === k.id, dim = focus !== null && !on;
@@ -54,7 +60,7 @@ export function KitChart({ kits, focus, onFocus, onHover, max = 6 }: {
                 aria-label={`${k.name} — 이번 주 ${k.s7}회, 30일 ${k.s30}회, 평소의 ${k.index}% (${t.label}), 교사 ${k.teachers}명`}
                 onClick={() => onFocus(on ? null : k.id)}
                 onMouseEnter={() => onHover(k.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(k.id)} onBlur={() => onHover(null)}>
-                <span className="kc-name"><b>{k.name}</b><small>교사 {k.teachers}{k.holders ? ` · 이용권 ${k.holders}` : ""}</small></span>
+                <span className="kc-name" title={k.name}><b>{shortKit(k.name)}</b><small>교사 {k.teachers}{k.holders ? ` · 이용권 ${k.holders}` : ""}</small></span>
                 <Weeks w={k.weeks} />
                 <span className="kc-bar">
                   <span className="kc-track"><span className="kc-30" style={{ width: `${w30}%` }}><span className="kc-7" style={{ width: `${w7}%` }} /></span></span>
@@ -71,7 +77,7 @@ export function KitChart({ kits, focus, onFocus, onHover, max = 6 }: {
       </ul>
       <p className="kc-key">
         <span><i className="hot" />활발 130%↑</span><span><i className="ok" />평소만큼</span><span><i className="cool" />조용 70%↓</span>
-        <span className="note">눈금 가운데 = 평소(100%) · 3·4주 전은 어림{rest > 0 ? ` · 그 밖 ${rest}개` : ""}</span>
+        <span className="note" title="눈금 가운데 = 평소(100%) · 3·4주 전은 30일 합에서 어림">{rest > 0 ? `그 밖 ${rest}개` : "가운데 = 평소"}</span>
       </p>
     </div>
   );
