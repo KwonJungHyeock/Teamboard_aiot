@@ -484,7 +484,7 @@ function useEdgeFade(path: string): [React.RefObject<HTMLElement>, string, () =>
 export default function Frame({ user, agent = false, children }: { user: FrameUser; agent?: boolean; children: React.ReactNode }) {
   const path = usePathname() ?? "";
   // 긴 문서형 화면은 페이지 전체가 스크롤된다
-  const scroll = [`${V3_BASE}/stats`, `${V3_BASE}/people`, `${V3_BASE}/tidy`, `${V3_BASE}/requests`, `${V3_BASE}/consult`].some((p) => path.startsWith(p));
+  const scroll = [`${V3_BASE}/stats`, `${V3_BASE}/people`, `${V3_BASE}/tidy`, `${V3_BASE}/requests`, `${V3_BASE}/consult`, `${V3_BASE}/about`].some((p) => path.startsWith(p));
   const reqN = useRequestCount(path);
   useSessionKeeper();
   // 하위 탭 줄 — 업무 · 보고 · 고객 묶음 안에서 화면을 옮긴다

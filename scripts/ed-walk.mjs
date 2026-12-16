@@ -35,7 +35,7 @@ try {
   const lead = (await sql(`SELECT a.actor_id id, a.role, a.admin_grant, ac.display_name nm FROM account a JOIN actor ac ON ac.id = a.actor_id
       WHERE ac.is_active AND (a.role IN ('admin','lead') OR a.admin_grant) ORDER BY a.actor_id LIMIT 1`))[0];
   if (!lead) throw new Error("팀장 계정이 하나 필요하다");
-  browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/opt/pw-browsers/chromium-1194/chrome-linux/chrome", args: ["--no-proxy-server", "--no-sandbox"] });
+  browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/opt/pw-browsers/chromium", args: ["--no-proxy-server", "--no-sandbox"] });
 
   for (const theme of ["light", "dark"]) {
     for (const [w, h] of SIZES) {
