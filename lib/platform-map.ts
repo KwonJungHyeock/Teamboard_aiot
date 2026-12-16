@@ -4,12 +4,18 @@
 import { REGIONS, regionOf, type Region } from "./kr-region";
 import { passLive, passState, type PfClass, type PfKit, type PfPass } from "./platform-words";
 
-export interface KitStat { id: number; name: string; s7: number; s30: number; classes7: number; teachers: number; holders: number; index: number }
+export interface KitStat { id: number; name: string; s7: number; s14: number; s30: number; weeks: number[]; classes7: number; teachers: number; holders: number; index: number }
 export interface RegionStat { region: Region; s7: number; s30: number; classes7: number; schools: number; members: number }
 export interface MapModel { kits: KitStat[]; regions: RegionStat[]; unknownSchools: number; knownSchools: number }
 
 const WEEK_SHARE = 30 / 7;
 export const activityIndex = (s7: number, s30: number) => (s30 > 0 ? Math.round((s7 / Math.max(1, s30 / WEEK_SHARE)) * 100) : s7 > 0 ? 200 : 0);
+
+/** 최근 4주 수업(오래된 주 → 이번 주). 수집은 7 · 14 · 30일 합만 주므로 3 · 4주 전은 15~30일 합을 날 수로 나눠 어림 */
+export function weeksOf(s7: number, s14: number, s30: number): number[] {
+  const w2 = Math.max(0, s14 - s7), old = Math.max(0, s30 - s14) * (7 / 16);
+  return [Math.round(old), Math.round(old), w2, s7];
+}
 
 export function mapModel(o: {
   classes: PfClass[]; kits: PfKit[]; passes: PfPass[]; memberSchools: string[]; customerIds: Set<number>; now: number;
@@ -25,9 +31,9 @@ export function mapModel(o: {
   for (const p of o.passes) if (o.customerIds.has(p.userId) && passLive(passState(p, o.now))) holders.set(p.kitId, (holders.get(p.kitId) ?? new Set()).add(p.userId));
   const kits: KitStat[] = o.kits.map((k) => {
     const cs = inRegion.filter((c) => c.kitId === k.id);
-    const s7 = cs.reduce((a, c) => a + c.s7, 0), s30 = cs.reduce((a, c) => a + c.s30, 0);
+    const s7 = cs.reduce((a, c) => a + c.s7, 0), s14 = cs.reduce((a, c) => a + c.s14, 0), s30 = cs.reduce((a, c) => a + c.s30, 0);
     return {
-      id: k.id, name: k.name, s7, s30, classes7: cs.filter((c) => c.s7 > 0).length,
+      id: k.id, name: k.name, s7, s14, s30, weeks: weeksOf(s7, s14, s30), classes7: cs.filter((c) => c.s7 > 0).length,
       teachers: new Set(cs.filter((c) => c.s30 > 0).map((c) => c.teacherId)).size,
       holders: o.focusRegion ? 0 : holders.get(k.id)?.size ?? 0, index: activityIndex(s7, s30),
     };

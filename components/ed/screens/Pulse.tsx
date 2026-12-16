@@ -17,8 +17,8 @@ import { flowModel } from "@/lib/platform-flow";
 import { mapModel } from "@/lib/platform-map";
 import type { Region } from "@/lib/kr-region";
 import { isInternal } from "@/lib/platform-words";
-import { KitOrbs } from "../kit-orbs";
-import { RegionBlocks } from "../region-blocks";
+import { KitChart } from "../kit-chart";
+import { RegionMap } from "../region-map";
 import { OpsStrip } from "../ops-strip";
 import type { WebView } from "@/lib/vercel-web";
 
@@ -148,11 +148,11 @@ export default function Pulse() {
           <>
             <section className="lw w7" aria-label="제품별 수업 활성">
               <h2>제품별 수업 활성 <small>{fReg ? `${fReg} 수업만` : "전체 지역"} · 누르면 지역이 그 제품으로</small></h2>
-              <KitOrbs kits={map.kits} focus={fKit} onFocus={setFKit} onHover={setHKit} />
+              <KitChart kits={map.kits} focus={fKit} onFocus={setFKit} onHover={setHKit} />
             </section>
             <section className="lw w5" aria-label="지역별 수업">
               <h2>지역별 수업 <small>{fKit ? `${raw.kits.find((k) => k.id === fKit)?.name ?? ""}만` : "전체 제품"} · 누르면 제품이 그 지역으로</small></h2>
-              <RegionBlocks regions={map.regions} focus={fReg} onFocus={setFReg} onHover={setHReg} unknown={map.unknownSchools} known={map.knownSchools} />
+              <RegionMap regions={map.regions} focus={fReg} hover={hReg} onFocus={setFReg} onHover={setHReg} unknown={map.unknownSchools} known={map.knownSchools} />
             </section>
             {(fKit || fReg) && (
               <p className="pu-focus" role="status">
