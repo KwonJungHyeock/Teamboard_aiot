@@ -156,6 +156,15 @@ export function dueFromWord(w: string, today = todayKst()): string | null {
   }
   return null;
 }
+/**
+ * 달력 한 줄 등록의 `~` — 「3일」 「2주」(「3일간」)는 고른 날(base)부터 그만큼, 나머지 낱말은 base 기준 dueFromWord.
+ * 돌려준 날이 base 보다 뒤면 base~그날 기간 업무가 된다.
+ */
+export function endFromWord(w: string, base: string): string | null {
+  const m = /^(\d{1,2})(일|주)(간)?$/.exec(w);
+  if (m) { const n = Number(m[1]); return n ? addDays(base, m[2] === "일" ? n - 1 : n * 7 - 1) : null; }
+  return dueFromWord(w, base);
+}
 export interface Parsed { title: string; who: string | null; due: string | null; tag: string | null }
 // 낱말 맨 앞의 @ · ~ · # 만 문법이다 — 메일 주소(a@b.com)나 낱말 가운데의 기호는 건드리지 않는다
 const TOKEN = /(^|\s)([@~#])(\S+)/g;

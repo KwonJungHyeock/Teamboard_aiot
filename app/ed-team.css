@@ -1,0 +1,58 @@
+/* 팀 소개 — 슬로건은 글자로, 숫자는 상자 없이, 사람은 선으로 나눈 줄 (CLAUDE.md 화면 디자인) */
+.tm-page { max-width: 1040px; gap: 28px; }
+.tm-hero { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 10px 40px; padding: 8px 0 26px; border-bottom: 1px solid var(--line); }
+.tm-hero > p, .tm-hero > .tm-edit, .tm-hero > .tm-form { grid-column: 1; }
+.tm-slogan { margin: 0; font-size: clamp(28px, 4.2vw, 46px); font-weight: 800; letter-spacing: -.035em; line-height: 1.12; color: var(--ink); text-wrap: balance; }
+.tm-slogan.empty { color: var(--faint); font-weight: 700; }
+.tm-line { margin: 0; font-size: 16px; color: var(--sub); line-height: 1.5; }
+.tm-hero > .tm-edit { justify-self: start; }
+.tm-nums { grid-column: 2; grid-row: 1 / span 3; align-self: end; display: flex; gap: 32px; margin: 0; }
+.tm-nums div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.tm-nums dt { font-size: 12px; color: var(--faint); }
+.tm-nums dd { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -.02em; line-height: 1; color: var(--ink); }
+.tm-nums small { margin-left: 2px; font-size: 13px; font-weight: 500; color: var(--faint); }
+
+.tm-h2 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--faint); letter-spacing: .02em; }
+.tm-people ul { margin: 0; padding: 0; list-style: none; }
+.tm-people li { border-top: 1px solid var(--line); }
+.tm-people li:last-child { border-bottom: 1px solid var(--line); }
+.tm-people li.on { background: color-mix(in oklch, var(--accent) 5%, transparent); }
+.tm-row { display: grid; grid-template-columns: 44px minmax(140px, .9fr) minmax(0, 2fr) 92px 56px; align-items: center; gap: 18px; padding: 16px 4px; }
+.tm-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #fff; background: var(--pc, var(--accent)); }
+.tm-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tm-who b { font-size: 16px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+.tm-who b em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--accent); }
+.tm-who > span { font-size: 13px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-what { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.tm-part { font-size: 12px; font-weight: 700; color: var(--pc, var(--accent)); }
+.tm-scope { display: flex; flex-wrap: wrap; gap: 4px 0; font-size: 14px; color: var(--ink); }
+.tm-scope span + span::before { content: "·"; margin: 0 8px; color: var(--faint); }
+.tm-none { font-size: 13px; color: var(--faint); }
+.tm-load { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; color: inherit; }
+.tm-load:hover { text-decoration: none; }
+.tm-load b { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
+.tm-load span { font-size: 11px; color: var(--faint); }
+.tm-load i { font-style: normal; font-size: 11px; color: var(--green); }
+.tm-load:hover b { color: var(--accent); }
+.tm-edit { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--faint); cursor: pointer; justify-self: end; }
+.tm-edit:hover { color: var(--accent); }
+
+.tm-form { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
+.tm-pform { padding: 16px 4px; }
+.tm-in-slogan { font-size: 22px; font-weight: 700; }
+.tm-fh { display: flex; align-items: center; gap: 12px; }
+.tm-fh b { font-size: 16px; }
+.tm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tm-pform label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--faint); }
+.tm-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.tm-skel { height: 220px; border-radius: 12px; background: var(--panel2); opacity: .5; }
+
+@media (max-width: 760px) {
+  .tm-hero { grid-template-columns: minmax(0,1fr); }
+  .tm-nums { grid-column: 1; grid-row: auto; gap: 24px; margin-top: 10px; }
+  .tm-row { grid-template-columns: 40px minmax(0,1fr) auto; gap: 6px 12px; }
+  .tm-what { grid-column: 2 / -1; grid-row: 2; }
+  .tm-load { grid-column: 3; grid-row: 1; }
+  .tm-row > .tm-edit, .tm-row > .tm-edit-sp { grid-column: 2 / -1; grid-row: 3; justify-self: start; }
+  .tm-grid { grid-template-columns: minmax(0,1fr); }
+}

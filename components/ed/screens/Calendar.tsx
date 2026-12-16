@@ -1,12 +1,14 @@
 "use client";
 
-// 홈 — 달/주 달력 + 날짜 패널 (calendar.dc.html · DESIGN.md 5.9). 메뉴 이름과 같게 화면 제목도 「홈」(2026-12 점검).
+// 홈 › 일정 — 달/주 달력 + 날짜 패널 (calendar.dc.html · DESIGN.md 5.9). 탭 이름과 같게 화면 제목도 「일정」(2026-12-16 홈에 팀 소개 탭).
 //   요약: 내 업무 + 받은 요청 · 지금 열린 회의 · 오늘 회의 예약(그 시간에 「시작」)
 //   달력: 일정(시각 있으면 시각) · 회의 예약 · 업무 · 상담 「연락: ○○」(다음 연락일, 뷰어 빼고)
 //   「달력 앱에 연결」: 구독 주소(.ics) 만들기 · 새로 만들기 · 끊기(팀 일정 · 내 기한만, 상담은 담지 않는다)
 //   휴대폰: 요약이 달력 위에 온다
 //   칸: 날짜 원 · n건 · 업무 줄(담당자 색 점 + 제목, 박스 없음) · +n건 · 2px 부하 막대. 카테고리 색은 쓰지 않는다.
-//   패널: 내 업무 요약(할 일 · 진행 · 오늘 기한 · 지남 + 지난 업무 빨강) · `24일(오늘)` + n건 · 체크로 완료 · `이 날 업무 · Enter`
+//   패널: 내 업무 요약(할 일 · 진행 · 오늘 기한 · 지남 + 지난 업무 빨강) · `24일(오늘)` + n건 · 체크로 완료 · 단계 글자(시작 전 → 진행 → 완료)
+//     `이 날 업무 · Enter` — `~3일` `~1주` `~금` `~12.20` 이면 고른 날부터 그날까지 기간 업무, `@이름` 이면 담당(2026-12-16 대표: 등록을 더 쉽게).
+//   옮기기: 칸의 업무 줄 · 막대를 다른 날로 끌어 놓으면 기한(막대는 시작일 기준)이 옮겨지고, 알림의 「되돌리기」로 돌린다.
 //   막대: 일정(팀 = violet, 나만 = teal 점선) + 시작일~기한 업무(담당자 색). 일정이 먼저 줄을 차지하고,
 //     달 보기는 주마다 두 줄까지, 넘치면 그 날 `+n건` 에 더한다(주 보기는 다).
 //   등록: `+ 등록` · 칸의 `+` · 고른 날을 한 번 더 누르기 · 칸을 끌어 기간 고르기 → 등록 창(AddModal).
@@ -14,7 +16,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { addDays, diffDays, isEnter, isOnTask, md, personColors, todayKst, weekday, type EdTask } from "@/lib/ed/core";
+import { addDays, diffDays, endFromWord, isEnter, isOnTask, md, parseLine, personColors, STATUS_LABEL, todayKst, weekday, type EdTask } from "@/lib/ed/core";
 import { PriBadge } from "../Pri";
 import { createTask, patchTask, useMeta, useTasks } from "../data";
 import { api, Drawer, emitChanged, useOnChanged, useToast } from "../ui";
@@ -148,6 +150,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   const [sn, setSn] = useState(0);
   const [text, setText] = useState("");
   const [newId, setNewId] = useState<number | null>(null);
+  const [dropAt, setDropAt] = useState<string | null>(null);
   const [intro, setIntro] = useState(true);
   const [toast, showToast] = useToast();
   const [openEv, setOpenEv] = useState<CalEvent | null>(null);
@@ -220,7 +223,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
     const t = x.it.task;
     if (t) {
       return (
-        <button type="button" className={`cal-ev tk ${look(t)}${edge}`} title={`${t.title} · ${t.assigneeName ?? "담당 없음"}${t.memberIds?.length ? ` 외 ${t.memberIds.length}명` : ""} · ${spanText({ start: t.startDate!, end: t.dueDate! })}`}
+        <button type="button" className={`cal-ev tk ${look(t)}${edge}`} {...dragTask(t, "start")} title={`${t.title} · ${t.assigneeName ?? "담당 없음"}${t.memberIds?.length ? ` 외 ${t.memberIds.length}명` : ""} · ${spanText({ start: t.startDate!, end: t.dueDate! })}`}
                 style={{ ...pos, ["--pc" as string]: colorOf(t.assigneeId) }}
                 onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openTask(t.id); }}>
           <span>{t.title}</span>
@@ -291,19 +294,72 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
     setTasks((xs) => xs && xs.map((x) => (x.id === t.id ? { ...x, status: next } : x)));
     try { await patchTask(t.id, { status: next }); } catch (e) { showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
+  // 단계 — 시작 전(보류) → 진행(검토) → 완료 → 시작 전
+  const step = async (t: EdTask) => {
+    const next = t.status === "done" ? "todo" : t.status === "doing" || t.status === "review" ? "done" : "doing";
+    setTasks((xs) => xs && xs.map((x) => (x.id === t.id ? { ...x, status: next } : x)));
+    try { await patchTask(t.id, { status: next }); } catch (e) { showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
+  };
+  // 한 줄 등록 — `~3일` · `~금` · `@이름` 을 알아본다. 알아본 낱말만 제목에서 뺀다
+  const quick = useMemo(() => {
+    const raw = parseLine(text);
+    const who = raw.who && meta ? (raw.who === "나" ? meta.me : meta.people.find((p) => p.name === raw.who || p.name.startsWith(raw.who!))) : null;
+    const end = raw.due ? endFromWord(raw.due, sel) : null;
+    const { title } = parseLine(text, { who: !!who, due: !!end });
+    const startDate = end && end > sel ? sel : null;
+    const dueDate = end ?? sel;
+    return { title, who, startDate, dueDate, hit: !!who || !!end };
+  }, [text, sel, meta]);
   const add = async () => {
-    const title = text.trim();
-    if (!title) return;
+    const q = quick, keep = text;
+    if (!q.title) return;
     setText("");
-    try { const { id } = await createTask({ title, dueDate: sel, assigneeId: meId, status: "todo" }); setNewId(id); }
-    catch (e) { setText(title); showToast(e instanceof Error ? e.message : "추가하지 못했습니다"); }
+    try {
+      const { id } = await createTask({ title: q.title, startDate: q.startDate, dueDate: q.dueDate, assigneeId: q.who?.id ?? meId, status: "todo" });
+      setNewId(id);
+      if (q.hit) showToast(`업무 등록 · ${q.startDate ? `${md(q.startDate)}~${md(q.dueDate)}` : md(q.dueDate)}${q.who && q.who.id !== meId ? ` · ${q.who.name}` : ""}`, { label: "열기", run: () => openTask(id) });
+    } catch (e) { setText(keep); showToast(e instanceof Error ? e.message : "추가하지 못했습니다"); }
+  };
+  // 끌어 옮기기 — 줄은 기한을, 막대는 시작일을 놓은 날로. 기간 길이는 그대로
+  const DT = "application/x-tb-task";
+  const dragTask = (t: EdTask, by: "due" | "start") => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData(DT, `${t.id}:${by}`); e.dataTransfer.effectAllowed = "move"; },
+    onDragEnd: () => setDropAt(null),
+  });
+  const dropOn = (d: string) => ({
+    onDragOver: (e: React.DragEvent) => { if (!e.dataTransfer.types.includes(DT)) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (dropAt !== d) setDropAt(d); },
+    onDrop: (e: React.DragEvent) => {
+      const v = e.dataTransfer.getData(DT); setDropAt(null);
+      if (!v) return;
+      e.preventDefault();
+      const [id, by] = v.split(":");
+      void moveTask(Number(id), d, by === "start" ? "start" : "due");
+    },
+  });
+  const moveTask = async (id: number, d: string, by: "due" | "start") => {
+    const t = (tasks ?? []).find((x) => x.id === id);
+    if (!t) return;
+    const anchor = by === "start" ? t.startDate ?? t.dueDate : t.dueDate;
+    const delta = anchor ? diffDays(d, anchor) : 0;
+    if (anchor && !delta) return;
+    const was = { startDate: t.startDate ?? null, dueDate: t.dueDate ?? null };
+    const now = { startDate: t.startDate ? addDays(t.startDate, delta) : null, dueDate: t.dueDate ? addDays(t.dueDate, delta) : d };
+    const put = (v: typeof was) => setTasks((xs) => xs && xs.map((x) => (x.id === id ? { ...x, ...v } : x)));
+    put(now);
+    try {
+      await patchTask(id, now);
+      showToast(`${t.title.length > 16 ? `${t.title.slice(0, 16)}…` : t.title} · ${now.startDate ? `${md(now.startDate)}~` : "기한 "}${md(now.dueDate!)}`, {
+        label: "되돌리기", run: () => { put(was); void patchTask(id, was).catch(() => showToast("되돌리지 못했습니다")); },
+      });
+    } catch (e) { put(was); showToast(e instanceof Error ? e.message : "옮기지 못했습니다"); }
   };
 
   // ── 칸 ────────────────────────────────────────────────────────
   const cellBase = (d: string, inMonth: boolean) => {
     const isToday = d === today, isSel = d === sel, wk = weekday(d), isLaunch = d === launch;
     const inRun = !!launch && d > today && d < launch, weekend = wk === 0 || wk === 6;
-    const cls = ["cal-c", isToday && "today", isLaunch && "launch", !isToday && !isLaunch && inRun && "run", !isToday && !isLaunch && !inRun && weekend && "wkend", isSel && "sel", inDrag(d) && "rng"]
+    const cls = ["cal-c", isToday && "today", isLaunch && "launch", !isToday && !isLaunch && inRun && "run", !isToday && !isLaunch && !inRun && weekend && "wkend", isSel && "sel", inDrag(d) && "rng", dropAt === d && "drop"]
       .filter(Boolean).join(" ");
     const num = ["cal-n", isToday ? "today" : isLaunch ? "launch" : !inMonth ? "out" : wk === 0 ? "sun" : wk === 6 ? "sat" : ""].filter(Boolean).join(" ");
     return { cls, num, isLaunch };
@@ -315,7 +371,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   const Item = ({ t }: { t: EdTask }) => {
     const l = look(t);
     return (
-      <button type="button" className={`cal-it ${l}`} style={{ ["--pc" as string]: colorOf(t.assigneeId) }} title={`${t.title} 열기`}
+      <button type="button" className={`cal-it ${l}`} style={{ ["--pc" as string]: colorOf(t.assigneeId) }} title={`${t.title} · 끌어서 날짜 옮기기`} {...dragTask(t, "due")}
               onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); pick(t.dueDate ?? sel); openTask(t.id); }}>
         <i /><span>{t.title}</span>
       </button>
@@ -349,7 +405,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
     <>
       <div className="cal-head">
         <div className="cal-hl">
-          <h1 className="ed-h1">홈</h1>
+          <h1 className="ed-h1">일정</h1>
           <div className="cal-mv">
             <button type="button" onClick={() => move(-1)} aria-label="이전">‹</button>
             <span className="tn">{title}</span>
@@ -402,7 +458,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                 const capD = Math.max(1, cap - lanes);
                 const more = Math.max(0, xs.length + cs.length - capD) + (monthBars.hidden.get(d) ?? 0);
                 return (
-                  <div key={d} className={b.cls} onClick={() => tapDay(d)} role="button" tabIndex={0}
+                  <div key={d} className={b.cls} onClick={() => tapDay(d)} role="button" tabIndex={0} {...dropOn(d)}
                        onPointerDown={(e) => { if (e.pointerType === "mouse" && e.button === 0) setDrag({ a: d, b: d }); }}
                        onPointerEnter={() => { if (drag) setDrag({ ...drag, b: d }); }}
                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapDay(d); } }}
@@ -433,7 +489,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                 const d = addDays(ws, i);
                 const b = cellBase(d, true);
                 return (
-                  <div key={d} className={`${b.cls} wk`} onClick={() => tapDay(d)} style={{ gridRow: 1, gridColumn: i + 1 }}>
+                  <div key={d} className={`${b.cls} wk`} onClick={() => tapDay(d)} style={{ gridRow: 1, gridColumn: i + 1 }} {...dropOn(d)}>
                     <div className="cal-ct"><span className={b.num}>{Number(d.slice(8, 10))}</span>{b.isLaunch && <span className="cal-lt">가오픈</span>}<AddBtn d={d} /></div>
                     {weekLanes > 0 && <span className="cal-evsp" style={{ ["--lanes" as string]: weekLanes }} />}
                     {conOn(d).map((c) => (
@@ -446,8 +502,8 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                     {on(d).map((t) => {
                       const l = look(t);
                       return (
-                        <div key={t.id} className={`cal-card ${l}`} style={{ ["--pc" as string]: colorOf(t.assigneeId) }}
-                             onClick={(e) => { e.stopPropagation(); openTask(t.id); }}>
+                        <div key={t.id} className={`cal-card ${l}`} style={{ ["--pc" as string]: colorOf(t.assigneeId) }} {...dragTask(t, "due")}
+                             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openTask(t.id); }}>
                           <span className="tt">{t.title}<PriBadge p={t.priority} /></span>
                           <span className="mt"><i />{t.assigneeName ?? "담당 없음"} · {t.areaName}</span>
                         </div>
@@ -530,23 +586,32 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                     <span className="tt">{t.title}<PriBadge p={t.priority} /></span>
                     <span className="mt"><i />{t.assigneeName ?? "담당 없음"} · {t.areaName}{isSpan(t) ? ` · ${spanText({ start: t.startDate, end: t.dueDate })}` : ""}</span>
                   </Link>
+                  <button type="button" className={`cal-st ${t.status}`} onClick={() => void step(t)} title="누르면 다음 단계 · 시작 전 → 진행 → 완료"
+                          aria-label={`단계 ${STATUS_LABEL[t.status as keyof typeof STATUS_LABEL] ?? t.status}, 다음 단계로`}>{STATUS_LABEL[t.status as keyof typeof STATUS_LABEL] ?? t.status}</button>
                 </div>
               );
             })}
             {!dayList.length && !dayEvs.length && !dayCons.length && (
               <div className="cal-empty">
                 <b>{sel === today ? "오늘" : dayTitle.replace(/\(.*\)$/, "")} 잡힌 업무 · 일정이 없습니다</b>
-                <span>아래 칸에 할 일을 쓰고 Enter — 이 날 기한인 업무가 됩니다. 회의 · 일정은 「+ 등록」</span>
+                <span title="~3일 · ~금 을 붙이면 기간 업무. 회의 · 일정은 「+ 등록」">아래 칸에 쓰고 Enter</span>
               </div>
             )}
           </div>
           <div className="cal-df">
             <div className="cal-in">
               <span>+</span>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="이 날 업무 · Enter" aria-label="이 날 업무"
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="이 날 업무 · ~3일 · @이름" aria-label="이 날 업무" title="~3일 · ~1주 · ~금 · ~12.20 이면 기간, @이름 이면 담당. Enter 로 등록"
                      onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void add(); } }} />
-              <button type="button" className="cal-more-in" onClick={() => { setAdding({ start: sel, title: text.trim() }); setText(""); }}>자세히</button>
+              <button type="button" className="cal-more-in" onClick={() => { setAdding({ start: quick.startDate ?? quick.dueDate, end: quick.dueDate, title: quick.title, who: quick.who?.id }); setText(""); }}>자세히</button>
             </div>
+            {quick.hit && quick.title && (
+              <div className="cal-qh" aria-live="polite">
+                <b>{quick.startDate ? `${md(quick.startDate)}~${md(quick.dueDate)}` : md(quick.dueDate)}</b>
+                {quick.startDate && <span>{diffDays(quick.dueDate, quick.startDate) + 1}일</span>}
+                <span>{quick.who && quick.who.id !== meId ? quick.who.name : "나"}</span>
+              </div>
+            )}
             <Link href="/v3/tasks?due=none" className="cal-nd">기한 없음 {noDue}건<span>→</span></Link>
           </div>
         </aside>

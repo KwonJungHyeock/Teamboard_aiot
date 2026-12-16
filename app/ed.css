@@ -312,6 +312,13 @@ summary::-webkit-details-marker { display: none; }
 .am-more { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; color: var(--sub); padding: 2px 0; }
 .am-more:hover { color: var(--ink); }
 .am-more span { font-size: 10px; }
+.am-more { max-width: 100%; }
+.am-more em { min-width: 0; font-style: normal; font-weight: 500; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 기간 한 번에 — 글자 버튼 줄, 고른 것만 진하게 */
+.am-spans { display: flex; gap: 14px; margin-top: 2px; }
+.am-spans button { border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 500; color: var(--faint); cursor: pointer; }
+.am-spans button:hover { color: var(--ink); }
+.am-spans button.on { color: var(--accent); font-weight: 700; }
 .am-dates i { font-style: normal; color: var(--faint); }
 .am-hint { font-style: normal; font-size: 12px; line-height: 1.55; color: var(--faint); }
 select.ed-input { cursor: pointer; }

@@ -22,7 +22,14 @@ const tab = (label: string, path: string, extra: Partial<MenuTab> = {}): MenuTab
  * 탭 이름이 곧 화면 이름이다 — 화면 제목 · 권한 안내 · 앱 설치 설명이 이 낱말을 쓴다.
  */
 export const MENU: MenuItem[] = [
-  { label: "홈", href: p("calendar"), match: [p("calendar")] },
+  // 홈 — 일정(달력) · 팀 소개(2026-12-16)
+  {
+    label: "홈", href: p("calendar"), match: [],
+    tabs: [
+      tab("일정", "calendar"),
+      tab("팀 소개", "about"),
+    ],
+  },
   {
     label: "업무", href: p("my"), match: [],
     tabs: [
