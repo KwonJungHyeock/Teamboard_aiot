@@ -165,15 +165,15 @@ export function DocsHome() {
   return (
     <div className="dc-home-p">
       <h1 className="ed-h1">문서</h1>
-      <p className="dc-lead">회의 정리 · 업무 기록 · 자료를 한곳에. 노션처럼 쓰고, 시트는 구글 시트처럼 채웁니다.</p>
+      <p className="dc-lead" title="노션처럼 쓰고, 시트는 구글 시트처럼 채웁니다">회의 · 기록 · 자료를 한곳에</p>
       {write && (
         <>
           <div className="dc-start">
-            <button type="button" className="main" onClick={() => void make("page")}><b>＋ 빈 페이지</b><small>글 · 주제 · 간단한 표 · 시트 · 이미지를 자유롭게</small></button>
+            <button type="button" className="main" title="글 · 주제 · 간단한 표 · 시트 · 이미지를 자유롭게" onClick={() => void make("page")}><b>＋ 빈 페이지</b></button>
             {TPL_LIST.map((t) => (
-              <button key={t.key} type="button" onClick={() => void make("page", t.key)}><b>{t.icon} {t.label}</b><small>{t.desc}</small></button>
+              <button key={t.key} type="button" title={t.desc} onClick={() => void make("page", t.key)}><b>{t.icon} {t.label}</b></button>
             ))}
-            <button type="button" onClick={() => void make("db")}><b>▤ 시트</b><small>열 종류 · 정렬 · 찾기 · 엑셀 붙여넣기 되는 표</small></button>
+            <button type="button" title="열 종류 · 정렬 · 찾기 · 엑셀 붙여넣기 되는 표" onClick={() => void make("db")}><b>▤ 시트</b></button>
           </div>
         </>
       )}
@@ -189,9 +189,9 @@ export function DocsHome() {
       )}
       <h2 className="dc-h2">쓰는 법</h2>
       <ol className="dc-steps">
-        <li><b>1</b><span><strong>「＋ 빈 페이지」를 누르고 제목을 씁니다.</strong>쓰는 대로 저장돼서 저장 단추가 없습니다.</span></li>
-        <li><b>2</b><span><strong>글 위 도구줄에서 주제 · 간단한 표 · 시트 · 이미지 · 파일을 넣습니다.</strong>사진 · 캡처는 붙여넣거나 끌어다 놓아도 됩니다.</span></li>
-        <li><b>3</b><span><strong>실수하면 「↶ 되돌리기」.</strong>지운 페이지도 왼쪽 아래 휴지통에서 되살릴 수 있습니다.</span></li>
+        <li title="쓰는 대로 저장돼서 저장 단추가 없습니다"><b>1</b><span><strong>＋ 빈 페이지 → 제목</strong></span></li>
+        <li title="사진 · 캡처는 붙여넣거나 끌어다 놓아도 됩니다"><b>2</b><span><strong>도구줄에서 표 · 시트 · 이미지</strong></span></li>
+        <li title="지운 페이지는 왼쪽 아래 휴지통에서 되살립니다"><b>3</b><span><strong>실수하면 ↶ 되돌리기</strong></span></li>
       </ol>
       <details className="dc-more-tips">
         <summary>더 빠르게 쓰는 법</summary>

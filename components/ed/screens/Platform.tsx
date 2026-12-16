@@ -4,6 +4,7 @@
 //   데이터: 플랫폼 쪽 수집기가 하루 한 번 보낸 묶음. 여기서는 읽기만 한다(원본은 플랫폼 RDS)
 //   보기: 모두. 이메일은 관리자만 전체로 보인다
 //   관리자: 데이터 올리기(묶음 파일) · 수집 키 만들기. 내려받기 양식은 따로 정한다
+import { shortKit } from "@/lib/platform-map";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -221,7 +222,7 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
   // 지난 수집과 비교 — 저장된 숫자는 내부 계정을 뺀 것이라 뺄 때만 견준다
   const P = v.cfg === v.internal ? v.prev?.totals : undefined;
   // 날짜별 숫자 — 가입 · 이용권은 바로 빠지고, 접속 · 수업은 수집기 새 판(사람별 활동)부터 빠진다
-  const inLab = (ok: boolean) => (v.cfg !== v.internal ? "내부 계정 포함" : ok ? "내부 계정 뺌" : "내부 계정 포함 — 수집기 새 판부터 뺌");
+  const inLab = (ok: boolean) => (v.cfg !== v.internal ? "내부 계정 포함" : ok ? "내부 계정 뺌" : "내부 계정 포함");
   const weeks = useMemo(() => {
     const m = new Map<string, number>();
     for (const d of v.daily) {
@@ -329,7 +330,7 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
             <div className="pf-tr hd kit"><span>키트</span><span>이용 중 회원</span><span>7일 수업</span><span>30일 수업</span><span>30일 교사</span></div>
             {kits.map((k) => (
               <div key={k.id} className="pf-tr kit">
-                <span className="nm">{k.name}</span><span>{n(passHolders.get(k.id)?.size ?? 0)}</span>
+                <span className="nm" title={k.name}>{shortKit(k.name)}</span><span>{n(passHolders.get(k.id)?.size ?? 0)}</span>
                 <span>{n(k.s7)}</span><span>{n(k.s30)}</span><span>{n(k.teachers30)}</span>
               </div>
             ))}
@@ -337,8 +338,8 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
         </section>
       </div>
       {q && (
-        <p className="pf-note">
-          수업 시간은 중간값 {q.medianMinutes ?? "—"}분입니다. 종료를 안 누른 수업이 많아(3시간 넘는 수업 {n(q.longSessions)}회) 하루 수업 시간은 한 수업 3시간까지만 셉니다.
+        <p className="pf-note" title={`종료를 안 누른 수업이 많아(3시간 넘는 수업 ${n(q.longSessions)}회) 하루 수업 시간은 한 수업 3시간까지만 셉니다`}>
+          수업 시간 중간값 {q.medianMinutes ?? "—"}분
           {v.latest!.extra.inquiries && ` · 플랫폼 문의 ${v.latest!.extra.inquiries.total}건(답변 대기 ${v.latest!.extra.inquiries.open}건)`}
         </p>
       )}

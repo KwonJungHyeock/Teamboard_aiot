@@ -237,7 +237,7 @@ export default function Tasks() {
         <label className="tsk-chk"><input type="checkbox" checked={f.dropped} onChange={(e) => setParam("drop", e.target.checked ? "1" : null)} />중단 포함</label>
       </div>
       {truncated && <div className="tsk-note">업무가 많아 일부만 보입니다 — 담당 · 카테고리로 좁혀 주세요.</div>}
-      <section className={`tsk-lanes${narrow ? " one" : ""}`}>
+      <section className={`tsk-lanes${narrow ? " one" : ""}`} data-user-text>
         {lanes.map((l, li) => {
           const dim = filter !== "all" && filter !== l.k;
           const hidden = narrow && l.k !== mobileLane;

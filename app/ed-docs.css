@@ -344,3 +344,15 @@
 .dc-conflict span { flex: 1; min-width: 200px; }
 .dc-banner button.gh { background: transparent; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
 .dc-banner button:disabled { opacity: .6; cursor: default; }
+
+/* 문서 첫 화면 — 카드 대신 줄 (§G 2026-12-16: 뻔한 박스 · 글 많음 금지) */
+.dc-start { display: flex; flex-wrap: wrap; gap: 4px 18px; grid-template-columns: none; }
+.dc-start button, .dc-start button.main { padding: 6px 0; border-radius: 0; background: none; box-shadow: none; }
+.dc-start button:hover { background: none; } .dc-start button:hover b { text-decoration: underline; }
+.dc-start b { font-size: 14.5px; font-weight: 700; }
+.dc-recent { display: flex; flex-direction: column; gap: 0; }
+.dc-recent a { padding: 9px 2px; border-radius: 0; background: none; border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-rows: auto; align-items: center; }
+.dc-recent a:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.dc-recent i { grid-row: auto; }
+.dc-steps { flex-direction: row; flex-wrap: wrap; gap: 8px 24px; }
+.dc-steps li { align-items: center; }

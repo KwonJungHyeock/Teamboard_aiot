@@ -179,3 +179,8 @@
 .st-onx { font-size: 13px; color: var(--faint); }
 @media (max-width: 760px) { .st-on { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .st-kpi { grid-template-columns: minmax(0, 1fr); } }
+
+/* §G 2026-12-16 — 맨 위 숫자 줄은 상자 없이, AI 한 줄 풀이도 상자 없이 */
+.st-kpi > .st-card { background: none; box-shadow: none; border-radius: 0; padding-left: 0; }
+.st-ai { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border-radius: 0; padding: 0;
+  text-shadow: 0 0 6px var(--surface), 0 0 2px var(--surface); }

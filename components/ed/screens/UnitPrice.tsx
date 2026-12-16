@@ -103,7 +103,7 @@ export default function UnitPrice() {
           <Bars fmt={won} share={false} rows={C.cost.parts.slice(0, 8).map((p) => ({ label: p.label.replace(/^Vercel · /, "Vercel ").replace(/^AWS · (AWS )?/, "AWS "), value: p.krw / Math.max(1, nowActive) }))} />
         </section>
         <section className="pf-card">
-          <h2>가입 유형별 <small>비용은 로그인 · 수업 비중을 반씩 섞어 나눔</small></h2>
+          <h2 title="비용은 로그인 · 수업 비중을 반씩 섞어 나눔">가입 유형별 <small>비용 나눔</small></h2>
           <div className="pf-table">
             <div className="pf-tr hd seg"><span>유형</span><span>회원</span><span>활성</span><span>1명당 수업</span><span>월 비용</span><span>활성 1명당</span></div>
             {U.segments.map((g) => (
@@ -114,7 +114,7 @@ export default function UnitPrice() {
         </section>
 
         <section className="pf-card wide">
-          <h2>가격 적정성 <small>수수료 {pct(C.revenue.feeRate)} 반영 · 회원 1명 비용 {won(M.total)} (변동 {won(M.variable)}) · 목표 마진 {pct(U.targetMargin)}</small></h2>
+          <h2 title={`수수료 ${pct(C.revenue.feeRate)} 반영 · 회원 1명 비용 ${won(M.total)} (변동 ${won(M.variable)})`}>가격 적정성 <small>목표 마진 {pct(U.targetMargin)}</small></h2>
           <div className="pf-table scroll">
             <div className="pf-tr hd pz">
               <span>상품</span><span>판매가</span><span>월 환산</span><span>학생 1명 · 월</span>
@@ -133,12 +133,12 @@ export default function UnitPrice() {
               </div>
             ); })}
           </div>
-          <p className="pf-note">학생 수가 많은 이용권은 「회원 1명 = 이용권 1건」으로 보므로 마진이 크게 나옵니다. 학생 참여 비용이 수집 2차로 들어오면 학생 수만큼의 비용을 더해 다시 계산합니다.</p>
+          <p className="pf-note" title="학생 수가 많은 이용권은 「회원 1명 = 이용권 1건」으로 보므로 마진이 크게 나옵니다. 학생 참여 비용이 수집 2차로 들어오면 다시 계산합니다">학생 많은 이용권은 마진이 크게 나옴</p>
         </section>
 
         {chosen && sc && (
           <section className="pf-card wide">
-            <h2>시나리오 — 회원이 이만큼이면? <small>조절하면 바로 다시 계산</small></h2>
+            <h2 title="조절하면 바로 다시 계산">회원이 이만큼이면?</h2>
             <div className="in-sim">
               <label><span>활성 회원 <b>{A.toLocaleString()}명</b></span>
                 <input type="range" min={1} max={Math.max(2000, nowActive * 20)} value={A} onChange={(e) => setAct(Number(e.target.value))} aria-label="활성 회원 수" /></label>
@@ -151,9 +151,9 @@ export default function UnitPrice() {
               <button type="button" className="ed-btn sm" onClick={() => { setAct(null); setPaid(Math.round((C.paidUsers / Math.max(1, C.people)) * 100)); }}>지금 값으로</button>
             </div>
             <div className="in-kpis three">
-              <div className="in-kpi"><span>한 달 매출</span><b><Num v={won(sc.revenue)} ms={400} /></b><small>{Math.round(A * paid / 100)}명 × {won(chosen.monthly)} − 수수료</small></div>
-              <div className="in-kpi"><span>한 달 비용</span><b><Num v={won(sc.cost)} ms={400} /></b><small>고정 {wonS(U.base.fixed)} + 변동 · 증설</small></div>
-              <div className={`in-kpi ${sc.profit >= 0 ? "good" : "bad"}`}><span>손익</span><b>{sc.profit >= 0 ? "+" : "−"}<Num v={won(Math.abs(sc.profit))} ms={400} /></b><small>{beActive ? `손익분기 활성 회원 약 ${beActive.toLocaleString()}명` : "이 조건으로는 손익분기 없음"}</small></div>
+              <div className="in-kpi" title={`${Math.round(A * paid / 100)}명 × ${won(chosen.monthly)} − 수수료`}><span>한 달 매출</span><b><Num v={won(sc.revenue)} ms={400} /></b></div>
+              <div className="in-kpi" title={`고정 ${wonS(U.base.fixed)} + 변동 · 증설`}><span>한 달 비용</span><b><Num v={won(sc.cost)} ms={400} /></b></div>
+              <div className={`in-kpi ${sc.profit >= 0 ? "good" : "bad"}`}><span>손익</span><b>{sc.profit >= 0 ? "+" : "−"}<Num v={won(Math.abs(sc.profit))} ms={400} /></b><small>{beActive ? `분기점 ${beActive.toLocaleString()}명` : "분기점 없음"}</small></div>
             </div>
             <Chart ariaLabel="활성 회원 수에 따른 매출과 비용" fmt={wonS}
                    labels={steps.map((n) => `${n.toLocaleString()}명`)}

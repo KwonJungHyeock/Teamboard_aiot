@@ -618,3 +618,6 @@ button.ed-act:hover { background: var(--panel2); }
 .mem-pw { margin-left: 8px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent); }
 .mem-pw:hover { text-decoration: underline; }
 .mem-pw:disabled { opacity: .5; cursor: default; }
+
+/* 내 정보 — 같은 크기 상자 세 개 대신 얇은 선으로 나눈 묶음 (§G 2026-12-16) */
+.me-page .ed-sec { background: none; box-shadow: none; border-radius: 0; padding-left: 0; padding-right: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }

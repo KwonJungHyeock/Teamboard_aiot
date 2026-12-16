@@ -29,7 +29,7 @@ function deviceName(ua: string | null): string {
 
 export default function Me({ name, email, roleLabel, team }: { name: string; email: string; roleLabel: string; team: string }) {
   return (
-    <div className="ed-page">
+    <div className="ed-page me-page">
       <div className="ed-head"><h1 className="ed-h1">내 정보</h1></div>
       <section className="ed-sec q">
         <h2>계정</h2>

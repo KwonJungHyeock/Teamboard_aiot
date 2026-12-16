@@ -6,6 +6,7 @@
 //   ② 상자 안 상자   바탕 · 둥근 모서리 · 그림자(또는 테두리)를 가진 상자 안에 또 그런 상자(120×48 이상)
 //   ④ 상자 줄   같은 크기 상자 3개 이상이 나란히(숫자 카드 줄 · 카드 목록) — 숫자는 상자 없이, 목록은 선으로
 //   ③ 글 많음   섹션 제목 옆 설명 20자 초과 · 한 덩어리에 30자 넘는 문장이 2개 이상
+//   사람이 쓴 내용(업무 제목 · 문서 이름 등)은 우리 글이 아니라 세지 않는다 — 그 묶음에 data-user-text 를 단다(설명 · 안내 글에는 달지 않는다)
 //   ①②③ 모두 0건이어야 통과. 시안 · 새 화면은 보내기 전에 돌린다.
 import { chromium } from "playwright";
 import { createHmac } from "node:crypto";
@@ -36,7 +37,7 @@ for (const path of paths) {
   const found = await page.evaluate(() => {
     const out = [];
     const name = (el) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${[...el.classList].slice(0, 3).map((c) => "." + c).join("")}`;
-    const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+    const vis = (el) => { const d = el.closest("details:not([open])"); if (d && !el.closest("summary")) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
     const neutral = (c) => { const m = c.match(/[\d.]+/g); if (!m) return true; const [r, g, b, a = 1] = m.map(Number); return +a === 0 || (Math.max(r, g, b) - Math.min(r, g, b) < 18); };
     const isBox = (el) => {
       const cs = getComputedStyle(el), r = el.getBoundingClientRect();
@@ -74,15 +75,23 @@ for (const path of paths) {
       const same = ws.filter((w) => Math.abs(w - ws[0]) <= 4).length >= 3 || hs.filter((h) => Math.abs(h - hs[0]) <= 4).length >= 3;
       if (same && !par.classList.contains("lw-grid")) out.push(["상자 줄", name(par), `같은 상자 ${bs.length}개`]);
     }
+    // ④-2 키 큰 카드(181~320px)도 한 줄에 같은 크기로 3개 이상 나란하면 카드 줄(게이지 카드 줄 등)
+    const tall = new Map();
+    for (const b of boxes) { const r = b.getBoundingClientRect(); if (r.height <= 180 || r.height > 320) continue; const k = b.parentElement; tall.set(k, [...(tall.get(k) ?? []), r]); }
+    for (const [par, rs] of tall) {
+      if (par.classList.contains("lw-grid")) continue;
+      const row = rs.filter((r) => Math.abs(r.top - rs[0].top) <= 4 && Math.abs(r.width - rs[0].width) <= 4);
+      if (row.length >= 3) out.push(["상자 줄", name(par), `키 큰 같은 상자 ${row.length}개`]);
+    }
     // ③ 글 많음
-    for (const s of document.querySelectorAll("h2 small, h3 small, .sub-desc")) { const t = s.textContent.trim(); if (t.length > 20) out.push(["글 많음", name(s), `제목 설명 ${t.length}자: ${t.slice(0, 24)}…`]); }
+    for (const s of document.querySelectorAll("h2 small, h3 small, .sub-desc")) { const t = (s.innerText ?? s.textContent).trim(); if (t.length > 20) out.push(["글 많음", name(s), `제목 설명 ${t.length}자: ${t.slice(0, 24)}…`]); }
     for (const sec of document.querySelectorAll("section, .lw, header")) {
       const long = [];
       const walk = document.createTreeWalker(sec, NodeFilter.SHOW_ELEMENT);
       for (let n = walk.currentNode; n; n = walk.nextNode()) {
-        if (!vis(n) || n.children.length > 3) continue;
-        const t = n.textContent.replace(/\s+/g, " ").trim();
-        if (t.length > 30 && /[가-힣]{2,}.*[가-힣]{2,}/.test(t) && !n.closest("svg") && !n.querySelector("p, li, div, tr, td, th, dt, dd, svg")) long.push(t);
+        if (!vis(n) || n.children.length > 3 || n.closest("[data-user-text], select")) continue;
+        const t = (n.innerText ?? n.textContent).replace(/\s+/g, " ").trim();
+        if (t.length > 30 && /[가-힣]{2,}.*[가-힣]{2,}/.test(t) && !n.closest("svg") && !n.querySelector("p, li, div, tr, td, th, dt, dd, svg, select")) long.push(t);
       }
       if (long.length >= 2) out.push(["글 많음", name(sec), `긴 문장 ${long.length}개: ${long[0].slice(0, 24)}…`]);
     }
