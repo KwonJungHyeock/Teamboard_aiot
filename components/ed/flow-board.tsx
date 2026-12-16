@@ -5,6 +5,7 @@
 //   움직임 줄이기를 켠 기기에서는 점 · 물결 없이 멈춘 그림. 좁은 화면은 세로로 눕힌다.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FlowEdge, FlowKey, FlowModel, FlowNode } from "@/lib/platform-flow";
+import { Orb, OrbDefs, type OrbTone } from "./orb";
 
 type P = { x: number; y: number; r: number };
 const STAGES: FlowKey[] = ["web", "signup", "pass", "class", "paid"];
@@ -49,7 +50,7 @@ function layout(nodes: FlowNode[], tall: boolean) {
 function pathOf(a: P, b: P, kind: FlowEdge["kind"], tall: boolean, W: number) {
   if (kind === "care" && tall) return `M${a.x},${a.y} C${W - 6},${a.y} ${W - 6},${b.y} ${b.x},${b.y}`;
   // 넓은 화면: 묶음 글자 아래로 들어간다(선이 숫자 · 이름을 가로지르지 않게)
-  if (kind === "care") { const ey = b.y + b.r + 42; return `M${a.x + a.r},${a.y} C${a.x + 140},${ey + 28} ${b.x - 70},${ey + 28} ${b.x},${ey}`; }
+  if (kind === "care") { const ey = b.y + b.r + 50; return `M${a.x + a.r},${a.y} C${a.x + 140},${ey + 28} ${b.x - 70},${ey + 28} ${b.x},${ey}`; }
   if (kind === "leak") {
     // 부모 원의 옆구리에서 나가 아래 묶음으로 — 부모 밑 글자를 피한다
     const sx = a.x + Math.sign(b.x - a.x || 1) * a.r * 0.95, sy = a.y + a.r * 0.3;
@@ -123,48 +124,67 @@ export function FlowBoard({ model, lines, note }: { model: FlowModel; lines: { t
 
   return (
     <div className={`fb${still ? " still" : ""}`} ref={wrap}>
+      <div className="stage3d fb-stage">
       <svg viewBox={`0 0 ${W} ${H}`} className="fb-svg" role="img" aria-label={`회원 흐름 — ${say}. 오늘 연락 ${model.today}건`}>
         <defs>
-          <radialGradient id="fb-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity=".22" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+          <OrbDefs px="fb" />
+          <radialGradient id="fb-halo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity=".20" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id="fb-tube" gradientUnits="userSpaceOnUse" x1="0" x2={W} y1="0" y2="0">
+            <stop offset="0%" className="fb-t0" /><stop offset="100%" className="fb-t1" />
+          </linearGradient>
         </defs>
-        {/* 선 */}
-        {edges.map(({ e, d, i }) => (
-          <path key={`l${i}`} id={`fb-e${i}`} d={d} className={`fb-edge ${e.kind}${e.rate ? " on" : ""}`}
-            style={e.kind === "flow" ? { strokeWidth: 1.5 + 5 * Math.sqrt(e.rate / maxFlow) } : undefined}>
-            <title>{`${e.window} ${e.rate}`}</title>
-          </path>
-        ))}
-        {/* 선 위로 흐르는 점 — 앞뒤 간격을 고르게(시작 시각을 음수로 당겨 처음부터 흐르는 중) */}
-        {!still && edges.map(({ e, i, k, dur }) => Array.from({ length: k }, (_, j) => (
-          <circle key={`p${i}-${j}`} r={e.kind === "leak" ? 2.6 : 3.2} className={`fb-dot ${e.kind}`}>
-            <animateMotion dur={`${dur.toFixed(2)}s`} begin={`${(-(dur * j) / k).toFixed(2)}s`} repeatCount="indefinite">
-              <mpath href={`#fb-e${i}`} />
-            </animateMotion>
-          </circle>
-        )))}
+        {/* 선 — 흐르는 관: 바깥 번짐 + 안쪽 관 */}
+        {edges.map(({ e, d, i }) => {
+          const w = e.kind === "flow" ? 2 + 6 * Math.sqrt(e.rate / maxFlow) : 0;
+          return (
+            <g key={`l${i}`}>
+              {e.kind === "flow" && e.rate > 0 && <path d={d} className="fb-tube-glow" style={{ strokeWidth: w + 12 }} filter="url(#fb-soft)" />}
+              <path id={`fb-e${i}`} d={d} className={`fb-edge ${e.kind}${e.rate ? " on" : ""}`}
+                style={e.kind === "flow" ? { strokeWidth: w } : undefined}>
+                <title>{`${e.window} ${e.rate}`}</title>
+              </path>
+              {e.kind === "flow" && e.rate > 0 && <path d={d} className="fb-tube-hi" style={{ strokeWidth: Math.max(1, w * 0.28) }} />}
+            </g>
+          );
+        })}
+        {/* 선 위로 흐르는 빛 — 머리 + 꼬리 둘(혜성). 시작 시각을 음수로 당겨 처음부터 흐르는 중 */}
+        {!still && edges.map(({ e, i, k, dur }) => Array.from({ length: k }, (_, j) => {
+          const b0 = -(dur * j) / k;
+          return [0, 0.045, 0.09].map((lag, t) => (
+            <circle key={`p${i}-${j}-${t}`} r={(e.kind === "leak" ? 2.6 : 3.3) * (1 - t * 0.28)} className={`fb-dot ${e.kind} t${t}`}
+              filter={t === 0 ? "url(#fb-glow)" : undefined}>
+              <animateMotion dur={`${dur.toFixed(2)}s`} begin={`${(b0 - lag * dur).toFixed(2)}s`} repeatCount="indefinite">
+                <mpath href={`#fb-e${i}`} />
+              </animateMotion>
+            </circle>
+          ));
+        }))}
         {!still && bursts.map((b) => careD.has(b.to) && <Burst key={b.id} d={careD.get(b.to)!} kind="care" />)}
-        {/* 노드 */}
+        {/* 노드 — 입체 구슬 */}
         {model.nodes.map((n, idx) => {
           const p = pos.get(n.key); if (!p) return null;
           const hot = n.kind === "risk" && n.value > 0;
           const hit = bursts.some((b) => b.to === n.key);
           const right = tall && n.kind === "stage";
+          const tone: OrbTone = n.kind === "team" ? "ink" : n.kind === "stage" ? "blue" : hot ? "red" : "green";
           return (
             <a key={n.key} href={n.href} className={`fb-node ${n.kind}${hot ? " hot" : ""}${n.kind === "risk" && !hot ? " calm" : ""}`}
                aria-label={`${n.label} ${n.value}${n.unit} · ${n.sub}`}>
-              {n.kind === "stage" && <circle cx={p.x} cy={p.y} r={p.r * 1.9} fill="url(#fb-glow)" className="fb-halo" />}
+              {n.kind === "stage" && <circle cx={p.x} cy={p.y} r={p.r * 2} fill="url(#fb-halo)" className="fb-halo" />}
               {!still && (n.kind === "stage" || hot) && (
                 <circle cx={p.x} cy={p.y} r={p.r} className="fb-ripple" style={{ animationDelay: `${(idx * 0.53) % 3}s` }} />
               )}
               {hit && <circle cx={p.x} cy={p.y} r={p.r} className="fb-ripple now" />}
-              <circle cx={p.x} cy={p.y} r={p.r} className="fb-core" />
+              <g className="fb-core-g" style={{ transformOrigin: `${p.x}px ${p.y}px` }}>
+                <Orb px="fb" cx={p.x} cy={p.y} r={p.r} tone={tone} />
+              </g>
               {n.kind === "team"
                 ? <>
                     <text x={p.x} y={p.y + 4} className="fb-in">팀</text>
-                    <text x={p.x} y={p.y + p.r + 18} className="fb-v sm">{n.value}<tspan className="fb-u">{n.unit}</tspan></text>
-                    <text x={p.x} y={p.y + p.r + 33} className="fb-l">{n.label} · {n.sub}</text>
+                    <text x={p.x} y={p.y + p.r + 22} className="fb-v sm">{n.value}<tspan className="fb-u">{n.unit}</tspan></text>
+                    <text x={p.x} y={p.y + p.r + 37} className="fb-l">{n.label} · {n.sub}</text>
                   </>
                 : right
                   ? <>
@@ -173,14 +193,15 @@ export function FlowBoard({ model, lines, note }: { model: FlowModel; lines: { t
                       <text x={p.x + p.r + 12} y={p.y + 32} className="fb-s st">{n.sub}</text>
                     </>
                   : <>
-                      <text x={p.x} y={p.y + p.r + (n.kind === "risk" ? 18 : 24)} className={`fb-v${n.kind === "risk" ? " sm" : ""}`}>{n.value.toLocaleString()}<tspan className="fb-u">{n.unit}</tspan></text>
-                      <text x={p.x} y={p.y + p.r + (n.kind === "risk" ? 33 : 42)} className="fb-l">{n.label}</text>
-                      {n.kind === "stage" && <text x={p.x} y={p.y + p.r + 58} className="fb-s">{n.sub}</text>}
+                      <text x={p.x} y={p.y + p.r + (n.kind === "risk" ? 22 : 28)} className={`fb-v${n.kind === "risk" ? " sm" : ""}`}>{n.value.toLocaleString()}<tspan className="fb-u">{n.unit}</tspan></text>
+                      <text x={p.x} y={p.y + p.r + (n.kind === "risk" ? 37 : 46)} className="fb-l">{n.label}</text>
+                      {n.kind === "stage" && <text x={p.x} y={p.y + p.r + 62} className="fb-s">{n.sub}</text>}
                     </>}
             </a>
           );
         })}
       </svg>
+      </div>
       <div className="fb-foot">
         <div className="lw-lines fb-lines">
           {lines.map((l) => <p key={l.text}><i className={`lw-dot ${l.tone}`} />{l.text}</p>)}

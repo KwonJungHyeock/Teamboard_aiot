@@ -14,6 +14,12 @@ import { RequestUpload } from "../request-upload";
 import { Chart, Num, Spark } from "../charts";
 import { FlowBoard } from "../flow-board";
 import { flowModel } from "@/lib/platform-flow";
+import { mapModel } from "@/lib/platform-map";
+import type { Region } from "@/lib/kr-region";
+import { isInternal } from "@/lib/platform-words";
+import { KitOrbs } from "../kit-orbs";
+import { RegionBlocks } from "../region-blocks";
+import { OpsStrip } from "../ops-strip";
 import type { WebView } from "@/lib/vercel-web";
 
 interface Raw {
@@ -43,6 +49,11 @@ export default function Pulse() {
   const [ins, setIns] = useState<Ins | null>(null);
   const [cs, setCs] = useState<ContactStats | null>(null);
   const [web7, setWeb7] = useState<number | null>(null);
+  // 제품 · 지역 — 고르면(누르면) 서로 걸러지고, 올려 두면 미리 보인다
+  const [fKit, setFKit] = useState<number | null>(null);
+  const [fReg, setFReg] = useState<Region | null>(null);
+  const [hKit, setHKit] = useState<number | null>(null);
+  const [hReg, setHReg] = useState<Region | null>(null);
   const [err, setErr] = useState("");
   const [goalOpen, setGoalOpen] = useState(false);
   const [party, setParty] = useState(0);
@@ -78,6 +89,20 @@ export default function Pulse() {
   } : null), [raw, ins]);
   const C = useMemo(() => (input ? compute(input) : null), [input]);
   const P = useMemo(() => (input && C ? computePulse(input, C, cs) : null), [input, C, cs]);
+  const map = useMemo(() => {
+    if (!raw?.latest) return null;
+    const people = raw.users.filter((u) => !u.deletedAt && !isInternal(u, raw.internal));
+    return mapModel({
+      classes: raw.classes, kits: raw.kits, passes: raw.passes, memberSchools: people.map((u) => u.school), customerIds: new Set(people.map((u) => u.id)),
+      now: Date.parse(raw.latest.takenAt), focusKit: hKit ?? fKit, focusRegion: hReg ?? fReg,
+    });
+  }, [raw, fKit, fReg, hKit, hReg]);
+  const lastContact = useMemo(() => {
+    const l = [...(cs?.last ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+    if (!l) return null;
+    const res = RESULTS.find((r) => r.v === l.result)?.label ?? "연락";
+    return { who: l.who, what: `${ACT_LABEL[l.kind as ActKind]?.title ?? ""} 회원 — ${res}`, at: l.at };
+  }, [cs]);
   const flow = useMemo(() => (input && P ? flowModel(input, P.acts, cs, web7) : null), [input, P, cs, web7]);
 
   if (err) return <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1><div className="ed-err">{err}</div></div>;
@@ -109,12 +134,34 @@ export default function Pulse() {
         <RequestUpload big kits={raw.kits} internal={raw.internal} onDone={(t) => { show(t); void load(); }} />
       )}
 
+      <OpsStrip takenAt={raw.latest.takenAt} collector={raw.latest.source === "collector"} openSessions={raw.latest.extra.quality?.openSessions}
+        last={lastContact} polling />
+
       {/* Linear Insights 결: 위젯 하나 = 질문 하나 · 큰 제목 · 큰 숫자 · 표는 칸 선 · 색은 상태에만 */}
       <div className="lw-grid">
         <section className="lw w12 fb-card" aria-label="회원 흐름 · 지금 상황">
           <h2>회원 흐름 <small>{kst(raw.latest.takenAt)} 기준 · 노드를 누르면 그 목록으로</small></h2>
           {flow && <FlowBoard model={flow} lines={P.lines} note="회원 숫자 매일 새벽 4시 · 연락은 바로" />}
         </section>
+
+        {map && (
+          <>
+            <section className="lw w7" aria-label="제품별 수업 활성">
+              <h2>제품별 수업 활성 <small>{fReg ? `${fReg} 수업만` : "전체 지역"} · 누르면 지역이 그 제품으로</small></h2>
+              <KitOrbs kits={map.kits} focus={fKit} onFocus={setFKit} onHover={setHKit} />
+            </section>
+            <section className="lw w5" aria-label="지역별 수업">
+              <h2>지역별 수업 <small>{fKit ? `${raw.kits.find((k) => k.id === fKit)?.name ?? ""}만` : "전체 제품"} · 누르면 제품이 그 지역으로</small></h2>
+              <RegionBlocks regions={map.regions} focus={fReg} onFocus={setFReg} onHover={setHReg} unknown={map.unknownSchools} known={map.knownSchools} />
+            </section>
+            {(fKit || fReg) && (
+              <p className="pu-focus" role="status">
+                보는 중 {fKit && <span className="chip">{raw.kits.find((k) => k.id === fKit)?.name}</span>}{fReg && <span className="chip">{fReg}</span>}
+                <button type="button" className="ed-btn sm" onClick={() => { setFKit(null); setFReg(null); }}>모두 보기</button>
+              </p>
+            )}
+          </>
+        )}
 
         <section className="lw w4" aria-label="오늘의 팀 미션">
           <h2>오늘 팀 미션</h2>
