@@ -157,6 +157,8 @@ export async function setInternal(s: SessionUser, body: unknown): Promise<PfInte
     if (!Number.isInteger(id) || id <= 0) throw new PfError("고객 번호가 이상합니다.");
     // 내부로: 직접 표시 + 예외에서 뺌 / 고객으로: 직접 표시에서 빼고, 규칙에 걸리면 예외로
     if (b.internal === true) { ids = Array.from(new Set([...ids, id])); keepIds = keepIds.filter((x) => x !== id); }
+    // keep: false — 「제외 계정」 목록에서 지우기만(규칙에 걸리면 다시 내부로 본다). 기본은 「회원으로 되돌리기」(예외로 둔다)
+    else if (b.keep === false) ids = ids.filter((x) => x !== id);
     else { ids = ids.filter((x) => x !== id); keepIds = Array.from(new Set([...keepIds, id])); }
   }
   const next: PfInternal = { domains, ids: ids.slice(0, 500), schools, names, prefixes, keepIds: keepIds.slice(0, 500), emails };
