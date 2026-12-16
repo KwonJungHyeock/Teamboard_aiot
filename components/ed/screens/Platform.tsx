@@ -613,6 +613,7 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
   const [em, setEm] = useState<string[]>(I.emails ?? []);
   const [ids, setIds] = useState<number[]>(I.ids);
   const [q, setQ] = useState("");
+  const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; undo?: () => void } | null>(null);
   const split = (t: string) => t.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean);
@@ -749,21 +750,31 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
         )}
         <div className="pf-int-list">
           {em.length + ids.length === 0 && <p className="st">아직 없습니다. 직원 · 테스트 계정 이메일을 넣으세요.</p>}
-          {em.map((e) => {
-            const us = byEmail.get(e) ?? [];
+          {/* 최근 넣은 것이 위로 · 처음엔 6개만, 나머지는 「모두 보기」 */}
+          {[...em.map((e) => ({ k: `e${e}`, e })), ...ids.map((id) => ({ k: `i${id}`, id }))].reverse().slice(0, all ? undefined : 6).map((r) => {
+            if ("e" in r && r.e) {
+              const us = byEmail.get(r.e) ?? [];
+              const e = r.e;
+              return (
+                <div key={r.k} className="pf-dr-row">
+                  <span><b title={e}>{e}</b><small title={us.map((u) => who(u)).join(", ")}>{us.length ? us.map((u) => who(u)).join(", ") : "아직 가입 안 함 — 가입하면 바로 빠짐"}</small></span>
+                  <button type="button" className="ed-btn sm" disabled={busy} onClick={() => removeEmail(e)} aria-label={`${e} 삭제`}>삭제</button>
+                </div>
+              );
+            }
+            const id = (r as { id: number }).id, u = byId.get(id);
             return (
-              <div key={`e${e}`} className="pf-dr-row">
-                <span><b>{e}</b><small>{us.length ? us.map((u) => who(u)).join(", ") : "플랫폼에 아직 없는 주소 — 가입하면 바로 빠집니다"}</small></span>
-                <button type="button" className="ed-btn sm" disabled={busy} onClick={() => removeEmail(e)} aria-label={`${e} 삭제`}>삭제</button>
+              <div key={r.k} className="pf-dr-row">
+                <span><b>#{id}{u?.email ? ` · ${u.email}` : ""}</b><small>{u ? who(u) : "플랫폼에 없는 번호"} · 회원 번호로 표시</small></span>
+                <button type="button" className="ed-btn sm" disabled={busy} onClick={() => removeId(id)} aria-label={`#${id} 삭제`}>삭제</button>
               </div>
             );
           })}
-          {ids.map((id) => (
-            <div key={`i${id}`} className="pf-dr-row">
-              <span><b>#{id}{byId.get(id)?.email ? ` · ${byId.get(id)!.email}` : ""}</b><small>{byId.get(id) ? who(byId.get(id)) : "플랫폼에 없는 번호"} · 회원 번호로 표시</small></span>
-              <button type="button" className="ed-btn sm" disabled={busy} onClick={() => removeId(id)} aria-label={`#${id} 삭제`}>삭제</button>
-            </div>
-          ))}
+          {em.length + ids.length > 6 && (
+            <button type="button" className="ed-btn sm pf-int-more" onClick={() => setAll(!all)}>
+              {all ? "접기" : `모두 보기 (${em.length + ids.length}개)`}
+            </button>
+          )}
         </div>
 
         <h3>규칙 <small>이 규칙과 제외 계정을 합쳐 내부 계정 {hit}명 (저장 전 미리 보기)</small></h3>
