@@ -644,24 +644,35 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
   // 추가 — 이메일 · 회원 번호를 여러 개 한 번에(붙여 넣기). 둘 다 아니면 찾은 사람 하나
   const sugg = useMemo(() => {
     const t = q.trim().toLowerCase();
-    if (t.length < 2 || /[\s,;]/.test(t)) return [];
+    if (t.length < 2 || /[\s,;@]/.test(t) || /^#?\d+$/.test(t)) return [];
     return v.users.filter((u) => !isInternal(u, { ...draft, domains: [], schools: [], names: [], prefixes: [] }) &&
       (u.name.toLowerCase().includes(t) || u.email.toLowerCase().includes(t) || String(u.id) === t.replace(/^#/, ""))).slice(0, 6);
   }, [q, v.users, em, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 붙여 넣은 글 풀기 — 이메일 · 회원 번호는 한꺼번에, 그 밖은 「모양이 이상함」
+  const parsed = useMemo(() => {
+    const toks = Array.from(new Set(q.split(/[\s,;]+/).map((x) => x.trim().toLowerCase().replace(/^<|>$/g, "")).filter(Boolean)));
+    const isEm = (x: string) => /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(x);
+    const isId = (x: string) => /^#?\d+$/.test(x) && Number(x.replace(/^#/, "")) > 0;
+    const newEm = toks.filter((x) => isEm(x) && !em.includes(x));
+    const newIds = toks.filter(isId).map((x) => Number(x.replace(/^#/, ""))).filter((n) => !ids.includes(n));
+    const dup = toks.filter((x) => (isEm(x) && em.includes(x)) || (isId(x) && ids.includes(Number(x.replace(/^#/, ""))))).length;
+    const bad = toks.filter((x) => !isEm(x) && !isId(x));
+    const bulk = toks.length > 1 || toks.some((x) => isEm(x) || isId(x));
+    return { toks, newEm, newIds, dup, bad, bulk };
+  }, [q, em, ids]);
   const addFromText = () => {
-    const toks = q.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
-    const newEm = toks.filter((x) => /^[^@]+@[^@]+\.[^@]+$/.test(x) && !em.includes(x));
-    const newIds = toks.map((x) => x.replace(/^#/, "")).filter((x) => /^\d+$/.test(x)).map(Number).filter((n) => n > 0 && !ids.includes(n));
+    const { toks, newEm, newIds, dup, bad, bulk } = parsed;
+    if (!bulk && sugg.length === 1) return addUser(sugg[0]);
     if (!newEm.length && !newIds.length) {
-      if (sugg.length === 1) return addUser(sugg[0]);
-      setMsg({ text: toks.length ? "이미 목록에 있거나 이메일 · 회원 번호 모양이 아닙니다." : "이메일이나 회원 번호를 적으세요." });
+      setMsg({ text: !toks.length ? "이메일이나 회원 번호를 적으세요." : dup ? "이미 목록에 있습니다." : "이메일 · 회원 번호 모양이 아닙니다. 이름은 적은 뒤 아래 목록에서 고르세요." });
       return;
     }
+    const n = newEm.length + newIds.length;
     void run(async () => {
       if (newEm.length) await putEmails([...em, ...newEm]);
-      for (const n of newIds) await putId(n, true);
+      for (const id of newIds) await putId(id, true);
       setQ("");
-    }, { text: `${newEm.length + newIds.length}개를 제외 계정에 넣었습니다.` });
+    }, { text: `${n}개를 제외 계정에 넣었습니다.${dup ? ` 이미 있던 ${dup}개는 그대로.` : ""}${bad.length ? ` 모양이 이상한 ${bad.length}개는 뺐습니다.` : ""}` });
   };
   const addUser = (u: PfUser) => {
     const e = u.email.trim().toLowerCase();
@@ -699,11 +710,31 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
 
         <h3>제외 계정 <small>{em.length + ids.length}개 · 플랫폼 계정과 맞는 것 {matched}명</small></h3>
         <div className="pf-int-add">
-          <input className="ed-input" value={q} onChange={(e) => setQ(e.target.value)} disabled={busy}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addFromText(); } }}
-            placeholder="이메일 · 회원 번호 · 이름 (여러 개 붙여 넣기 가능)" aria-label="제외할 계정" />
-          <button type="button" className="ed-btn pri sm" disabled={busy || !q.trim()} onClick={addFromText}>추가</button>
+          <textarea className="ed-input" value={q} onChange={(e) => setQ(e.target.value)} disabled={busy}
+            rows={Math.min(8, Math.max(2, q.split("\n").length))}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); addFromText(); } }}
+            placeholder={"이메일 · 회원 번호를 붙여 넣으세요 — 여러 개 한 번에 (한 줄에 하나 또는 쉼표로)\n이름을 적으면 맞는 회원을 찾아 줍니다"} aria-label="제외할 계정" />
+          <div className="pf-int-addbar">
+            <small>
+              {parsed.bulk
+                ? <>새로 넣을 것 <b>{parsed.newEm.length + parsed.newIds.length}개</b>{parsed.dup > 0 && ` · 이미 있음 ${parsed.dup}`}{parsed.bad.length > 0 && ` · 모양이 이상함 ${parsed.bad.length}`}</>
+                : "Enter 넣기 · Shift+Enter 줄 바꿈"}
+            </small>
+            <button type="button" className="ed-btn pri" disabled={busy || !q.trim() || (parsed.bulk && parsed.newEm.length + parsed.newIds.length === 0)} onClick={addFromText}>
+              {parsed.bulk && parsed.newEm.length + parsed.newIds.length > 1 ? `${parsed.newEm.length + parsed.newIds.length}개 넣기` : "넣기"}
+            </button>
+          </div>
         </div>
+        {parsed.bulk && parsed.toks.length > 1 && (
+          <div className="pf-int-prev" aria-label="넣을 것 미리 보기">
+            {parsed.newEm.map((e) => {
+              const us = byEmail.get(e) ?? [];
+              return <span key={e} className={us.length ? "on" : ""} title={us.length ? us.map((u) => who(u)).join(", ") : "플랫폼에 아직 없는 주소"}>{e}{us.length ? ` · ${us[0].name || "이름 없음"}` : ""}</span>;
+            })}
+            {parsed.newIds.map((id) => <span key={id} className={byId.has(id) ? "on" : ""}>#{id}{byId.get(id)?.name ? ` · ${byId.get(id)!.name}` : ""}</span>)}
+            {parsed.bad.map((x) => <span key={x} className="bad" title="이메일 · 회원 번호가 아니라 넣지 않습니다">{x}</span>)}
+          </div>
+        )}
         {sugg.length > 0 && (
           <div className="pf-int-sugg" role="listbox" aria-label="찾은 계정">
             {sugg.map((u) => (
