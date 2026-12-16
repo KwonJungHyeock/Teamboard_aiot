@@ -2,6 +2,8 @@
 // 이름 · 사람 목록은 actor 에서 읽고, 소개 글은 config 두 칸에 둔다(코드 · 저장소에는 이름을 싣지 않는다).
 //   team_intro    — { slogan, line }            팀장 · 관리자만 고친다
 //   team_profiles — { [actorId]: TeamProfile }  본인 또는 팀장 · 관리자. 한 사람 몫만 합쳐 쓴다(동시에 고쳐도 남의 칸을 덮지 않는다)
+//   team_layout   — { order: actorId[], hidden: actorId[] }  팀장 · 관리자. 보일 사람 · 순서(「사람 정하기」 — 붙여넣기로 한 번에)
+//   숨긴 사람은 카드 · 별자리 · 숫자 어디에도 세지 않는다.
 // Claude 를 거친 세션은 읽기만 한다.
 import { query, queryOne } from "@/lib/db";
 import { viaClaude } from "@/lib/claude-guard";
@@ -28,12 +30,15 @@ export interface TeamView {
   links: { a: number; b: number; n: number }[];
   /** 둘 이상이 함께 한 업무 수(최근 180일) */
   shared: number;
+  /** 팀장 · 관리자에게만 — 숨긴 사람(「사람 정하기」에서 다시 보이게) */
+  hidden: { id: number; name: string }[];
 }
 /** 슬로건을 아직 안 정했을 때 — `*낱말*` 은 강조 */
 export const DEFAULT_INTRO: TeamIntro = { slogan: "Come *grow* with us", line: "문제를 푸는 만큼, 함께 자랍니다" };
 const WEEKS = 12;
 
 const INTRO = "team_intro";
+const LAYOUT = "team_layout";
 const PROFILES = "team_profiles";
 const EMPTY: TeamProfile = { rank: "", title: "", part: "", scope: [], photo: "" };
 const PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -48,7 +53,7 @@ function cleanProfile(v: unknown): TeamProfile {
 }
 
 export async function getTeam(s: SessionUser): Promise<TeamView> {
-  const [intro, prof, people] = await Promise.all([
+  const [intro, prof, all, lay] = await Promise.all([
     queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [INTRO]),
     queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [PROFILES]),
     query<{ id: number; name: string; role: string | null; open: number; done7: number }>(
@@ -60,7 +65,13 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
          FROM actor a LEFT JOIN account ac ON ac.actor_id = a.id
         WHERE a.type = 'human' AND a.is_active AND (ac.role IS NULL OR ac.role <> 'viewer')
         ORDER BY CASE ac.role WHEN 'lead' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, a.id`),
+    queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [LAYOUT]),
   ]);
+  // 보일 사람 · 순서 — 정한 순서 먼저, 안 정한 사람은 그 뒤 원래 순서
+  const order = nums(lay?.value?.order), hiddenIds = new Set(nums(lay?.value?.hidden));
+  const rank = (id: number) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+  const people = all.filter((p) => !hiddenIds.has(p.id)).sort((a, b) => rank(a.id) - rank(b.id));
+  const visible = people.map((p) => p.id);
   // 팀 업무만(공개 · 살아 있음 · 위 업무). 주는 KST 월요일부터
   const TEAM = `t.is_active AND t.visibility = 'team' AND t.parent_task_id IS NULL`;
   const [done, pairs, shared] = await Promise.all([
@@ -79,17 +90,23 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
          SELECT t.id, m.actor_id FROM task t JOIN task_member m ON m.task_id = t.id AND m.is_active
           WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.created_at >= now() - interval '180 days')
        SELECT x.aid AS a, y.aid AS b, count(*)::int AS n FROM p x JOIN p y ON x.tid = y.tid AND x.aid < y.aid GROUP BY 1, 2`),
+    // 보이는 사람이 둘 이상 붙은 업무
     queryOne<{ n: number }>(
-      `SELECT count(DISTINCT t.id)::int AS n FROM task t JOIN task_member m ON m.task_id = t.id AND m.is_active AND m.actor_id IS DISTINCT FROM t.assignee_id
-        WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.created_at >= now() - interval '180 days'`),
+      `WITH p AS (
+         SELECT t.id AS tid, t.assignee_id AS aid FROM task t
+          WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.assignee_id = ANY($1::int[]) AND t.created_at >= now() - interval '180 days'
+         UNION
+         SELECT t.id, m.actor_id FROM task t JOIN task_member m ON m.task_id = t.id AND m.is_active AND m.actor_id = ANY($1::int[])
+          WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.created_at >= now() - interval '180 days')
+       SELECT count(*)::int AS n FROM (SELECT tid FROM p GROUP BY tid HAVING count(*) >= 2) x`, [visible]),
   ]);
   const ids = new Set(people.map((p) => p.id));
   const teamWeeks = Array<number>(WEEKS).fill(0);
   const byPerson = new Map<number, number[]>();
   for (const r of done) {
     if (r.ago < 0 || r.ago >= WEEKS) continue;
+    if (r.id === null || !ids.has(r.id)) continue;
     teamWeeks[WEEKS - 1 - r.ago] += r.n;
-    if (r.id === null) continue;
     const xs = byPerson.get(r.id) ?? Array<number>(WEEKS).fill(0);
     xs[WEEKS - 1 - r.ago] += r.n; byPerson.set(r.id, xs);
   }
@@ -105,7 +122,47 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
     canLead: isLeadUser(s) && !viaClaude(s),
     meId: s.id,
     readOnly: viaClaude(s),
+    hidden: isLeadUser(s) ? all.filter((p) => hiddenIds.has(p.id)).map((p) => ({ id: p.id, name: p.name })) : [],
   };
+}
+
+const nums = (v: unknown): number[] => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
+
+/**
+ * 「사람 정하기」(팀장 · 관리자) — 보일 사람 · 순서, 그리고 여러 사람 소개를 한 번에.
+ * body: { order: id[], hidden: id[], profiles?: { id, profile }[] } — 소개의 사진은 안 보내면 있던 것을 둔다.
+ */
+export async function setSetup(s: SessionUser, body: unknown): Promise<void> {
+  if (viaClaude(s)) throw new TeamError("팀 소개는 화면에서 고칩니다.", 403);
+  if (!isLeadUser(s)) throw new TeamError("사람 정하기는 팀장 · 관리자가 합니다.", 403);
+  const o = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const order = Array.from(new Set(nums(o.order))).slice(0, 200), hidden = Array.from(new Set(nums(o.hidden))).slice(0, 200);
+  const ids = [...order, ...hidden];
+  const live = await query<{ id: number }>(`SELECT id FROM actor WHERE type = 'human' AND is_active AND id = ANY($1::int[])`, [ids]);
+  if (live.length !== new Set(ids).size) throw new TeamError("없는 사람이 섞여 있습니다.");
+  const list = Array.isArray(o.profiles) ? o.profiles.slice(0, 50) : [];
+  const patch: Record<string, TeamProfile> = {};
+  if (list.length) {
+    const cur = (await queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [PROFILES]))?.value ?? {};
+    for (const it of list) {
+      const x = (it && typeof it === "object" ? it : {}) as Record<string, unknown>;
+      const id = Number(x.id);
+      if (!ids.includes(id)) throw new TeamError("소개할 사람이 목록에 없습니다.");
+      const raw = (x.profile && typeof x.profile === "object" ? x.profile : {}) as Record<string, unknown>;
+      const prev = cur[String(id)] ? cleanProfile(cur[String(id)]) : EMPTY;
+      patch[String(id)] = cleanProfile({ ...raw, photo: typeof raw.photo === "string" ? raw.photo : prev.photo });
+    }
+  }
+  await query(
+    `INSERT INTO config (key, value, updated_by, updated_at) VALUES ($1, $2::jsonb, $3, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+    [LAYOUT, JSON.stringify({ order, hidden }), s.id]);
+  if (Object.keys(patch).length) {
+    await query(
+      `INSERT INTO config (key, value, updated_by, updated_at) VALUES ($1, $2::jsonb, $3, now())
+       ON CONFLICT (key) DO UPDATE SET value = config.value || EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+      [PROFILES, JSON.stringify(patch), s.id]);
+  }
 }
 
 export async function setIntro(s: SessionUser, body: unknown): Promise<TeamIntro> {

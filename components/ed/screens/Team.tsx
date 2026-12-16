@@ -19,6 +19,7 @@ interface Member { id: number; name: string; role: string | null; profile: Profi
 interface View {
   intro: { slogan: string; line: string }; members: Member[]; canLead: boolean; meId: number; readOnly: boolean;
   weeks: number[]; links: { a: number; b: number; n: number }[]; shared: number;
+  hidden: { id: number; name: string }[];
 }
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -34,6 +35,7 @@ export default function TeamScreen() {
   const [editIntro, setEditIntro] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [hot, setHot] = useState<number | null>(null);
+  const [setup, setSetup] = useState(false);
   const [toast, showToast] = useToast();
   const rows = useRef(new Map<number, HTMLLIElement>());
   const load = useCallback(() => api<View>("/api/ed/team").then(setV).catch((e) => setErr(e instanceof Error ? e.message : "읽지 못했습니다")), []);
@@ -79,7 +81,11 @@ export default function TeamScreen() {
       </section>
 
       <section className="tm-people" aria-label="팀원">
-        <h2 className="tm-h2">사람</h2>
+        <div className="tm-ph">
+          <h2 className="tm-h2">사람</h2>
+          {v.canLead && !setup && <button type="button" className="tm-edit" onClick={() => setSetup(true)} title="보일 사람 · 순서 · 소개를 한 번에">사람 정하기</button>}
+        </div>
+        {setup && <Setup v={v} onClose={() => setSetup(false)} onSaved={() => { setSetup(false); void load(); showToast("사람 · 순서 · 소개를 정했습니다"); }} />}
         <ul className="tm-gal" onPointerLeave={() => setHot(null)}>
           {v.members.map((m, i) => (
             <li key={m.id} ref={(el) => { if (el) rows.current.set(m.id, el); else rows.current.delete(m.id); }}
@@ -234,6 +240,72 @@ function Card({ m, me, canEdit, onEdit }: { m: Member; me: boolean; canEdit: boo
         <Link href={`/v3/people/${m.id}`} className="tm-load" title="지금 맡은 팀 업무 · 성과 카드로"><b className="tn">{m.open}</b><small>푸는 중</small></Link>
       </div>
     </>
+  );
+}
+
+/**
+ * 사람 정하기(팀장 · 관리자) — 보일 사람 · 순서. 아래 칸에 한 줄에 한 사람씩 붙여 넣으면
+ * 그 순서대로 보이고(없는 사람은 숨김) 소개까지 채운다: `이름 | 직급 | 직책 | 파트 | 업무 범위(쉼표로)`
+ */
+function Setup({ v, onClose, onSaved }: { v: View; onClose: () => void; onSaved: () => void }) {
+  const [rows, setRows] = useState(() => [...v.members.map((m) => ({ id: m.id, name: m.name, on: true })), ...v.hidden.map((h) => ({ ...h, on: false }))]);
+  const [paste, setPaste] = useState("");
+  const [profiles, setProfiles] = useState<{ id: number; profile: Omit<Profile, "photo"> }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const move = (i: number, d: number) => setRows((xs) => { const j = i + d; if (j < 0 || j >= xs.length) return xs; const ys = [...xs]; [ys[i], ys[j]] = [ys[j], ys[i]]; return ys; });
+  const apply = () => {
+    setErr("");
+    const lines = paste.split(/\n/).map((l) => l.trim()).filter(Boolean);
+    const got: typeof profiles = [], miss: string[] = [];
+    for (const l of lines) {
+      const [name = "", rank = "", title = "", part = "", scope = ""] = l.split("|").map((x) => x.trim());
+      const r = rows.find((x) => x.name === name) ?? rows.find((x) => name && x.name.startsWith(name));
+      if (!r) { miss.push(name || l.slice(0, 10)); continue; }
+      if (got.some((g) => g.id === r.id)) continue;
+      got.push({ id: r.id, profile: { rank, title, part, scope: scope.split(/[,，]/).map((x) => x.trim()).filter(Boolean) } });
+    }
+    if (miss.length) { setErr(`이름을 못 찾았습니다: ${miss.join(", ")}`); return; }
+    if (!got.length) { setErr("붙여 넣은 줄이 없습니다"); return; }
+    const ids = got.map((g) => g.id);
+    setRows((xs) => [...ids.map((id) => ({ ...xs.find((x) => x.id === id)!, on: true })), ...xs.filter((x) => !ids.includes(x.id)).map((x) => ({ ...x, on: false }))]);
+    setProfiles(got);
+  };
+  const save = async () => {
+    setBusy(true); setErr("");
+    try {
+      await api("/api/ed/team", { method: "PUT", body: { setup: { order: rows.filter((r) => r.on).map((r) => r.id), hidden: rows.filter((r) => !r.on).map((r) => r.id), profiles } } });
+      onSaved();
+    } catch (e) { setErr(e instanceof Error ? e.message : "저장하지 못했습니다"); setBusy(false); }
+  };
+  return (
+    <div className="tm-setup">
+      <ol className="tm-sl">
+        {rows.map((r, i) => (
+          <li key={r.id} className={r.on ? undefined : "off"}>
+            <span className="n tn">{r.on ? rows.filter((x, k) => x.on && k <= i).length : "—"}</span>
+            <b>{r.name}</b>
+            {profiles.some((p) => p.id === r.id) && <em>소개 채움</em>}
+            <span className="sp" />
+            <button type="button" onClick={() => move(i, -1)} aria-label={`${r.name} 위로`} disabled={i === 0}>↑</button>
+            <button type="button" onClick={() => move(i, 1)} aria-label={`${r.name} 아래로`} disabled={i === rows.length - 1}>↓</button>
+            <button type="button" className="vis" aria-pressed={r.on} onClick={() => setRows((xs) => xs.map((x) => (x.id === r.id ? { ...x, on: !x.on } : x)))}>{r.on ? "보임" : "숨김"}</button>
+          </li>
+        ))}
+      </ol>
+      <div className="tm-paste">
+        <textarea className="ed-input" rows={5} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="붙여 넣어 한 번에"
+                  title="한 줄에 한 사람: 이름 | 직급 | 직책 | 파트 | 업무 범위(쉼표로). 적은 순서대로 보이고, 없는 사람은 숨김"
+                  placeholder={"이름 | 직급 | 직책 | 파트 | 업무 범위(쉼표로)\n한 줄에 한 사람 · 적은 순서대로, 없는 사람은 숨김"} />
+        <div className="tm-acts">
+          <button type="button" className="ed-btn sm" onClick={apply} disabled={!paste.trim()}>목록에 적용</button>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="ed-btn sm" onClick={onClose}>취소</button>
+          <button type="button" className="ed-btn sm pri" disabled={busy} onClick={() => void save()}>{busy ? "저장 중…" : "저장"}</button>
+        </div>
+        {err && <div className="ed-err">{err}</div>}
+      </div>
+    </div>
   );
 }
 
