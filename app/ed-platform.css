@@ -217,7 +217,7 @@
 .fb-ground { stroke: color-mix(in srgb, var(--ink) 14%, transparent); stroke-width: 1; stroke-dasharray: 2 5; }
 .fb-g.blue .s0 { stop-color: color-mix(in srgb, #fff 18%, var(--accent)); } .fb-g.blue .s1 { stop-color: var(--accent); } .fb-g.blue .s2 { stop-color: color-mix(in srgb, #000 22%, var(--accent)); }
 .fb-g.green .s0 { stop-color: color-mix(in srgb, #fff 20%, var(--green)); } .fb-g.green .s1 { stop-color: var(--green); } .fb-g.green .s2 { stop-color: color-mix(in srgb, #000 22%, var(--green)); }
-.fb-bar { animation: fbRise .9s var(--ease) both; }
+.fb-bar { animation: fbRise .9s var(--ease) backwards; }
 .fb-bar.h { animation-name: fbRiseX; }
 @keyframes fbRise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes fbRiseX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -257,8 +257,8 @@
 .fb-bl { fill: var(--ink); font-size: 13px; font-weight: 700; }
 .fb-bs { fill: var(--sub); font-size: 11.5px; }
 .fb-node.risk.calm .fb-bl { fill: var(--sub); }
-.fb-ripple { fill: none; stroke: var(--red); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: fbRipple 2.2s var(--ease) infinite; opacity: 0; }
-.fb-ripple.now { stroke: var(--green); stroke-width: 3; animation: fbHit 1.2s ease-out 1 forwards; }
+.fb-ripple { fill: none; stroke: var(--red); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: fbRipple 2.2s var(--ease) 3; opacity: 0; }
+.fb-ripple.now { stroke: var(--green); stroke-width: 3; animation: fbHit 1.2s ease-out 1; }
 @keyframes fbRipple { 0% { transform: scale(1); opacity: .55; } 70% { opacity: 0; } 100% { transform: scale(1.18, 1.5); opacity: 0; } }
 @keyframes fbHit { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.4, 2); opacity: 0; } }
 .fb-svg text { paint-order: stroke; stroke: var(--ringbg); stroke-width: 4px; stroke-linejoin: round; }
@@ -308,7 +308,7 @@
 .kc-row.hot .kc-wk.w3 { fill: var(--amber); }
 .kc-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .kc-track { flex: 1; min-width: 0; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
-.kc-30 { display: block; height: 100%; border-radius: 6px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 38%, #fff), color-mix(in srgb, var(--accent) 50%, var(--ringbg))); position: relative; animation: kcGrow .9s var(--ease) both; transform-origin: left; }
+.kc-30 { display: block; height: 100%; border-radius: 6px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 38%, #fff), color-mix(in srgb, var(--accent) 50%, var(--ringbg))); position: relative; animation: kcGrow .9s var(--ease) backwards; transform-origin: left; }
 .kc-7 { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(180deg, color-mix(in srgb, #fff 22%, var(--accent)), color-mix(in srgb, #000 12%, var(--accent))); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent); }
 .kc-row.hot .kc-7 { background: linear-gradient(180deg, color-mix(in srgb, #fff 22%, var(--amber)), color-mix(in srgb, #000 10%, var(--amber))); }
 @keyframes kcGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -345,7 +345,7 @@
 .rm-disc { fill: color-mix(in srgb, #0b1220 28%, var(--accent)); opacity: .6; }
 .rm-beam { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent)); }
 .rm-tip { fill: #fff; stroke: var(--accent); stroke-width: 1.5; }
-.rm-ripple { fill: none; stroke: var(--accent); stroke-width: 1.4; transform-box: fill-box; transform-origin: center; animation: rmRipple 2.4s ease-out infinite; }
+.rm-ripple { fill: none; stroke: var(--accent); stroke-width: 1.4; transform-box: fill-box; transform-origin: center; animation: rmRipple 2.4s ease-out 3 backwards; opacity: 0; }
 @keyframes rmRipple { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 .rm-labels { pointer-events: none; }
 .rm-lab { font-size: 15px; paint-order: stroke; stroke: var(--ringbg); stroke-width: 3.5px; stroke-linejoin: round; transition: opacity .3s; }
@@ -381,6 +381,8 @@
 .ops-tick { margin-left: auto; max-width: 100%; min-width: 0; }
 .ops .beat, .ops .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex-shrink: 0; }
 .ops .ok .beat, .ops .dot.live { background: var(--green); box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 60%, transparent); animation: opsBeat 1.6s ease-out infinite; }
+/* 화면마다 끝없는 움직임은 하나만(ed-walk) — 수집기 박동만 계속, 연락 연결 점은 세 번 뛰고 멈춤 */
+.ops .dot.live { animation-iteration-count: 3; }
 .ops .warn .beat { background: var(--amber); }
 @keyframes opsBeat { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 55%, transparent); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .pu-focus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); }

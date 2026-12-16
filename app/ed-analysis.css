@@ -64,7 +64,7 @@
 .an-step .nm { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .an-step .nm i { font-style: normal; font-size: 12px; font-weight: 800; color: var(--faint); width: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 .an-step .tr { height: 24px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 5%, transparent); overflow: hidden; display: flex; }
-.an-step .br { display: block; height: 100%; border-radius: 6px; background: linear-gradient(180deg, color-mix(in srgb, #fff 14%, var(--stx)), var(--stx)); animation: anGrow .9s var(--ease) both; transform-origin: left; }
+.an-step .br { display: block; height: 100%; border-radius: 6px; background: linear-gradient(180deg, color-mix(in srgb, #fff 14%, var(--stx)), var(--stx)); animation: anGrow .9s var(--ease) backwards; transform-origin: left; }
 @keyframes anGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .an-step .hatch { display: flex; align-items: center; width: 100%; padding: 0 10px; font-size: 12px; font-weight: 700; color: var(--faint);
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 7%, transparent) 0 5px, transparent 5px 10px); }
