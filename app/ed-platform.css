@@ -117,7 +117,7 @@
 .pf-dr-row.link:hover { text-decoration: none; background: color-mix(in srgb, var(--accent) 10%, var(--panel2)); }
 
 /* 수집 키 */
-.pf-key { display: flex; flex-direction: column; gap: 10px; padding: 22px; }
+.pf-key { display: flex; flex-direction: column; gap: 10px; padding: 22px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .pf-key h2 { margin: 0; font-size: 18px; font-weight: 800; }
 .pf-key p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--sub); }
 .pf-key p.st { font-size: 12.5px; }
@@ -189,7 +189,12 @@
 .pf-int-prev span.on { color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, var(--panel2)); }
 .pf-int-prev span.bad { text-decoration: line-through; opacity: .7; }
 .pf-int-sugg, .pf-int-list { display: flex; flex-direction: column; gap: 6px; }
-.pf-int-list { max-height: 320px; overflow-y: auto; }
+.pf-int-list .pf-dr-row { padding: 6px 8px 6px 12px; }
+.pf-int-list .pf-dr-row > span:first-child { flex-direction: row; align-items: baseline; gap: 8px; }
+.pf-int-list .pf-dr-row > span:first-child small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pf-int-more { align-self: flex-start; }
+@media (max-width: 560px) { .pf-int-list .pf-dr-row > span:first-child { flex-direction: column; gap: 1px; } }
 .pf-int-sugg .pf-dr-row { width: 100%; text-align: left; border: 0; cursor: pointer; font: inherit; }
 .pf-int-sugg .pf-dr-row:hover { background: color-mix(in srgb, var(--accent) 10%, var(--panel2)); }
-.pf-int-m .pf-dr-row b { overflow-wrap: anywhere; white-space: normal; }
+.pf-int-m .pf-int-sugg .pf-dr-row b { overflow-wrap: anywhere; white-space: normal; }
+.pf-int-list .pf-dr-row b { flex-shrink: 0; max-width: 60%; }
