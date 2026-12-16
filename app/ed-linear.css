@@ -111,7 +111,7 @@
 .lw-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .lw { grid-column: span 12; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 24px 26px;
   background: var(--lw-bg); border: 1px solid var(--lw-line); border-radius: 14px; color: var(--ink2); }
-.lw.w3 { grid-column: span 3; } .lw.w4 { grid-column: span 4; } .lw.w6 { grid-column: span 6; } .lw.w8 { grid-column: span 8; }
+.lw.w3 { grid-column: span 3; } .lw.w4 { grid-column: span 4; } .lw.w5 { grid-column: span 5; } .lw.w7 { grid-column: span 7; } .lw.w6 { grid-column: span 6; } .lw.w8 { grid-column: span 8; }
 .lw h2 { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 19px; font-weight: 600; letter-spacing: -.01em; color: var(--ink2); }
 .lw h2 small { font-size: 13px; font-weight: 500; color: var(--lw-head); letter-spacing: 0; }
 .lw h2 .ed-btn, .lw h2 .lw-tabs { margin-left: auto; }
@@ -179,7 +179,7 @@ a.lw.link:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-lin
 
 @media (max-width: 1100px) {
   .lw.w3 { grid-column: span 6; }
-  .lw.w4, .lw.w8 { grid-column: span 12; }
+  .lw.w4, .lw.w8, .lw.w5, .lw.w7 { grid-column: span 12; }
 }
 @media (max-width: 640px) {
   .lw-grid { gap: 12px; }
@@ -244,3 +244,11 @@ a.lw.link:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-lin
 
 /* 키보드 초점 */
 .ed-page.lin :is(.pf-tile, a.lw, .lw-tabs button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* §G 2026-12-16 — 숫자 줄(pf-tiles · in-kpis)은 상자 없이: 큰 숫자 + 작은 이름, 고른 것은 이름에 밑줄 */
+.ed-page.lin :is(.pf-tile, .in-kpi) { background: none; border: 0; border-radius: 8px; box-shadow: none; padding: 6px 8px 6px 0; }
+.ed-page.lin :is(.pf-tiles, .in-kpis) { gap: 12px 28px; }
+.ed-page.lin :is(.pf-tile.link, a.in-kpi):hover { background: color-mix(in srgb, var(--ink2) 4%, transparent); }
+.ed-page.lin .pf-tile.on > span { color: var(--ink2); text-decoration: underline 2px; text-underline-offset: 4px; }
+@media (max-width: 640px) { .ed-page.lin :is(.pf-tile, .in-kpi) { padding: 4px 0; } }
+.ed-page.lin .in-gauges > .cx-gauge { background: none; border: 0; box-shadow: none; }

@@ -118,3 +118,6 @@
 /* 2026-11 — 팀원 드로어에서 성과 카드 · 업무일지로 */
 .mon-go { display: flex; gap: 8px; padding: 0 22px 6px; }
 .mon-go a:hover { text-decoration: none; }
+
+/* §G 2026-12-16 — 오늘 칸은 바탕 색으로만 */
+.mon-cell.today { box-shadow: none; background: color-mix(in srgb, var(--accent) 8%, transparent); }

@@ -219,7 +219,7 @@ export default function Insights() {
               {C.anomalies.map((a, i) => (
                 <div key={i} className={`in-anom ${a.level}`}>
                   <i>{a.level === "high" ? "!" : a.level === "mid" ? "▲" : "i"}</i>
-                  <span><b>{a.title}</b><small>{a.detail}</small></span>
+                  <span title={a.detail}><b>{a.title}</b></span>
                   <em>{a.kind === "usage" ? "이용" : a.kind === "cost" ? "비용" : a.kind === "account" ? "회원" : "데이터"}</em>
                 </div>
               ))}

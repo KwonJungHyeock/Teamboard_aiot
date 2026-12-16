@@ -47,14 +47,17 @@ export const MENU: MenuItem[] = [
   },
   // 문서 — 노션처럼 쓰는 페이지 · 데이터베이스 표(2026-12-15)
   { label: "문서", href: p("docs"), match: [p("docs")] },
-  // 고객 — 요약 · 회원 · 이용 · 비용 · 매출 · 가격 분석(AWS 고객 데이터 + Vercel 비용) · 고객상담
+  // 고객 — 요약 · ①유입 · ②수업 · ③콘텐츠 · ④비용·매출 · 회원 · 고객상담 (2026-12-16 분석 순서 확정)
   {
     label: "고객", href: p("pulse"), match: [],
     tabs: [
       tab("요약", "pulse"),
-      tab("회원 · 이용", "platform"),
-      tab("비용 · 매출", "insights"),
-      tab("가격 분석", "unit"),
+      tab("유입", "an/in", { match: [p("an/in")] }),
+      tab("수업", "an/run", { match: [p("an/run")] }),
+      tab("콘텐츠", "an/content", { match: [p("an/content")] }),
+      // 비용 · 매출 첫 화면은 분석 구간 ④, 자세한 비용(insights) · 가격 분석(unit)은 거기서 들어간다
+      tab("비용 · 매출", "an/money", { match: [p("an/money"), p("insights"), p("unit")] }),
+      tab("회원", "platform"),
       tab("고객상담", "consult"),
     ],
   },

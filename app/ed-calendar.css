@@ -251,3 +251,12 @@ a.cal-nowr:hover { text-decoration: none; background: var(--surface); }
   .cal-c .cal-it { pointer-events: none; width: auto; }
   .cal-feed { right: auto; left: 0; }
 }
+
+/* §G 2026-12-16 — 칸 안에 또 상자 없음: 오늘 · 고름 · 기간은 바탕 색으로만, 그림자 · 테두리 없음 */
+.cal-c:hover { box-shadow: none; transform: none; background: color-mix(in oklch, var(--ink) 4%, transparent); }
+.cal-c.today { background: color-mix(in oklch, var(--accent) 8%, transparent); box-shadow: none; }
+.cal-c.launch { box-shadow: none; }
+.cal-c.sel, .cal-c.sel.today { box-shadow: none; background: color-mix(in oklch, var(--accent) 16%, transparent); }
+.cal-c.rng { box-shadow: none; }
+.cal-my { margin: 4px 16px 0; padding: 12px 0; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid color-mix(in oklch, var(--ink) 8%, transparent); }
+@media (max-width: 900px) { .cal-my { background: none; box-shadow: none; } }

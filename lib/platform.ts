@@ -7,6 +7,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { query, queryOne, withTx } from "@/lib/db";
 import { viaClaude } from "@/lib/claude-guard";
 import { isAdmin, type SessionUser } from "@/lib/types";
+import { REGIONS, type Region } from "@/lib/kr-region";
 import {
   DEFAULT_INTERNAL, classScore, customerDaily, internalReason, maskEmail, seoulDate, summarize, userScore,
   type PfActivity, type PfBundle, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
@@ -123,6 +124,30 @@ export function readBundle(raw: unknown): PfBundle {
     inquiries: { total: num(inq.total), open: num(inq.open) },
     quality: { openSessions: num(q.openSessions), longSessions: num(q.longSessions), medianMinutes: q.medianMinutes == null ? null : num(q.medianMinutes) },
   };
+}
+
+// ── 학교 지역(관리자가 직접 정함) ───────────────────────────────────
+// 학교 이름으로 시도를 못 읽는 곳만 관리자가 고른다. 학교 이름 → 시도. 저장소가 아니라 DB 설정에만 둔다
+const REGION_CONFIG = "platform_school_regions";
+export async function getRegions(): Promise<Record<string, Region>> {
+  const r = await queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [REGION_CONFIG]);
+  const out: Record<string, Region> = {};
+  for (const [k, v] of Object.entries(r?.value ?? {})) if (typeof v === "string" && (REGIONS as readonly string[]).includes(v)) out[k] = v as Region;
+  return out;
+}
+/** 관리자 — { school, region } 하나를 정하거나, region 이 비면 지운다(다시 이름으로 읽음) */
+export async function setRegion(s: SessionUser, body: unknown): Promise<Record<string, Region>> {
+  if (!isAdmin(s) || viaClaude(s)) throw new PfError("학교 지역은 관리자가 정합니다.", 403);
+  const b = obj(body);
+  const school = String(b.school ?? "").trim().slice(0, 80);
+  if (!school) throw new PfError("학교 이름이 없습니다.");
+  const region = b.region == null || b.region === "" ? null : String(b.region);
+  if (region !== null && !(REGIONS as readonly string[]).includes(region)) throw new PfError("시도 이름이 이상합니다.");
+  const cur = await getRegions();
+  if (region) cur[school] = region as Region; else delete cur[school];
+  if (Object.keys(cur).length > 3000) throw new PfError("정한 학교가 너무 많습니다.");
+  await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [REGION_CONFIG, JSON.stringify(cur)]);
+  return cur;
 }
 
 // ── 내부 계정 설정 ─────────────────────────────────────────────────
@@ -259,6 +284,8 @@ export interface PfView {
   me: { admin: boolean; canConsult: boolean };
   internal: PfInternal;
   key: Awaited<ReturnType<typeof keyStatus>>;
+  /** 관리자가 정한 학교 지역(학교 이름 → 시도) */
+  regions: Record<string, Region>;
 }
 
 export async function getView(s: SessionUser): Promise<PfView> {
@@ -322,6 +349,6 @@ export async function getView(s: SessionUser): Promise<PfView> {
     users: admin ? us : us.map((u) => ({ ...u, email: maskEmail(u.email) })),
     passes: ps, classes: classes.map((r) => r.data), kits: kits.map((r) => r.data), daily: ds,
     dailyCustomer: customerDaily(ds, us, ps, internal, activity.length ? activity : null), activityOk: activity.length > 0,
-    prevScore, consults, me: { admin, canConsult }, key: admin ? await keyStatus() : null, internal: shown,
+    prevScore, consults, me: { admin, canConsult }, key: admin ? await keyStatus() : null, internal: shown, regions: await getRegions(),
   };
 }
