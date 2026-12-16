@@ -15,7 +15,7 @@ import { Chart, Num, Spark } from "../charts";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
-  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
+  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[]; activityOk?: boolean;
   prevScore: { c: Record<number, number>; u: Record<number, number> }; internal: PfInternal; me: { admin: boolean; canConsult: boolean };
 }
 interface Ins { settings: Settings; cost: { configured: boolean } & CostData; admin: boolean }
@@ -53,7 +53,7 @@ export default function Pulse() {
   useEffect(() => { void load(); }, [load]);
 
   const input = useMemo<CalcInput | null>(() => (raw?.latest && ins ? {
-    now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.daily,
+    now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.dailyCustomer ?? raw.daily,
     internal: raw.internal, prevUserScore: raw.prevScore.u, quality: raw.latest.extra.quality,
     cost: ins.cost.configured ? ins.cost : null, web: [], settings: ins.settings,
   } : null), [raw, ins]);
@@ -67,7 +67,7 @@ export default function Pulse() {
       <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>매일 새벽 4시 플랫폼 수집기가 보내면 여기에 오늘의 목표와 연락할 회원이 나타납니다.</p></div></div>
   );
   const canAct = raw.me.canConsult;
-  const last30 = raw.daily.slice(-30);
+  const last30 = (raw.dailyCustomer ?? raw.daily).slice(-30);
   const T = TREND.find((t) => t.key === trend) ?? TREND[0];
   const ring = Math.min(1, P.todayContacts / Math.max(1, P.mission));
   const stale = Math.floor((Date.now() - Date.parse(raw.latest.takenAt)) / 86_400_000);
@@ -147,7 +147,7 @@ export default function Pulse() {
 
         {TREND.map((t) => (
           <section key={t.key} className="lw w3 stat">
-            <h2>{t.label}</h2><div className="lw-big"><Num v={t.value(C, raw.daily)} /></div><small>{t.sub(C)}</small>
+            <h2>{t.label}</h2><div className="lw-big"><Num v={t.value(C, raw.dailyCustomer ?? raw.daily)} /></div><small>{t.sub(C)}</small>
             <Spark values={last30.map((d) => d[t.field])} />
           </section>
         ))}

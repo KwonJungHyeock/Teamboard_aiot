@@ -20,7 +20,7 @@ interface Imp { id: number; takenAt: string; source: string; receivedAt: string;
 interface View {
   latest: (Imp & { extra: { inquiries?: { total: number; open: number }; quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } }) | null;
   prev: Imp | null; imports: Imp[];
-  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
+  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[]; activityOk?: boolean;
   prevScore: { c: Record<number, number>; u: Record<number, number> };
   consults: Record<number, { id: number; customer: string; receivedOn: string; status: string }[]>;
   me: { admin: boolean; canConsult: boolean };
@@ -56,7 +56,8 @@ export default function Platform() {
   const [raw, setRaw] = useState<Omit<View, "cfg"> | null>(null);
   const [hide, setHide] = useState(true);
   useEffect(() => { try { if (localStorage.getItem(HIDE_KEY) === "0") setHide(false); } catch { /* 저장소 없음 */ } }, []);
-  const v = useMemo<View | null>(() => (raw ? { ...raw, cfg: hide ? raw.internal : NONE } : null), [raw, hide]);
+  // 내부 계정을 뺄 때는 날짜별 숫자도 고객만(서버가 센 dailyCustomer)으로
+  const v = useMemo<View | null>(() => (raw ? { ...raw, cfg: hide ? raw.internal : NONE, daily: hide ? (raw.dailyCustomer ?? raw.daily) : raw.daily } : null), [raw, hide]);
   const [intOpen, setIntOpen] = useState(false);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState<Tab>("over");
@@ -606,16 +607,18 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
   const I = v.internal;
   const [f, setF] = useState({
     domains: I.domains.join(", "), schools: (I.schools ?? []).join(", "), names: (I.names ?? []).join(", "), prefixes: (I.prefixes ?? []).join(", "),
+    emails: (I.emails ?? []).join("\n"),
   });
   const [msg, setMsg] = useState("");
   const split = (t: string) => t.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean);
-  const draft: PfInternal = { ...I, domains: split(f.domains).map((d) => d.toLowerCase().replace(/^@/, "")), schools: split(f.schools), names: split(f.names), prefixes: split(f.prefixes) };
+  const emails = f.emails.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.includes("@"));
+  const draft: PfInternal = { ...I, domains: split(f.domains).map((d) => d.toLowerCase().replace(/^@/, "")), schools: split(f.schools), names: split(f.names), prefixes: split(f.prefixes), emails };
   const hit = v.users.filter((u) => !u.deletedAt && isInternal(u, draft)).length;
   const marked = v.users.filter((u) => I.ids.includes(u.id));
   const kept = v.users.filter((u) => (I.keepIds ?? []).includes(u.id));
   const save = async () => {
     try {
-      await api("/api/ed/platform/internal", { method: "PUT", body: { domains: draft.domains, schools: draft.schools, names: draft.names, prefixes: draft.prefixes } });
+      await api("/api/ed/platform/internal", { method: "PUT", body: { domains: draft.domains, schools: draft.schools, names: draft.names, prefixes: draft.prefixes, emails: draft.emails } });
       onSaved(); onClose();
     } catch (e) { setMsg(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
@@ -632,11 +635,15 @@ function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; 
       <div className="pf-key">
         <h2>내부 계정</h2>
         <p>우리 팀 · 테스트 계정은 회원 숫자 · 목록에서 뺍니다(화면 위 「내부 계정 빼기」를 끄면 다시 보입니다). 쉼표로 여러 개.</p>
+        <label className="ed-field"><span>직원 · 테스트 계정 이메일 (정확히 이 주소 — 줄바꿈 · 쉼표로 여러 개, 붙여 넣기 그대로)</span>
+          <textarea className="ed-input" rows={5} value={f.emails} onChange={(e) => setF({ ...f, emails: e.target.value })} placeholder={"name@example.com\nother@example.com"} /></label>
+        {emails.length > 0 && <p className="st">이메일 {emails.length}개 · 이 중 플랫폼 계정과 맞는 것 {v.users.filter((u) => emails.includes(u.email.toLowerCase())).length}개</p>}
         {field("domains", "이메일 도메인", "robodyne.co.kr, edulab.io")}
         {field("schools", "테스트 학교 · 기관 (이름에 이 글자가 들어가면)", "로보다인초등학교")}
         {field("names", "직원 이름 (한글 · 영문 — 영문은 순서 · 철자가 조금 달라도 같은 사람)", "홍길동, Hong Gildong")}
         {field("prefixes", "테스트 계정 앞글자 (이메일 앞부분 · 이름이 이렇게 시작하면)", "teacher")}
         <p className="st">이 규칙이면 내부 계정 <b>{hit}명</b> (저장 전 미리 보기)</p>
+        {!v.activityOk && <p className="st">가입 · 이용권 숫자는 바로 빠집니다. 하루 접속자 · 수업 숫자는 수집기를 새 판(사람별 활동 포함)으로 바꾼 뒤부터 빠집니다.</p>}
         {marked.length > 0 && <p className="st">직접 표시한 내부 계정 {marked.length}명</p>}
         {marked.map((u) => (
           <div key={u.id} className="pf-dr-row"><span><b>{u.name || "(이름 없음)"}</b><small>{u.school || typeLabel(u.accountType)}</small></span>

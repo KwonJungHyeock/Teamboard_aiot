@@ -12,7 +12,7 @@ import { Bars, Chart, Gauge, Num, Split, Term, toneOf } from "../charts";
 
 interface Raw {
   latest: { takenAt: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
-  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
+  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[]; activityOk?: boolean;
   prevScore: { c: Record<number, number>; u: Record<number, number> }; internal: PfInternal;
 }
 interface Ins { settings: Settings; cost: { configured: boolean } & CostData; admin: boolean }
@@ -36,7 +36,7 @@ export default function UnitPrice() {
   useEffect(() => { void load(); }, [load]);
 
   const input = useMemo<CalcInput | null>(() => (raw?.latest && ins ? {
-    now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.daily,
+    now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.dailyCustomer ?? raw.daily,
     internal: raw.internal, prevUserScore: raw.prevScore.u, quality: raw.latest.extra.quality,
     cost: ins.cost.configured ? ins.cost : null, web, settings: ins.settings,
   } : null), [raw, ins, web]);

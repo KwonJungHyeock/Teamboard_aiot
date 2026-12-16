@@ -8,8 +8,8 @@ import { query, queryOne, withTx } from "@/lib/db";
 import { viaClaude } from "@/lib/claude-guard";
 import { isAdmin, type SessionUser } from "@/lib/types";
 import {
-  DEFAULT_INTERNAL, classScore, maskEmail, seoulDate, summarize, userScore,
-  type PfBundle, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
+  DEFAULT_INTERNAL, classScore, customerDaily, internalReason, maskEmail, seoulDate, summarize, userScore,
+  type PfActivity, type PfBundle, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 
 export class PfError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
@@ -105,11 +105,21 @@ export function readBundle(raw: unknown): PfBundle {
     return [{ d: d.d, signups: num(d.signups), active: num(d.active), logins: num(d.logins), sessions: num(d.sessions),
       teachers: num(d.teachers), minutes: num(d.minutes), passes: num(d.passes) }];
   });
+  // 사람별 날짜 활동(수집 v1.1) — 없으면 null(옛 수집기)
+  const activity: PfActivity[] | null = Array.isArray(b.activity)
+    ? (b.activity as unknown[]).slice(0, 500_000).flatMap((x) => {
+        const a = obj(x);
+        if (typeof a.d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(a.d)) return [];
+        const u = num(a.u);
+        if (!Number.isInteger(u) || u <= 0) return [];
+        return [{ d: a.d, u, logins: num(a.logins), sessions: num(a.sessions), minutes: num(a.minutes) }];
+      })
+    : null;
   for (const [name, list] of [["users", users], ["passes", passes], ["classes", classes], ["kits", kits]] as const)
     if (list.some((r) => !Number.isInteger(r.id) || r.id <= 0)) throw new PfError(`${name} 에 번호(id)가 없는 줄이 있습니다.`);
   const inq = obj(b.inquiries), q = obj(b.quality);
   return {
-    v: 1, takenAt, db: str(b.db, 60), users, passes, classes, kits, daily,
+    v: 1, takenAt, db: str(b.db, 60), users, passes, classes, kits, daily, activity,
     inquiries: { total: num(inq.total), open: num(inq.open) },
     quality: { openSessions: num(q.openSessions), longSessions: num(q.longSessions), medianMinutes: q.medianMinutes == null ? null : num(q.medianMinutes) },
   };
@@ -122,7 +132,7 @@ export async function getInternal(): Promise<PfInternal> {
   const v = r?.value;
   if (!v) return DEFAULT_INTERNAL;
   const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
-  return { domains: arr(v.domains), ids: arr(v.ids), schools: arr(v.schools), names: arr(v.names), prefixes: arr(v.prefixes), keepIds: arr(v.keepIds) };
+  return { domains: arr(v.domains), ids: arr(v.ids), schools: arr(v.schools), names: arr(v.names), prefixes: arr(v.prefixes), keepIds: arr(v.keepIds), emails: arr(v.emails) };
 }
 /** 관리자 — 도메인 목록을 통째로 바꾸거나, 한 사람을 넣고 뺀다 */
 export async function setInternal(s: SessionUser, body: unknown): Promise<PfInternal> {
@@ -138,6 +148,10 @@ export async function setInternal(s: SessionUser, body: unknown): Promise<PfInte
   const schools = Array.isArray(b.schools) ? list(b.schools, 30) : cur.schools ?? [];
   const names = Array.isArray(b.names) ? list(b.names, 100) : cur.names ?? [];
   const prefixes = Array.isArray(b.prefixes) ? list(b.prefixes, 20) : cur.prefixes ?? [];
+  // 직원 · 테스트 계정 이메일 — 정확히 그 주소만. 저장소가 아니라 DB 설정에만 둔다
+  const emails = Array.isArray(b.emails)
+    ? Array.from(new Set(b.emails.map((e) => String(e).trim().toLowerCase()).filter((e) => /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(e) && e.length <= 200))).slice(0, 300)
+    : cur.emails ?? [];
   if (b.id !== undefined) {
     const id = Number(b.id);
     if (!Number.isInteger(id) || id <= 0) throw new PfError("고객 번호가 이상합니다.");
@@ -145,7 +159,7 @@ export async function setInternal(s: SessionUser, body: unknown): Promise<PfInte
     if (b.internal === true) { ids = Array.from(new Set([...ids, id])); keepIds = keepIds.filter((x) => x !== id); }
     else { ids = ids.filter((x) => x !== id); keepIds = Array.from(new Set([...keepIds, id])); }
   }
-  const next: PfInternal = { domains, ids: ids.slice(0, 500), schools, names, prefixes, keepIds: keepIds.slice(0, 500) };
+  const next: PfInternal = { domains, ids: ids.slice(0, 500), schools, names, prefixes, keepIds: keepIds.slice(0, 500), emails };
   await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
     [INTERNAL_CONFIG, JSON.stringify(next)]);
   return next;
@@ -162,8 +176,10 @@ export async function ingest(b: PfBundle, source: "collector" | "upload", by: nu
     ...b.classes.map((c) => ({ k: "c", r: c.id, s: classScore(c, now) })),
     ...b.users.map((u) => ({ k: "u", r: u.id, s: userScore(u, now) })),
   ];
-  const totals = summarize(b, await getInternal(), now);
-  const counts = { users: b.users.length, passes: b.passes.length, classes: b.classes.length, kits: b.kits.length, daily: b.daily.length };
+  const internal = await getInternal();
+  // 저장하는 「한눈에 숫자」도 고객만 — 날짜별 숫자에서 내부 계정을 뺀 것으로 센다
+  const totals = summarize({ ...b, daily: customerDaily(b.daily, b.users, b.passes, internal, b.activity ?? null) }, internal, now);
+  const counts = { users: b.users.length, passes: b.passes.length, classes: b.classes.length, kits: b.kits.length, daily: b.daily.length, activity: b.activity?.length ?? 0 };
   const id = await withTx(async (q) => {
     await q(`DELETE FROM pf_user`); await q(`DELETE FROM pf_pass`); await q(`DELETE FROM pf_class`); await q(`DELETE FROM pf_kit`);
     await q(`INSERT INTO pf_user (id, data) SELECT (e->>'id')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(b.users)]);
@@ -172,6 +188,12 @@ export async function ingest(b: PfBundle, source: "collector" | "upload", by: nu
     await q(`INSERT INTO pf_kit (id, data) SELECT (e->>'id')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(b.kits)]);
     await q(`INSERT INTO pf_daily (d, data) SELECT (e->>'d')::date, e FROM jsonb_array_elements($1::jsonb) e
              ON CONFLICT (d) DO UPDATE SET data = EXCLUDED.data`, [JSON.stringify(b.daily)]);
+    // 사람별 날짜 활동 — 통째로 갈아 끼운다(옛 수집기가 보내면 비워서 「없음」으로 둔다)
+    await q(`DELETE FROM pf_activity`);
+    if (b.activity?.length)
+      await q(`INSERT INTO pf_activity (d, user_id, logins, sessions, minutes)
+               SELECT (e->>'d')::date, (e->>'u')::int, (e->>'logins')::int, (e->>'sessions')::int, (e->>'minutes')::int
+                 FROM jsonb_array_elements($1::jsonb) e ON CONFLICT (d, user_id) DO NOTHING`, [JSON.stringify(b.activity)]);
     await q(`INSERT INTO pf_score (d, kind, ref_id, score) SELECT $1::date, e->>'k', (e->>'r')::int, (e->>'s')::int FROM jsonb_array_elements($2::jsonb) e
              ON CONFLICT (d, kind, ref_id) DO UPDATE SET score = EXCLUDED.score`, [day, JSON.stringify(scores)]);
     const r = await q<{ id: number }>(
@@ -189,6 +211,10 @@ export interface PfView {
   prev: PfImport | null;
   imports: PfImport[];
   users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
+  /** 고객만의 날짜별 숫자(내부 계정 제외) — 그래프 · 계산은 이것을 쓴다 */
+  dailyCustomer: PfDay[];
+  /** 사람별 날짜 활동이 있는가 — 없으면 하루 접속 · 수업 숫자에 내부 계정이 섞여 있다 */
+  activityOk: boolean;
   /** 7일쯤 전 활성지수(있으면) — c: 클래스 번호 → 점수, u: 고객 번호 → 점수 */
   prevScore: { c: Record<number, number>; u: Record<number, number> };
   /** 플랫폼 고객 번호 → 이어진 고객상담 번호들 */
@@ -209,12 +235,13 @@ export async function getView(s: SessionUser): Promise<PfView> {
   const latest = imps[0] ? { ...outImp(imps[0]), extra: imps[0].extra ?? {} } : null;
   // 비교 대상 — 6일 넘게 지난 수집 중 가장 최근(없으면 바로 앞 것)
   const prevRow = latest ? imps.find((r) => Date.parse(latest.takenAt) - Date.parse(r.taken_at) >= 6 * 86_400_000) ?? imps[1] : undefined;
-  const [users, passes, classes, kits, daily] = await Promise.all([
+  const [users, passes, classes, kits, daily, activity] = await Promise.all([
     query<{ data: PfUser }>(`SELECT data FROM pf_user ORDER BY id`),
     query<{ data: PfPass }>(`SELECT data FROM pf_pass ORDER BY id`),
     query<{ data: PfClass }>(`SELECT data FROM pf_class ORDER BY id`),
     query<{ data: PfKit }>(`SELECT data FROM pf_kit ORDER BY id`),
     query<{ data: PfDay }>(`SELECT data FROM pf_daily ORDER BY d`),
+    query<PfActivity>(`SELECT to_char(d, 'YYYY-MM-DD') AS d, user_id AS u, logins, sessions, minutes FROM pf_activity`),
   ]);
   const prevScore: PfView["prevScore"] = { c: {}, u: {} };
   if (latest) {
@@ -241,10 +268,19 @@ export async function getView(s: SessionUser): Promise<PfView> {
       if (hit.length) consults[u.id] = hit.map((c) => ({ id: c.id, customer: c.customer, receivedOn: c.received_on, status: c.status }));
     }
   }
+  const internal = await getInternal();
+  const ps = passes.map((r) => r.data), ds = daily.map((r) => r.data);
+  // 관리자가 아니면 이메일이 가려져 화면에서 「직원 이메일」 규칙을 못 맞춘다 — 서버가 맞춰서 사람 번호로 바꿔 보낸다.
+  // 직원 이메일 목록 자체는 관리자에게만 내려간다.
+  const shown: PfInternal = admin ? internal : {
+    ...internal, emails: [],
+    ids: Array.from(new Set([...internal.ids, ...us.filter((u) => internalReason(u, internal) === "직원 이메일").map((u) => u.id)])),
+  };
   return {
     latest, prev: prevRow ? outImp(prevRow) : null, imports: imps.map(outImp),
     users: admin ? us : us.map((u) => ({ ...u, email: maskEmail(u.email) })),
-    passes: passes.map((r) => r.data), classes: classes.map((r) => r.data), kits: kits.map((r) => r.data), daily: daily.map((r) => r.data),
-    prevScore, consults, me: { admin, canConsult }, key: admin ? await keyStatus() : null, internal: await getInternal(),
+    passes: ps, classes: classes.map((r) => r.data), kits: kits.map((r) => r.data), daily: ds,
+    dailyCustomer: customerDaily(ds, us, ps, internal, activity.length ? activity : null), activityOk: activity.length > 0,
+    prevScore, consults, me: { admin, canConsult }, key: admin ? await keyStatus() : null, internal: shown,
   };
 }

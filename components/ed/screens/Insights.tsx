@@ -16,7 +16,7 @@ import { RequestUpload } from "../request-upload";
 
 interface Raw {
   latest: { takenAt: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
-  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
+  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[]; activityOk?: boolean;
   prevScore: { c: Record<number, number>; u: Record<number, number> }; internal: PfInternal;
 }
 interface Ins { settings: Settings; cost: ({ configured: boolean; stale?: boolean; error?: string } & CostData); admin: boolean }
@@ -52,7 +52,7 @@ export default function Insights() {
   const input = useMemo<CalcInput | null>(() => {
     if (!raw?.latest || !ins) return null;
     return {
-      now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.daily,
+      now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.dailyCustomer ?? raw.daily,
       internal: raw.internal, prevUserScore: raw.prevScore.u, quality: raw.latest.extra.quality,
       cost: ins.cost.configured ? ins.cost : null, web, settings: ins.settings,
     };
