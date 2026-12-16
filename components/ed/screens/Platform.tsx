@@ -19,7 +19,7 @@ import { Glossary } from "../platform-help";
 interface Imp { id: number; takenAt: string; source: string; receivedAt: string; receivedBy: string | null; counts: Record<string, number>; totals: Record<string, number> }
 interface View {
   latest: (Imp & { extra: { inquiries?: { total: number; open: number }; quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } }) | null;
-  prev: Imp | null; imports: Imp[];
+  prev: Imp | null; baseFrom?: string | null; imports: Imp[];
   users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[]; activityOk?: boolean;
   prevScore: { c: Record<number, number>; u: Record<number, number> };
   consults: Record<number, { id: number; customer: string; receivedOn: string; status: string }[]>;
@@ -281,6 +281,9 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
           {tile("받고 시작 안 함", T.before, "시작 기한 안내 대상", { go: "passes", warn: T.before > 0 })}
           {tile("활발한 회원", T.hot, drop ? `지난주보다 떨어진 회원 ${drop}명` : "활성지수 60 이상", { go: "people", d: <Delta now={T.hot} prev={P?.hot} /> })}
         </div>
+        {v.baseFrom && v.cfg === v.internal && (
+          <p className="pf-base" role="note">내부 계정 기준을 {mdhm(v.baseFrom)}에 바꿨습니다 — 지금 숫자가 시작점이고, ▲▼ 비교는 다음 수집(매일 새벽 4시)부터 나옵니다.</p>
+        )}
         <div className="pv-chart">
           <div className="pv-chart-h"><h2>{G.title}</h2><small>{G.sub}</small>
             <button type="button" className="ed-btn sm gh" onClick={() => onTab(G.go)}>{G.goLabel} 보기</button></div>
