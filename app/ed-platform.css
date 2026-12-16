@@ -198,3 +198,5 @@
 .pf-int-sugg .pf-dr-row:hover { background: color-mix(in srgb, var(--accent) 10%, var(--panel2)); }
 .pf-int-m .pf-int-sugg .pf-dr-row b { overflow-wrap: anywhere; white-space: normal; }
 .pf-int-list .pf-dr-row b { flex-shrink: 0; max-width: 60%; }
+
+.pf-base { margin: 4px 2px 0; font-size: 12.5px; color: var(--sub); }

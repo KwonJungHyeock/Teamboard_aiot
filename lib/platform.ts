@@ -132,7 +132,39 @@ export async function getInternal(): Promise<PfInternal> {
   const v = r?.value;
   if (!v) return DEFAULT_INTERNAL;
   const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
-  return { domains: arr(v.domains), ids: arr(v.ids), schools: arr(v.schools), names: arr(v.names), prefixes: arr(v.prefixes), keepIds: arr(v.keepIds), emails: arr(v.emails) };
+  return { domains: arr(v.domains), ids: arr(v.ids), schools: arr(v.schools), names: arr(v.names), prefixes: arr(v.prefixes), keepIds: arr(v.keepIds), emails: arr(v.emails),
+    ...(typeof v.changedAt === "string" ? { changedAt: v.changedAt } : {}) };
+}
+/** 저장한 「한눈에 숫자」가 어느 내부 계정 기준으로 센 것인지 — 같은 기준끼리만 견준다 */
+const cfgStamp = (c: PfInternal) => (c.changedAt ? Date.parse(c.changedAt) : 0);
+/** 기준 표시가 없던 설정(이 기능 전에 저장한 것) — 처음 볼 때 한 번 지금을 기준으로 찍는다 */
+async function ensureStamp(): Promise<PfInternal> {
+  const cur = await getInternal();
+  if (cur.changedAt) return cur;
+  const row = await queryOne<{ key: string }>(`SELECT key FROM config WHERE key = $1`, [INTERNAL_CONFIG]);
+  if (!row) return cur;
+  const next = { ...cur, changedAt: new Date().toISOString() };
+  // 동시에 두 번 찍지 않게 — 아직 없을 때만
+  const done = await query(`UPDATE config SET value = value || jsonb_build_object('changedAt', $2::text) WHERE key = $1 AND NOT (value ? 'changedAt') RETURNING key`,
+    [INTERNAL_CONFIG, next.changedAt]);
+  if (!done.length) return getInternal();
+  await restampLatest(next);
+  return next;
+}
+/** 내부 계정을 바꾸면 가장 최근 수집의 숫자를 새 기준으로 다시 센다 — 오늘이 비교의 시작점 */
+async function restampLatest(cfg: PfInternal) {
+  const latest = await queryOne<{ id: number; taken_at: string }>(`SELECT id, taken_at::text FROM pf_import ORDER BY taken_at DESC, id DESC LIMIT 1`);
+  if (!latest) return;
+  const [users, passes, classes, daily, activity] = await Promise.all([
+    query<{ data: PfUser }>(`SELECT data FROM pf_user ORDER BY id`).then((r) => r.map((x) => x.data)),
+    query<{ data: PfPass }>(`SELECT data FROM pf_pass ORDER BY id`).then((r) => r.map((x) => x.data)),
+    query<{ data: PfClass }>(`SELECT data FROM pf_class ORDER BY id`).then((r) => r.map((x) => x.data)),
+    query<{ data: PfDay }>(`SELECT data FROM pf_daily ORDER BY d`).then((r) => r.map((x) => x.data)),
+    query<PfActivity>(`SELECT to_char(d, 'YYYY-MM-DD') AS d, user_id AS u, logins, sessions, minutes FROM pf_activity`),
+  ]);
+  const now = Date.parse(latest.taken_at);
+  const totals = { ...summarize({ users, passes, classes, daily: customerDaily(daily, users, passes, cfg, activity.length ? activity : null) }, cfg, now), cfgAt: cfgStamp(cfg) };
+  await query(`UPDATE pf_import SET totals = $2::jsonb WHERE id = $1`, [latest.id, JSON.stringify(totals)]);
 }
 /** 관리자 — 도메인 목록을 통째로 바꾸거나, 한 사람을 넣고 뺀다 */
 export async function setInternal(s: SessionUser, body: unknown): Promise<PfInternal> {
@@ -161,9 +193,10 @@ export async function setInternal(s: SessionUser, body: unknown): Promise<PfInte
     else if (b.keep === false) ids = ids.filter((x) => x !== id);
     else { ids = ids.filter((x) => x !== id); keepIds = Array.from(new Set([...keepIds, id])); }
   }
-  const next: PfInternal = { domains, ids: ids.slice(0, 500), schools, names, prefixes, keepIds: keepIds.slice(0, 500), emails };
+  const next: PfInternal = { domains, ids: ids.slice(0, 500), schools, names, prefixes, keepIds: keepIds.slice(0, 500), emails, changedAt: new Date().toISOString() };
   await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
     [INTERNAL_CONFIG, JSON.stringify(next)]);
+  await restampLatest(next);
   return next;
 }
 
@@ -180,7 +213,7 @@ export async function ingest(b: PfBundle, source: "collector" | "upload", by: nu
   ];
   const internal = await getInternal();
   // 저장하는 「한눈에 숫자」도 고객만 — 날짜별 숫자에서 내부 계정을 뺀 것으로 센다
-  const totals = summarize({ ...b, daily: customerDaily(b.daily, b.users, b.passes, internal, b.activity ?? null) }, internal, now);
+  const totals = { ...summarize({ ...b, daily: customerDaily(b.daily, b.users, b.passes, internal, b.activity ?? null) }, internal, now), cfgAt: cfgStamp(internal) };
   const counts = { users: b.users.length, passes: b.passes.length, classes: b.classes.length, kits: b.kits.length, daily: b.daily.length, activity: b.activity?.length ?? 0 };
   const id = await withTx(async (q) => {
     await q(`DELETE FROM pf_user`); await q(`DELETE FROM pf_pass`); await q(`DELETE FROM pf_class`); await q(`DELETE FROM pf_kit`);
@@ -211,6 +244,8 @@ export interface PfImport { id: number; takenAt: string; source: string; receive
 export interface PfView {
   latest: (PfImport & { extra: { inquiries?: PfBundle["inquiries"]; quality?: PfBundle["quality"] } }) | null;
   prev: PfImport | null;
+  /** 내부 계정 기준을 바꾼 뒤 아직 비교할 수집이 없을 때 — 바꾼 때 */
+  baseFrom: string | null;
   imports: PfImport[];
   users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
   /** 고객만의 날짜별 숫자(내부 계정 제외) — 그래프 · 계산은 이것을 쓴다 */
@@ -235,8 +270,12 @@ export async function getView(s: SessionUser): Promise<PfView> {
        FROM pf_import i LEFT JOIN actor a ON a.id = i.received_by ORDER BY i.taken_at DESC, i.id DESC LIMIT 60`);
   const outImp = (r: ImpRow): PfImport => ({ id: r.id, takenAt: r.taken_at, source: r.source, receivedAt: r.received_at, receivedBy: r.by_name, counts: r.counts, totals: r.totals });
   const latest = imps[0] ? { ...outImp(imps[0]), extra: imps[0].extra ?? {} } : null;
-  // 비교 대상 — 6일 넘게 지난 수집 중 가장 최근(없으면 바로 앞 것)
-  const prevRow = latest ? imps.find((r) => Date.parse(latest.takenAt) - Date.parse(r.taken_at) >= 6 * 86_400_000) ?? imps[1] : undefined;
+  // 비교 대상 — 같은 내부 계정 기준으로 센 수집 중 6일 넘게 지난 가장 최근(없으면 바로 앞 것).
+  // 기준이 바뀐 뒤 아직 수집이 없으면 비교하지 않는다(사람이 빠진 것이 「줄었다」로 보이지 않게)
+  const stamp = cfgStamp(await ensureStamp());
+  const same = imps.slice(1).filter((r) => (r.totals?.cfgAt ?? 0) === stamp);
+  const prevRow = latest ? same.find((r) => Date.parse(latest.takenAt) - Date.parse(r.taken_at) >= 6 * 86_400_000) ?? same[0] : undefined;
+  const baseFrom = !prevRow && imps.length > 1 && stamp ? new Date(stamp).toISOString() : null;
   const [users, passes, classes, kits, daily, activity] = await Promise.all([
     query<{ data: PfUser }>(`SELECT data FROM pf_user ORDER BY id`),
     query<{ data: PfPass }>(`SELECT data FROM pf_pass ORDER BY id`),
@@ -279,7 +318,7 @@ export async function getView(s: SessionUser): Promise<PfView> {
     ids: Array.from(new Set([...internal.ids, ...us.filter((u) => internalReason(u, internal) === "직원 이메일").map((u) => u.id)])),
   };
   return {
-    latest, prev: prevRow ? outImp(prevRow) : null, imports: imps.map(outImp),
+    latest, prev: prevRow ? outImp(prevRow) : null, baseFrom, imports: imps.map(outImp),
     users: admin ? us : us.map((u) => ({ ...u, email: maskEmail(u.email) })),
     passes: ps, classes: classes.map((r) => r.data), kits: kits.map((r) => r.data), daily: ds,
     dailyCustomer: customerDaily(ds, us, ps, internal, activity.length ? activity : null), activityOk: activity.length > 0,

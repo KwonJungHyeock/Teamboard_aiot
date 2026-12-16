@@ -125,6 +125,8 @@ export interface PfInternal {
   keepIds?: number[];
   /** 직원 · 테스트 계정 이메일 — 정확히 이 주소. 관리자에게만 내려간다(다른 사람에게는 ids 로 바꿔 보낸다) */
   emails?: string[];
+  /** 마지막으로 바꾼 때 — 이 뒤에 센 숫자끼리만 ▲▼ 비교한다(기준이 다르면 사람이 빠진 것이 「줄었다」로 보이니까) */
+  changedAt?: string;
 }
 export const DEFAULT_INTERNAL: PfInternal = { domains: ["robodyne.co.kr"], ids: [], schools: [], names: [], prefixes: [], keepIds: [], emails: [] };
 
