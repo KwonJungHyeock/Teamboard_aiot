@@ -200,3 +200,51 @@
 .pf-int-list .pf-dr-row b { flex-shrink: 0; max-width: 60%; }
 
 .pf-base { margin: 4px 2px 0; font-size: 12.5px; color: var(--sub); }
+
+/* ── 흐름판 (요약 맨 위) — 노드 · 선 · 흐르는 점 ── */
+.fb { display: flex; flex-direction: column; gap: 14px; }
+.fb-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.fb-edge { fill: none; stroke: var(--line); stroke-linecap: round; }
+.fb-edge.flow.on { stroke: color-mix(in srgb, var(--accent) 34%, var(--line)); }
+.fb-edge.leak { stroke-width: 1.4; stroke-dasharray: 3 5; }
+.fb-edge.leak.on { stroke: color-mix(in srgb, var(--red) 45%, var(--line)); }
+.fb-edge.care { stroke-width: 1.2; stroke-dasharray: 2 6; opacity: .35; }
+.fb-edge.care.on { stroke: color-mix(in srgb, var(--green) 55%, var(--line)); stroke-dasharray: none; stroke-width: 1.8; opacity: 1; }
+.fb-dot.flow { fill: var(--accent); }
+.fb-dot.leak { fill: var(--red); opacity: .85; }
+.fb-dot.care { fill: var(--green); }
+.fb-burst.care { fill: var(--green); filter: drop-shadow(0 0 6px var(--green)); }
+.fb-node { cursor: pointer; outline: none; }
+.fb-node .fb-core { fill: color-mix(in srgb, var(--accent) 16%, var(--ringbg)); stroke: var(--accent); stroke-width: 2;
+  transition: transform .25s var(--ease), fill .25s; transform-box: fill-box; transform-origin: center; }
+.fb-node:hover .fb-core, .fb-node:focus-visible .fb-core { transform: scale(1.08); fill: color-mix(in srgb, var(--accent) 28%, var(--ringbg)); }
+.fb-node:focus-visible .fb-core { stroke-width: 3; }
+.fb-node.risk .fb-core { fill: color-mix(in srgb, var(--red) 13%, var(--ringbg)); stroke: var(--red); }
+.fb-node.risk.calm .fb-core { fill: color-mix(in srgb, var(--green) 10%, var(--ringbg)); stroke: color-mix(in srgb, var(--green) 70%, var(--line)); }
+.fb-node.team .fb-core { fill: var(--ink); stroke: var(--ink); }
+.fb-in { fill: var(--bg); font-size: 13px; font-weight: 800; text-anchor: middle; }
+.fb-ripple { fill: none; stroke: var(--accent); stroke-width: 1.5; transform-box: fill-box; transform-origin: center;
+  animation: fbRipple 3.2s var(--ease) infinite; opacity: 0; }
+.fb-node.risk .fb-ripple { stroke: var(--red); animation-duration: 2.1s; }
+.fb-ripple.now { stroke: var(--green); stroke-width: 3; animation: fbHit 1.2s ease-out 1 forwards; }
+.fb-halo { pointer-events: none; }
+@keyframes fbRipple { 0% { transform: scale(1); opacity: .55; } 70% { opacity: 0; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes fbHit { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(2.6); opacity: 0; } }
+.fb-v { fill: var(--ink); font-size: 22px; font-weight: 800; text-anchor: middle; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.fb-v.sm { font-size: 16px; }
+.fb-u { font-size: 12px; font-weight: 600; fill: var(--sub); }
+.fb-l { fill: var(--ink); font-size: 13px; font-weight: 600; text-anchor: middle; }
+.fb-s { fill: var(--sub); font-size: 12px; text-anchor: middle; }
+.fb-svg text.st { text-anchor: start; }
+.fb-node.risk .fb-l { fill: var(--sub); font-size: 12px; }
+.fb-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.fb-lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; }
+.fb-lines p { margin: 0; border-top: 0; padding: 0; font-size: 14px; }
+.fb-key { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--sub); }
+.fb-key span { display: inline-flex; align-items: center; gap: 6px; }
+.fb-key i { width: 7px; height: 7px; border-radius: 50%; }
+.fb-key i.flow { background: var(--accent); } .fb-key i.leak { background: var(--red); } .fb-key i.care { background: var(--green); }
+.fb-key .when { margin-left: auto; }
+@media (max-width: 900px) { .fb-lines { grid-template-columns: minmax(0, 1fr); } .fb-key .when { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .fb-ripple { animation: none; display: none; } }
+.pu-acts, .pu-group { scroll-margin-top: 96px; }

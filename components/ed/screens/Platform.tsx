@@ -61,6 +61,11 @@ export default function Platform() {
   const [intOpen, setIntOpen] = useState(false);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState<Tab>("over");
+  // 요약 흐름판에서 노드를 누르고 오면 그 탭으로(?tab=people …)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "people" || t === "passes" || t === "classes" || t === "web") setTab(t);
+  }, []);
   const [open, setOpen] = useState<number | null>(null);
   const [keyOpen, setKeyOpen] = useState(false);
   const [toast, show] = useToast();
@@ -215,6 +220,8 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
   const T = useMemo(() => summarize(v, v.cfg, now), [v, now]);
   // 지난 수집과 비교 — 저장된 숫자는 내부 계정을 뺀 것이라 뺄 때만 견준다
   const P = v.cfg === v.internal ? v.prev?.totals : undefined;
+  // 날짜별 숫자 — 가입 · 이용권은 바로 빠지고, 접속 · 수업은 수집기 새 판(사람별 활동)부터 빠진다
+  const inLab = (ok: boolean) => (v.cfg !== v.internal ? "내부 계정 포함" : ok ? "내부 계정 뺌" : "내부 계정 포함 — 수집기 새 판부터 뺌");
   const weeks = useMemo(() => {
     const m = new Map<string, number>();
     for (const d of v.daily) {
@@ -266,8 +273,8 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
   const day = (d: string) => `${d.slice(5, 7)}.${d.slice(8, 10)}`;
   const TR: Record<Trend, { title: string; sub: string; labels: string[]; values: number[]; kind: "line" | "bar"; go: Tab; goLabel: string }> = {
     signups: { title: "주별 가입", sub: "최근 16주 · 내부 계정 뺌", labels: weeks.map((w) => w.label), values: weeks.map((w) => w.v), kind: "bar", go: "people", goLabel: "회원 목록" },
-    active: { title: "하루 접속자", sub: "최근 30일 · 내부 계정 포함", labels: last30.map((d) => day(d.d)), values: last30.map((d) => d.active), kind: "line", go: "people", goLabel: "회원 목록" },
-    passes: { title: "하루 이용권 지급", sub: "최근 30일 · 내부 계정 포함", labels: last30.map((d) => day(d.d)), values: last30.map((d) => d.passes), kind: "line", go: "passes", goLabel: "이용권 목록" },
+    active: { title: "하루 접속자", sub: `최근 30일 · ${inLab(!!v.activityOk)}`, labels: last30.map((d) => day(d.d)), values: last30.map((d) => d.active), kind: "line", go: "people", goLabel: "회원 목록" },
+    passes: { title: "하루 이용권 지급", sub: `최근 30일 · ${inLab(true)}`, labels: last30.map((d) => day(d.d)), values: last30.map((d) => d.passes), kind: "line", go: "passes", goLabel: "이용권 목록" },
   };
   const G = TR[trend];
   return (
@@ -293,7 +300,7 @@ function Overview({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => 
 
       <div className="pf-grid">
         <section className="pf-card">
-          <h2>하루 수업 <small>최근 30일 · 내부 계정 포함</small></h2>
+          <h2>하루 수업 <small>최근 30일 · {inLab(!!v.activityOk)}</small></h2>
           <Chart labels={last30.map((d) => day(d.d))} kind="bar" height={170} ariaLabel="하루 수업 최근 30일" series={[{ name: "수업", values: last30.map((d) => d.sessions) }]} />
         </section>
         <section className="pf-card">

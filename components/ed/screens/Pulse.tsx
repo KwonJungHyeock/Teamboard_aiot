@@ -12,6 +12,9 @@ import { api, Modal, useToast } from "../ui";
 import { Glossary } from "../platform-help";
 import { RequestUpload } from "../request-upload";
 import { Chart, Num, Spark } from "../charts";
+import { FlowBoard } from "../flow-board";
+import { flowModel } from "@/lib/platform-flow";
+import type { WebView } from "@/lib/vercel-web";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -39,6 +42,7 @@ export default function Pulse() {
   const [raw, setRaw] = useState<Raw | null>(null);
   const [ins, setIns] = useState<Ins | null>(null);
   const [cs, setCs] = useState<ContactStats | null>(null);
+  const [web7, setWeb7] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [goalOpen, setGoalOpen] = useState(false);
   const [party, setParty] = useState(0);
@@ -51,6 +55,21 @@ export default function Pulse() {
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // 웹 방문(플랫폼 첫 화면, 7일) — 흐름판 첫 노드. 없으면 노드를 그리지 않는다
+  useEffect(() => {
+    api<WebView>("/api/ed/platform/web").then((w) => {
+      const f = w.configured ? w.projects.find((p) => p.name === "eduino-aiot-frontend") : undefined;
+      setWeb7(f?.v7 ? f.v7.visitors : null);
+    }).catch(() => setWeb7(null));
+  }, []);
+  // 연락 기록은 바로 — 화면이 보이는 동안 45초마다 다시 본다(다른 팀원이 남긴 것도 흐름판에 흐른다)
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      api<ContactStats>("/api/ed/platform/contact").then(setCs).catch(() => {});
+    }, 45_000);
+    return () => clearInterval(t);
+  }, []);
 
   const input = useMemo<CalcInput | null>(() => (raw?.latest && ins ? {
     now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.dailyCustomer ?? raw.daily,
@@ -59,6 +78,7 @@ export default function Pulse() {
   } : null), [raw, ins]);
   const C = useMemo(() => (input ? compute(input) : null), [input]);
   const P = useMemo(() => (input && C ? computePulse(input, C, cs) : null), [input, C, cs]);
+  const flow = useMemo(() => (input && P ? flowModel(input, P.acts, cs, web7) : null), [input, P, cs, web7]);
 
   if (err) return <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1><div className="ed-err">{err}</div></div>;
   if (!raw || !ins) return <div className="ed-page pf pu lin"><h1 className="ed-h1">요약</h1><div className="ed-empty">불러오는 중</div></div>;
@@ -91,6 +111,11 @@ export default function Pulse() {
 
       {/* Linear Insights 결: 위젯 하나 = 질문 하나 · 큰 제목 · 큰 숫자 · 표는 칸 선 · 색은 상태에만 */}
       <div className="lw-grid">
+        <section className="lw w12 fb-card" aria-label="회원 흐름 · 지금 상황">
+          <h2>회원 흐름 <small>{kst(raw.latest.takenAt)} 기준 · 노드를 누르면 그 목록으로</small></h2>
+          {flow && <FlowBoard model={flow} lines={P.lines} note="회원 숫자 매일 새벽 4시 · 연락은 바로" />}
+        </section>
+
         <section className="lw w4" aria-label="오늘의 팀 미션">
           <h2>오늘 팀 미션</h2>
           <div className="lw-big"><Num v={String(P.todayContacts)} /><small> / {P.mission}명</small></div>
@@ -128,22 +153,6 @@ export default function Pulse() {
           )}
         </section>
 
-        <section className="lw w8" aria-label="추이">
-          <h2>{T.title} <small>최근 30일 · 내부 계정 포함</small>
-            <span className="lw-tabs" role="tablist">
-              {TREND.map((t) => <button key={t.key} type="button" role="tab" aria-selected={trend === t.key} className={trend === t.key ? "on" : ""} onClick={() => setTrend(t.key)}>{t.label}</button>)}
-            </span>
-          </h2>
-          <Chart labels={last30.map((d) => `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`)} height={240} ariaLabel={`${T.title} 최근 30일`}
-                 series={[{ name: T.title, values: last30.map((d) => d[T.field]), area: true }]} fmt={(v) => `${Math.round(v).toLocaleString("ko-KR")}`} />
-        </section>
-
-        <section className="lw w4" aria-label="지금 상황">
-          <h2>지금 상황</h2>
-          <div className="lw-lines">
-            {P.lines.map((l) => <p key={l.text}><i className={`lw-dot ${l.tone}`} />{l.text}</p>)}
-          </div>
-        </section>
 
         {TREND.map((t) => (
           <section key={t.key} className="lw w3 stat">
@@ -151,14 +160,23 @@ export default function Pulse() {
             <Spark values={last30.map((d) => d[t.field])} />
           </section>
         ))}
+        <section className="lw w12" aria-label="추이">
+          <h2>{T.title} <small>최근 30일 · {T.key === "signups" || T.key === "passes" || raw.activityOk ? "내부 계정 뺌" : "내부 계정 포함 — 수집기 새 판부터 뺌"}</small>
+            <span className="lw-tabs" role="tablist">
+              {TREND.map((t) => <button key={t.key} type="button" role="tab" aria-selected={trend === t.key} className={trend === t.key ? "on" : ""} onClick={() => setTrend(t.key)}>{t.label}</button>)}
+            </span>
+          </h2>
+          <Chart labels={last30.map((d) => `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`)} height={240} ariaLabel={`${T.title} 최근 30일`}
+                 series={[{ name: T.title, values: last30.map((d) => d[T.field]), area: true }]} fmt={(v) => `${Math.round(v).toLocaleString("ko-KR")}`} />
+        </section>
         <Link href="/v3/insights" className="lw w6 stat link"><h2>한 달 운영비 <i>↗</i></h2><div className="lw-big"><Num v={won(C.cost.month)} /></div><small>회원 1명당 {won(C.cost.perActive)}</small></Link>
         <Link href="/v3/insights" className="lw w6 stat link"><h2>최근 30일 매출 <i>↗</i></h2><div className="lw-big"><Num v={won(C.revenue.r30)} /></div><small>{C.revenue.r30 ? `원가율 ${Math.round((C.cost.month / C.revenue.r30) * 100)}%` : "확인된 판매 없음"}</small></Link>
 
-        <section className="lw w12 pu-acts" aria-label="오늘 연락할 회원">
+        <section id="acts" className="lw w12 pu-acts" aria-label="오늘 연락할 회원">
           <h2>오늘 연락할 회원 <small>{P.acts.length}명 · 결과를 누르면 팀 미션에 더해져요{canAct ? "" : " · 보기 전용 계정은 기록할 수 없어요"}</small></h2>
           {P.acts.length === 0 ? <p className="lw-say">지금은 연락할 회원이 없어요 👍</p> : (
             (Object.keys(ACT_LABEL) as ActKind[]).filter((k) => P.acts.some((a) => a.kind === k)).map((k) => (
-              <div key={k} className="pu-group">
+              <div key={k} id={`act-${k}`} className="pu-group">
                 <h3>{ACT_LABEL[k].title} <small>{ACT_LABEL[k].why} · 이렇게: {ACT_LABEL[k].say}</small></h3>
                 {P.acts.filter((a) => a.kind === k).map((a) => <ActRow key={`${a.kind}${a.pid}`} a={a} canAct={canAct} before={P.todayContacts} onDone={onLogged} onErr={show} />)}
               </div>
