@@ -39,6 +39,17 @@ export default function TeamScreen() {
   const [toast, showToast] = useToast();
   const rows = useRef(new Map<number, HTMLLIElement>());
   const load = useCallback(() => api<View>("/api/ed/team").then(setV).catch((e) => setErr(e instanceof Error ? e.message : "읽지 못했습니다")), []);
+  // `?fill=` — 붙여넣을 줄을 담은 주소로 열면 「사람 정하기」가 채워진 채 열린다(저장은 사람이 누른다). 주소에서는 바로 지운다
+  const [fill, setFill] = useState<string | null>(null);
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const f = u.searchParams.get("fill");
+    if (f === null) return;
+    setFill(f.slice(0, 4000));
+    u.searchParams.delete("fill");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+  }, []);
+  useEffect(() => { if (fill && v?.canLead) setSetup(true); }, [fill, v?.canLead]);
   useEffect(() => { void load(); }, [load]);
   const meta = useMeta();
   // 달력 · 업무 화면과 같은 사람은 같은 색(meta.people 순서)
@@ -85,7 +96,7 @@ export default function TeamScreen() {
           <h2 className="tm-h2">사람</h2>
           {v.canLead && !setup && <button type="button" className="tm-edit" onClick={() => setSetup(true)} title="보일 사람 · 순서 · 소개를 한 번에">사람 정하기</button>}
         </div>
-        {setup && <Setup v={v} onClose={() => setSetup(false)} onSaved={() => { setSetup(false); void load(); showToast("사람 · 순서 · 소개를 정했습니다"); }} />}
+        {setup && <Setup v={v} initial={fill ?? undefined} onClose={() => { setSetup(false); setFill(null); }} onSaved={() => { setSetup(false); setFill(null); void load(); showToast("사람 · 순서 · 소개를 정했습니다"); }} />}
         <ul className="tm-gal" onPointerLeave={() => setHot(null)}>
           {v.members.map((m, i) => (
             <li key={m.id} ref={(el) => { if (el) rows.current.set(m.id, el); else rows.current.delete(m.id); }}
@@ -247,16 +258,16 @@ function Card({ m, me, canEdit, onEdit }: { m: Member; me: boolean; canEdit: boo
  * 사람 정하기(팀장 · 관리자) — 보일 사람 · 순서. 아래 칸에 한 줄에 한 사람씩 붙여 넣으면
  * 그 순서대로 보이고(없는 사람은 숨김) 소개까지 채운다: `이름 | 직급 | 직책 | 파트 | 업무 범위(쉼표로)`
  */
-function Setup({ v, onClose, onSaved }: { v: View; onClose: () => void; onSaved: () => void }) {
+function Setup({ v, initial: init, onClose, onSaved }: { v: View; initial?: string; onClose: () => void; onSaved: () => void }) {
   const [rows, setRows] = useState(() => [...v.members.map((m) => ({ id: m.id, name: m.name, on: true })), ...v.hidden.map((h) => ({ ...h, on: false }))]);
-  const [paste, setPaste] = useState("");
+  const [paste, setPaste] = useState(init ?? "");
   const [profiles, setProfiles] = useState<{ id: number; profile: Omit<Profile, "photo"> }[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const move = (i: number, d: number) => setRows((xs) => { const j = i + d; if (j < 0 || j >= xs.length) return xs; const ys = [...xs]; [ys[i], ys[j]] = [ys[j], ys[i]]; return ys; });
-  const apply = () => {
+  const apply = (text = paste) => {
     setErr("");
-    const lines = paste.split(/\n/).map((l) => l.trim()).filter(Boolean);
+    const lines = text.split(/\n/).map((l) => l.trim()).filter(Boolean);
     const got: typeof profiles = [], miss: string[] = [];
     for (const l of lines) {
       const [name = "", rank = "", title = "", part = "", scope = ""] = l.split("|").map((x) => x.trim());
@@ -271,6 +282,8 @@ function Setup({ v, onClose, onSaved }: { v: View; onClose: () => void; onSaved:
     setRows((xs) => [...ids.map((id) => ({ ...xs.find((x) => x.id === id)!, on: true })), ...xs.filter((x) => !ids.includes(x.id)).map((x) => ({ ...x, on: false }))]);
     setProfiles(got);
   };
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (init) { apply(init); box.current?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     setBusy(true); setErr("");
     try {
@@ -279,7 +292,7 @@ function Setup({ v, onClose, onSaved }: { v: View; onClose: () => void; onSaved:
     } catch (e) { setErr(e instanceof Error ? e.message : "저장하지 못했습니다"); setBusy(false); }
   };
   return (
-    <div className="tm-setup">
+    <div className="tm-setup" ref={box}>
       <ol className="tm-sl">
         {rows.map((r, i) => (
           <li key={r.id} className={r.on ? undefined : "off"}>
@@ -298,7 +311,7 @@ function Setup({ v, onClose, onSaved }: { v: View; onClose: () => void; onSaved:
                   title="한 줄에 한 사람: 이름 | 직급 | 직책 | 파트 | 업무 범위(쉼표로). 적은 순서대로 보이고, 없는 사람은 숨김"
                   placeholder={"이름 | 직급 | 직책 | 파트 | 업무 범위(쉼표로)\n한 줄에 한 사람 · 적은 순서대로, 없는 사람은 숨김"} />
         <div className="tm-acts">
-          <button type="button" className="ed-btn sm" onClick={apply} disabled={!paste.trim()}>목록에 적용</button>
+          <button type="button" className="ed-btn sm" onClick={() => apply()} disabled={!paste.trim()}>목록에 적용</button>
           <span style={{ flex: 1 }} />
           <button type="button" className="ed-btn sm" onClick={onClose}>취소</button>
           <button type="button" className="ed-btn sm pri" disabled={busy} onClick={() => void save()}>{busy ? "저장 중…" : "저장"}</button>
