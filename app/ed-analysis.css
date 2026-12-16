@@ -129,3 +129,7 @@
   .an-people li { grid-template-columns: minmax(0, 1fr) auto auto; } .an-people li .d:nth-of-type(2) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .an-step .br { animation: none; } .an-st { transition: none; } }
+
+/* 고객 분석 화면 (실제 데이터) */
+.an-links { display: inline-flex; gap: 6px; margin-left: 8px; flex-wrap: wrap; }
+.an-gap { margin-top: 8px; }

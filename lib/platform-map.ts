@@ -54,3 +54,9 @@ export function mapModel(o: {
   if (!o.focusKit) for (const sc of o.memberSchools) { const r = R(sc); if (r) by.get(r)!.members++; }
   return { kits, regions: Array.from(by.values()), unknownSchools: unknown.size, knownSchools: known.size };
 }
+
+/** 제품 이름은 「시리즈, 제품(코드)」 꼴이 많아 그림에는 제품 부분만 — 전체 이름은 툴팁으로 */
+export const shortKit = (n: string) => {
+  const t = n.replace(/\s*\([^)]*\)\s*/g, " ").trim().split(/,\s*/).pop() || n;
+  return t.length > 14 ? `${t.slice(0, 13)}…` : t;
+};

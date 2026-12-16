@@ -5,19 +5,13 @@
 //   ② 30일 막대: 길이 = 30일 수업(제품끼리 비교), 진한 앞부분 = 그중 이번 주.
 //   ③ 평소 대비: 이번 주 ÷ 평소 한 주. 130%↑ 활발 · 70%↓ 조용.
 //   누르면 그 제품으로 「지역별 수업」 지도가 걸러지고, 올려 두기만 해도 미리 보인다.
-import type { KitStat } from "@/lib/platform-map";
+import { shortKit, type KitStat } from "@/lib/platform-map";
 
 const tier = (k: KitStat) =>
   k.s30 === 0 ? { label: "수업 없음", cls: "none" }
   : k.index >= 130 ? { label: "활발", cls: "hot" }
   : k.index >= 70 ? { label: "평소만큼", cls: "ok" }
   : { label: "조용", cls: "cool" };
-
-// 제품 이름은 「시리즈, 제품(코드)」 꼴이 많아 그래프에는 제품 부분만 — 전체 이름은 툴팁
-const shortKit = (n: string) => {
-  const t = n.replace(/\s*\([^)]*\)\s*/g, " ").trim().split(/,\s*/).pop() || n;
-  return t.length > 14 ? `${t.slice(0, 13)}…` : t;
-};
 
 function Weeks({ w }: { w: number[] }) {
   const top = Math.max(1, ...w);
