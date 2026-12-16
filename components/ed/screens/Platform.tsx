@@ -20,7 +20,7 @@ interface Imp { id: number; takenAt: string; source: string; receivedAt: string;
 interface View {
   latest: (Imp & { extra: { inquiries?: { total: number; open: number }; quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } }) | null;
   prev: Imp | null; imports: Imp[];
-  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
+  users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[]; activityOk?: boolean;
   prevScore: { c: Record<number, number>; u: Record<number, number> };
   consults: Record<number, { id: number; customer: string; receivedOn: string; status: string }[]>;
   me: { admin: boolean; canConsult: boolean };
@@ -56,7 +56,8 @@ export default function Platform() {
   const [raw, setRaw] = useState<Omit<View, "cfg"> | null>(null);
   const [hide, setHide] = useState(true);
   useEffect(() => { try { if (localStorage.getItem(HIDE_KEY) === "0") setHide(false); } catch { /* 저장소 없음 */ } }, []);
-  const v = useMemo<View | null>(() => (raw ? { ...raw, cfg: hide ? raw.internal : NONE } : null), [raw, hide]);
+  // 내부 계정을 뺄 때는 날짜별 숫자도 고객만(서버가 센 dailyCustomer)으로
+  const v = useMemo<View | null>(() => (raw ? { ...raw, cfg: hide ? raw.internal : NONE, daily: hide ? (raw.dailyCustomer ?? raw.daily) : raw.daily } : null), [raw, hide]);
   const [intOpen, setIntOpen] = useState(false);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState<Tab>("over");
@@ -602,53 +603,151 @@ function KeyModal({ v, onClose, onMade }: { v: View; onClose: () => void; onMade
 }
 
 // ── 내부 계정 (관리자) ─────────────────────────────────────────────
+// 「제외 계정」 — 직원 · 테스트 계정을 하나씩 넣고 뺀다(이메일 또는 회원 번호). 누르는 즉시 저장된다.
+// 아래 「규칙」(도메인 · 학교 · 이름 · 앞글자)은 따로 「규칙 저장」.
 function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; onSaved: () => void }) {
   const I = v.internal;
   const [f, setF] = useState({
     domains: I.domains.join(", "), schools: (I.schools ?? []).join(", "), names: (I.names ?? []).join(", "), prefixes: (I.prefixes ?? []).join(", "),
   });
-  const [msg, setMsg] = useState("");
+  const [em, setEm] = useState<string[]>(I.emails ?? []);
+  const [ids, setIds] = useState<number[]>(I.ids);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; undo?: () => void } | null>(null);
   const split = (t: string) => t.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean);
-  const draft: PfInternal = { ...I, domains: split(f.domains).map((d) => d.toLowerCase().replace(/^@/, "")), schools: split(f.schools), names: split(f.names), prefixes: split(f.prefixes) };
+  const draft: PfInternal = { ...I, ids, emails: em, domains: split(f.domains).map((d) => d.toLowerCase().replace(/^@/, "")), schools: split(f.schools), names: split(f.names), prefixes: split(f.prefixes) };
   const hit = v.users.filter((u) => !u.deletedAt && isInternal(u, draft)).length;
-  const marked = v.users.filter((u) => I.ids.includes(u.id));
   const kept = v.users.filter((u) => (I.keepIds ?? []).includes(u.id));
-  const save = async () => {
+  const byEmail = useMemo(() => {
+    const m = new Map<string, PfUser[]>();
+    for (const u of v.users) { const k = u.email.trim().toLowerCase(); if (k) m.set(k, [...(m.get(k) ?? []), u]); }
+    return m;
+  }, [v.users]);
+  const byId = useMemo(() => new Map(v.users.map((u) => [u.id, u])), [v.users]);
+  const fail = (e: unknown) => setMsg({ text: e instanceof Error ? e.message : "저장하지 못했습니다" });
+  const who = (u?: PfUser) => (u ? `${u.name || "(이름 없음)"} · ${u.school || typeLabel(u.accountType)}` : "");
+
+  const putEmails = async (next: string[]) => {
+    await api("/api/ed/platform/internal", { method: "PUT", body: { emails: next } });
+    setEm(next);
+  };
+  const putId = async (id: number, on: boolean) => {
+    await api("/api/ed/platform/internal", { method: "PUT", body: on ? { id, internal: true } : { id, internal: false, keep: false } });
+    setIds((cur) => (on ? Array.from(new Set([...cur, id])) : cur.filter((x) => x !== id)));
+  };
+  const run = async (fn: () => Promise<void>, done?: { text: string; undo?: () => void }) => {
+    setBusy(true);
+    try { await fn(); onSaved(); setMsg(done ?? null); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+
+  // 추가 — 이메일 · 회원 번호를 여러 개 한 번에(붙여 넣기). 둘 다 아니면 찾은 사람 하나
+  const sugg = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (t.length < 2 || /[\s,;]/.test(t)) return [];
+    return v.users.filter((u) => !isInternal(u, { ...draft, domains: [], schools: [], names: [], prefixes: [] }) &&
+      (u.name.toLowerCase().includes(t) || u.email.toLowerCase().includes(t) || String(u.id) === t.replace(/^#/, ""))).slice(0, 6);
+  }, [q, v.users, em, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  const addFromText = () => {
+    const toks = q.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const newEm = toks.filter((x) => /^[^@]+@[^@]+\.[^@]+$/.test(x) && !em.includes(x));
+    const newIds = toks.map((x) => x.replace(/^#/, "")).filter((x) => /^\d+$/.test(x)).map(Number).filter((n) => n > 0 && !ids.includes(n));
+    if (!newEm.length && !newIds.length) {
+      if (sugg.length === 1) return addUser(sugg[0]);
+      setMsg({ text: toks.length ? "이미 목록에 있거나 이메일 · 회원 번호 모양이 아닙니다." : "이메일이나 회원 번호를 적으세요." });
+      return;
+    }
+    void run(async () => {
+      if (newEm.length) await putEmails([...em, ...newEm]);
+      for (const n of newIds) await putId(n, true);
+      setQ("");
+    }, { text: `${newEm.length + newIds.length}개를 제외 계정에 넣었습니다.` });
+  };
+  const addUser = (u: PfUser) => {
+    const e = u.email.trim().toLowerCase();
+    void run(async () => { if (e) await putEmails(Array.from(new Set([...em, e]))); else await putId(u.id, true); setQ(""); },
+      { text: `${u.name || e || `#${u.id}`} 을(를) 제외 계정에 넣었습니다.` });
+  };
+  const removeEmail = (e: string) => {
+    const before = em;
+    void run(() => putEmails(em.filter((x) => x !== e)), { text: `${e} 를 목록에서 뺐습니다.`, undo: () => void run(() => putEmails(before)) });
+  };
+  const removeId = (id: number) => {
+    void run(() => putId(id, false), { text: `#${id} 를 목록에서 뺐습니다.`, undo: () => void run(() => putId(id, true)) });
+  };
+
+  const saveRules = async () => {
     try {
       await api("/api/ed/platform/internal", { method: "PUT", body: { domains: draft.domains, schools: draft.schools, names: draft.names, prefixes: draft.prefixes } });
-      onSaved(); onClose();
-    } catch (e) { setMsg(e instanceof Error ? e.message : "저장하지 못했습니다"); }
+      onSaved(); setMsg({ text: "규칙을 저장했습니다." });
+    } catch (e) { fail(e); }
   };
-  const toggle = async (id: number, internal: boolean) => {
-    try { await api("/api/ed/platform/internal", { method: "PUT", body: { id, internal } }); onSaved(); }
-    catch (e) { setMsg(e instanceof Error ? e.message : "바꾸지 못했습니다"); }
+  const toggleKeep = async (id: number) => {
+    try { await api("/api/ed/platform/internal", { method: "PUT", body: { id, internal: true } }); setIds((c) => Array.from(new Set([...c, id]))); onSaved(); }
+    catch (e) { fail(e); }
   };
   const field = (k: keyof typeof f, label: string, ph: string) => (
     <label className="ed-field"><span>{label}</span>
       <input className="ed-input" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={ph} /></label>
   );
+  const matched = em.reduce((n, e) => n + (byEmail.get(e)?.length ?? 0), 0) + ids.filter((id) => byId.has(id)).length;
   return (
-    <Modal onClose={onClose} label="내부 계정" width={600}>
-      <div className="pf-key">
+    <Modal onClose={onClose} label="내부 계정" width={620}>
+      <div className="pf-key pf-int-m">
         <h2>내부 계정</h2>
-        <p>우리 팀 · 테스트 계정은 회원 숫자 · 목록에서 뺍니다(화면 위 「내부 계정 빼기」를 끄면 다시 보입니다). 쉼표로 여러 개.</p>
-        {field("domains", "이메일 도메인", "robodyne.co.kr, edulab.io")}
+        <p>우리 팀 · 테스트 계정은 회원 숫자 · 목록 · 날짜별 숫자에서 뺍니다(화면 위 「내부 계정 빼기」를 끄면 다시 보입니다).</p>
+
+        <h3>제외 계정 <small>{em.length + ids.length}개 · 플랫폼 계정과 맞는 것 {matched}명</small></h3>
+        <div className="pf-int-add">
+          <input className="ed-input" value={q} onChange={(e) => setQ(e.target.value)} disabled={busy}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addFromText(); } }}
+            placeholder="이메일 · 회원 번호 · 이름 (여러 개 붙여 넣기 가능)" aria-label="제외할 계정" />
+          <button type="button" className="ed-btn pri sm" disabled={busy || !q.trim()} onClick={addFromText}>추가</button>
+        </div>
+        {sugg.length > 0 && (
+          <div className="pf-int-sugg" role="listbox" aria-label="찾은 계정">
+            {sugg.map((u) => (
+              <button key={u.id} type="button" className="pf-dr-row" disabled={busy} onClick={() => addUser(u)}>
+                <span><b>{u.name || "(이름 없음)"}</b><small>{u.email || "(이메일 없음)"} · #{u.id}</small></span><span className="r"><small>넣기 +</small></span>
+              </button>
+            ))}
+          </div>
+        )}
+        {msg && (
+          <p className="st" role="status">{msg.text}{msg.undo && <> <button type="button" className="ed-btn sm" disabled={busy} onClick={() => { const u = msg.undo!; setMsg(null); u(); }}>되돌리기</button></>}</p>
+        )}
+        <div className="pf-int-list">
+          {em.length + ids.length === 0 && <p className="st">아직 없습니다. 직원 · 테스트 계정 이메일을 넣으세요.</p>}
+          {em.map((e) => {
+            const us = byEmail.get(e) ?? [];
+            return (
+              <div key={`e${e}`} className="pf-dr-row">
+                <span><b>{e}</b><small>{us.length ? us.map((u) => who(u)).join(", ") : "플랫폼에 아직 없는 주소 — 가입하면 바로 빠집니다"}</small></span>
+                <button type="button" className="ed-btn sm" disabled={busy} onClick={() => removeEmail(e)} aria-label={`${e} 삭제`}>삭제</button>
+              </div>
+            );
+          })}
+          {ids.map((id) => (
+            <div key={`i${id}`} className="pf-dr-row">
+              <span><b>#{id}{byId.get(id)?.email ? ` · ${byId.get(id)!.email}` : ""}</b><small>{byId.get(id) ? who(byId.get(id)) : "플랫폼에 없는 번호"} · 회원 번호로 표시</small></span>
+              <button type="button" className="ed-btn sm" disabled={busy} onClick={() => removeId(id)} aria-label={`#${id} 삭제`}>삭제</button>
+            </div>
+          ))}
+        </div>
+
+        <h3>규칙 <small>이 규칙과 제외 계정을 합쳐 내부 계정 {hit}명 (저장 전 미리 보기)</small></h3>
+        {field("domains", "이메일 도메인 (쉼표로 여러 개)", "robodyne.co.kr")}
         {field("schools", "테스트 학교 · 기관 (이름에 이 글자가 들어가면)", "로보다인초등학교")}
         {field("names", "직원 이름 (한글 · 영문 — 영문은 순서 · 철자가 조금 달라도 같은 사람)", "홍길동, Hong Gildong")}
         {field("prefixes", "테스트 계정 앞글자 (이메일 앞부분 · 이름이 이렇게 시작하면)", "teacher")}
-        <p className="st">이 규칙이면 내부 계정 <b>{hit}명</b> (저장 전 미리 보기)</p>
-        {marked.length > 0 && <p className="st">직접 표시한 내부 계정 {marked.length}명</p>}
-        {marked.map((u) => (
-          <div key={u.id} className="pf-dr-row"><span><b>{u.name || "(이름 없음)"}</b><small>{u.school || typeLabel(u.accountType)}</small></span>
-            <button type="button" className="ed-btn sm" onClick={() => void toggle(u.id, false)}>빼기</button></div>
-        ))}
+        <button type="button" className="ed-btn" onClick={() => void saveRules()}>규칙 저장</button>
+        {!v.activityOk && <p className="st">가입 · 이용권 숫자는 바로 빠집니다. 하루 접속자 · 수업 숫자는 수집기를 새 판(사람별 활동 포함)으로 바꾼 뒤부터 빠집니다.</p>}
         {kept.length > 0 && <p className="st">규칙에 걸리지만 회원으로 둔 계정 {kept.length}명</p>}
         {kept.map((u) => (
           <div key={u.id} className="pf-dr-row"><span><b>{u.name || "(이름 없음)"}</b><small>{u.school || typeLabel(u.accountType)}</small></span>
-            <button type="button" className="ed-btn sm" onClick={() => void toggle(u.id, true)}>다시 내부로</button></div>
+            <button type="button" className="ed-btn sm" onClick={() => void toggleKeep(u.id)}>다시 내부로</button></div>
         ))}
-        <button type="button" className="ed-btn pri" onClick={() => void save()}>저장</button>
-        {msg && <p className="st">{msg}</p>}
+        <button type="button" className="ed-btn pri" onClick={onClose}>닫기</button>
       </div>
     </Modal>
   );

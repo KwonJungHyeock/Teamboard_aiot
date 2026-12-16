@@ -22,9 +22,13 @@ export interface PfClass {
 }
 export interface PfKit { id: number; name: string; category: string; status: string; published: boolean; s7: number; s30: number; sAll: number; teachers30: number }
 export interface PfDay { d: string; signups: number; active: number; logins: number; sessions: number; teachers: number; minutes: number; passes: number }
+/** 사람별 날짜 활동(수집 v1.1) — 하루 접속 · 수업 숫자에서 내부 계정을 빼려면 사람 단위가 필요하다 */
+export interface PfActivity { d: string; u: number; logins: number; sessions: number; minutes: number }
 export interface PfBundle {
   v: 1; takenAt: string; db?: string;
   users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[];
+  /** 없으면(옛 수집기) 하루 접속 · 수업 숫자는 수집 숫자 그대로 쓴다 */
+  activity?: PfActivity[] | null;
   inquiries?: { total: number; open: number };
   quality?: { openSessions: number; longSessions: number; medianMinutes: number | null };
 }
@@ -119,8 +123,10 @@ export interface PfInternal {
   prefixes?: string[];
   /** 규칙에는 걸리지만 실제 고객인 사람 (관리자가 「고객으로 되돌리기」) */
   keepIds?: number[];
+  /** 직원 · 테스트 계정 이메일 — 정확히 이 주소. 관리자에게만 내려간다(다른 사람에게는 ids 로 바꿔 보낸다) */
+  emails?: string[];
 }
-export const DEFAULT_INTERNAL: PfInternal = { domains: ["robodyne.co.kr"], ids: [], schools: [], names: [], prefixes: [], keepIds: [] };
+export const DEFAULT_INTERNAL: PfInternal = { domains: ["robodyne.co.kr"], ids: [], schools: [], names: [], prefixes: [], keepIds: [], emails: [] };
 
 const letters = (v: string) => v.toLowerCase().replace(/[^a-z가-힣0-9]/g, "");
 function editDist(a: string, b: string): number {
@@ -155,6 +161,7 @@ export function internalReason(u: PfUser, cfg: PfInternal): string | null {
   if (u.staff) return "플랫폼 관리자";
   if (cfg.ids.includes(u.id)) return "직접 표시";
   if (cfg.keepIds?.includes(u.id)) return null;
+  if (u.email && (cfg.emails ?? []).includes(u.email.trim().toLowerCase())) return "직원 이메일";
   const dom = u.email.split("@")[1]?.toLowerCase() ?? "";
   if (dom && cfg.domains.some((d) => dom === d || dom.endsWith(`.${d}`))) return "이메일 도메인";
   const sc = letters(u.school);
@@ -165,6 +172,39 @@ export function internalReason(u: PfUser, cfg: PfInternal): string | null {
   return null;
 }
 export const isInternal = (u: PfUser, cfg: PfInternal): boolean => internalReason(u, cfg) !== null;
+
+/**
+ * 고객만의 날짜별 숫자 — 내부 계정(직원 · 테스트)을 뺀다.
+ *  · 가입 · 이용권 지급은 사람별 자료(users · passes)로 다시 센다 — 늘 정확하다.
+ *  · 접속 · 로그인 · 수업 · 수업한 사람 · 수업 시간은 사람별 날짜 활동(activity, 수집 v1.1)이 있을 때만 다시 센다.
+ *    없으면 수집 숫자 그대로(내부 계정 포함)다 — 화면이 「수집기 업데이트 뒤 빠집니다」라고 알린다.
+ */
+export function customerDaily(daily: PfDay[], users: PfUser[], passes: PfPass[], cfg: PfInternal, activity: PfActivity[] | null): PfDay[] {
+  const inside = new Set(users.filter((u) => isInternal(u, cfg)).map((u) => u.id));
+  const known = new Set(users.map((u) => u.id));
+  const sign = new Map<string, number>(), pass = new Map<string, number>();
+  const add = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const u of users) if (!inside.has(u.id)) add(sign, seoulDate(u.createdAt));
+  for (const p of passes) if (p.grantedAt && known.has(p.userId) && !inside.has(p.userId)) add(pass, seoulDate(p.grantedAt));
+  type Acc = { active: Set<number>; logins: number; sessions: number; teachers: Set<number>; minutes: number };
+  let act: Map<string, Acc> | null = null;
+  if (activity && activity.length) {
+    act = new Map();
+    for (const a of activity) {
+      if (inside.has(a.u)) continue;
+      const x = act.get(a.d) ?? { active: new Set<number>(), logins: 0, sessions: 0, teachers: new Set<number>(), minutes: 0 };
+      if (a.logins > 0) { x.active.add(a.u); x.logins += a.logins; }
+      if (a.sessions > 0) { x.teachers.add(a.u); x.sessions += a.sessions; x.minutes += a.minutes; }
+      act.set(a.d, x);
+    }
+  }
+  return daily.map((d) => {
+    const base: PfDay = { ...d, signups: sign.get(d.d) ?? 0, passes: pass.get(d.d) ?? 0 };
+    if (!act) return base;
+    const a = act.get(d.d);
+    return { ...base, active: a?.active.size ?? 0, logins: a?.logins ?? 0, sessions: a?.sessions ?? 0, teachers: a?.teachers.size ?? 0, minutes: a?.minutes ?? 0 };
+  });
+}
 
 /** 「최근 7일」 = 오늘 포함 서울 날짜 7일. 타일 · 목록 · 저장이 같은 식을 쓴다 */
 export const inLast7 = (iso: string, now: number) => seoulDate(iso) >= seoulDate(now - 6 * DAY);
