@@ -19,13 +19,14 @@ import type { Region } from "@/lib/kr-region";
 import { isInternal } from "@/lib/platform-words";
 import { KitChart } from "../kit-chart";
 import { RegionMap } from "../region-map";
+import { RegionFix } from "../region-fix";
 import { OpsStrip } from "../ops-strip";
 import type { WebView } from "@/lib/vercel-web";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
   users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[]; activityOk?: boolean;
-  prevScore: { c: Record<number, number>; u: Record<number, number> }; internal: PfInternal; me: { admin: boolean; canConsult: boolean };
+  prevScore: { c: Record<number, number>; u: Record<number, number> }; internal: PfInternal; me: { admin: boolean; canConsult: boolean }; regions?: Record<string, Region>;
 }
 interface Ins { settings: Settings; cost: { configured: boolean } & CostData; admin: boolean }
 const RESULTS: { v: string; label: string }[] = [
@@ -56,6 +57,7 @@ export default function Pulse() {
   const [hReg, setHReg] = useState<Region | null>(null);
   const [err, setErr] = useState("");
   const [goalOpen, setGoalOpen] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false);
   const [party, setParty] = useState(0);
   const [trend, setTrend] = useState<TrendKey>("signups");
   const [toast, show] = useToast();
@@ -94,7 +96,7 @@ export default function Pulse() {
     const people = raw.users.filter((u) => !u.deletedAt && !isInternal(u, raw.internal));
     return mapModel({
       classes: raw.classes, kits: raw.kits, passes: raw.passes, memberSchools: people.map((u) => u.school), customerIds: new Set(people.map((u) => u.id)),
-      now: Date.parse(raw.latest.takenAt), focusKit: hKit ?? fKit, focusRegion: hReg ?? fReg,
+      now: Date.parse(raw.latest.takenAt), focusKit: hKit ?? fKit, focusRegion: hReg ?? fReg, overrides: raw.regions,
     });
   }, [raw, fKit, fReg, hKit, hReg]);
   const lastContact = useMemo(() => {
@@ -152,7 +154,7 @@ export default function Pulse() {
             </section>
             <section className="lw w5" aria-label="지역별 수업">
               <h2 title="지역을 누르면 제품 그래프가 그 지역만">지역별 수업 <small>{fKit ? `${raw.kits.find((k) => k.id === fKit)?.name ?? ""}만` : "전체 제품"}</small></h2>
-              <RegionMap regions={map.regions} focus={fReg} hover={hReg} onFocus={setFReg} onHover={setHReg} unknown={map.unknownSchools} known={map.knownSchools} />
+              <RegionMap regions={map.regions} focus={fReg} hover={hReg} onFocus={setFReg} onHover={setHReg} unknown={map.unknownSchools} known={map.knownSchools} onFix={raw.me.admin ? () => setFixOpen(true) : undefined} />
             </section>
             {(fKit || fReg) && (
               <p className="pu-focus" role="status">
@@ -249,6 +251,8 @@ export default function Pulse() {
       </div>
 
       {party > 0 && <Confetti key={party} />}
+      {fixOpen && map && <RegionFix unknown={map.unknownList} regions={raw.regions ?? {}} onClose={() => setFixOpen(false)} onErr={show}
+        onSaved={(r) => setRaw((x) => (x ? { ...x, regions: r } : x))} />}
       {goalOpen && <GoalModal settings={ins.settings} onClose={() => setGoalOpen(false)} onSaved={(s) => { setIns({ ...ins, settings: s }); show("목표를 저장했습니다"); }} />}
       {toast}
     </div>

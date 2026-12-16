@@ -6,7 +6,8 @@ import { passLive, passState, type PfClass, type PfKit, type PfPass } from "./pl
 
 export interface KitStat { id: number; name: string; s7: number; s14: number; s30: number; weeks: number[]; classes7: number; teachers: number; holders: number; index: number }
 export interface RegionStat { region: Region; s7: number; s30: number; classes7: number; schools: number; members: number }
-export interface MapModel { kits: KitStat[]; regions: RegionStat[]; unknownSchools: number; knownSchools: number }
+/** unknownList — 지역을 못 읽은 수업 학교(제품 고름과 상관없이 전체), 30일 수업 많은 순. 관리자가 지역을 정하는 데 쓴다 */
+export interface MapModel { kits: KitStat[]; regions: RegionStat[]; unknownSchools: number; knownSchools: number; unknownList: { school: string; s30: number; classes: number }[] }
 
 const WEEK_SHARE = 30 / 7;
 export const activityIndex = (s7: number, s30: number) => (s30 > 0 ? Math.round((s7 / Math.max(1, s30 / WEEK_SHARE)) * 100) : s7 > 0 ? 200 : 0);
@@ -52,7 +53,14 @@ export function mapModel(o: {
   }
   schoolSeen.forEach((s, r) => { by.get(r)!.schools = s.size; });
   if (!o.focusKit) for (const sc of o.memberSchools) { const r = R(sc); if (r) by.get(r)!.members++; }
-  return { kits, regions: Array.from(by.values()), unknownSchools: unknown.size, knownSchools: known.size };
+  const ul = new Map<string, { school: string; s30: number; classes: number }>();
+  for (const c of live) {
+    const nm = c.school.trim();
+    if (!nm || R(c.school)) continue;
+    const x = ul.get(nm) ?? { school: nm, s30: 0, classes: 0 }; x.s30 += c.s30; x.classes++; ul.set(nm, x);
+  }
+  const unknownList = Array.from(ul.values()).sort((a, b) => b.s30 - a.s30 || b.classes - a.classes);
+  return { kits, regions: Array.from(by.values()), unknownSchools: unknown.size, knownSchools: known.size, unknownList };
 }
 
 /** 제품 이름은 「시리즈, 제품(코드)」 꼴이 많아 그림에는 제품 부분만 — 전체 이름은 툴팁으로 */

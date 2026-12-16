@@ -17,9 +17,9 @@ const LABEL: Partial<Record<Region, [number, number, "start" | "middle" | "end"]
   충북: [262, 262, "middle"], 전남: [120, 474, "middle"],
 };
 
-export function RegionMap({ regions, focus, hover, onFocus, onHover, unknown, known, metric = "s7" }: {
+export function RegionMap({ regions, focus, hover, onFocus, onHover, unknown, known, metric = "s7", onFix }: {
   regions: RegionStat[]; focus: Region | null; hover: Region | null; onFocus: (r: Region | null) => void; onHover: (r: Region | null) => void;
-  unknown: number; known: number; metric?: "s7" | "s30";
+  unknown: number; known: number; metric?: "s7" | "s30"; onFix?: () => void;
 }) {
   const by = useMemo(() => new Map(regions.map((r) => [r.region, r])), [regions]);
   const top = Math.max(1, ...regions.map((r) => r[metric]));
@@ -134,7 +134,9 @@ export function RegionMap({ regions, focus, hover, onFocus, onHover, unknown, kn
       <p className="rm-key">
         <span className="ramp"><i className="l1" /><i className="l2" /><i className="l3" /><i className="l4" />{metric === "s7" ? "7" : "30"}일 수업</span>
         <span><i className="pulse" />이번 주 열림</span>
-        <span className="note" title={`학교 이름으로 지역을 읽어요 · ${known}곳 읽음${unknown ? ` · ${unknown}곳 모름` : ""}`}>{unknown ? `모름 ${unknown}곳 · ` : ""}{KR_CREDIT}</span>
+        <span className="note" title={`학교 이름으로 지역을 읽어요 · ${known}곳 읽음${unknown ? ` · ${unknown}곳 모름` : ""}`}>
+          {onFix ? <button type="button" className="rm-fix" onClick={onFix}>{unknown ? `모름 ${unknown}곳 정하기` : "지역 정하기"}</button> : unknown ? `모름 ${unknown}곳 · ` : ""}
+          {onFix ? " · " : ""}{KR_CREDIT}</span>
       </p>
     </div>
   );
