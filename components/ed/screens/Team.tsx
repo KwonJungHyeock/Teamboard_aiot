@@ -14,7 +14,7 @@ import { initial, personColors } from "@/lib/ed/core";
 import { useMeta } from "../data";
 import { api, useToast } from "../ui";
 
-interface Profile { rank: string; title: string; part: string; scope: string[] }
+interface Profile { rank: string; title: string; part: string; scope: string[]; photo: string }
 interface Member { id: number; name: string; role: string | null; profile: Profile; open: number; done7: number; weeks: number[] }
 interface View {
   intro: { slogan: string; line: string }; members: Member[]; canLead: boolean; meId: number; readOnly: boolean;
@@ -80,17 +80,17 @@ export default function TeamScreen() {
 
       <section className="tm-people" aria-label="팀원">
         <h2 className="tm-h2">사람</h2>
-        <ul onPointerLeave={() => setHot(null)}>
+        <ul className="tm-gal" onPointerLeave={() => setHot(null)}>
           {v.members.map((m, i) => (
             <li key={m.id} ref={(el) => { if (el) rows.current.set(m.id, el); else rows.current.delete(m.id); }}
-                className={`${editId === m.id ? "on" : ""}${hot === m.id ? " hot" : ""}${hot !== null && hot !== m.id ? " dim" : ""}`}
+                className={`tm-card${editId === m.id ? " on" : ""}${hot === m.id ? " hot" : ""}${hot !== null && hot !== m.id && editId === null ? " dim" : ""}`}
                 style={{ ["--pc" as string]: colorOf(m.id), ["--i" as string]: i }}
                 onPointerEnter={() => editId === null && setHot(m.id)}>
               {editId === m.id ? (
                 <ProfileForm m={m} onCancel={() => setEditId(null)}
                              onSaved={(profile) => { setV({ ...v, members: v.members.map((x) => (x.id === m.id ? { ...x, profile } : x)) }); setEditId(null); showToast(`${m.name} 소개를 저장했습니다`); }} />
               ) : (
-                <Row m={m} me={m.id === v.meId} canEdit={canEdit(m.id)} onEdit={() => setEditId(m.id)} />
+                <Card m={m} me={m.id === v.meId} canEdit={canEdit(m.id)} onEdit={() => setEditId(m.id)} />
               )}
             </li>
           ))}
@@ -197,33 +197,64 @@ function Constellation({ v, hot, setHot, colorOf, onPick }: {
   );
 }
 
-function Row({ m, me, canEdit, onEdit }: { m: Member; me: boolean; canEdit: boolean; onEdit: () => void }) {
+/** 사진(없으면 사람 색 · 이니셜로 만든 그림) — 카드의 얼굴. 글은 그림 밖, 아래에 둔다 */
+function Portrait({ m, me }: { m: Member; me?: boolean }) {
   const p = m.profile;
-  const empty = !p.rank && !p.title && !p.part && !p.scope.length;
+  return (
+    <figure className={`tm-por${p.photo ? " ph" : ""}`} data-figure>
+      {p.photo ? <img src={p.photo} alt={`${m.name} 사진`} /> : <span className="tm-gen" aria-hidden>{initial(m.name)}</span>}
+      <figcaption>
+        <b>{m.name}{me && <em>나</em>}</b>
+        <span data-user-text>{[p.rank, p.title].filter(Boolean).join(" · ") || (m.role === "lead" ? "팀장" : "\u00a0")}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function Card({ m, me, canEdit, onEdit }: { m: Member; me: boolean; canEdit: boolean; onEdit: () => void }) {
+  const p = m.profile;
+  const empty = !p.rank && !p.title && !p.part && !p.scope.length && !p.photo;
   const max = Math.max(1, ...m.weeks);
   const total = sum(m.weeks);
   return (
-    <div className="tm-row">
-      <div className="tm-who">
-        <b>{m.name}{me && <em>나</em>}</b>
-        <span data-user-text>{[p.rank, p.title].filter(Boolean).join(" · ") || (m.role === "lead" ? "팀장" : "")}</span>
-      </div>
-      <div className="tm-what" data-user-text>
+    <>
+      <Portrait m={m} me={me} />
+      {canEdit && <button type="button" className="tm-cedit" onClick={onEdit}>{empty ? "채우기" : "고치기"}</button>}
+      <div className="tm-meta" data-user-text>
         {p.part && <span className="tm-part">{p.part}</span>}
         {p.scope.length > 0
-          ? <span className="tm-scope">{p.scope.map((s, i) => <span key={i}>{s}</span>)}</span>
-          : empty && <span className="tm-none">소개 없음</span>}
+          ? <p className="tm-scope">{p.scope.map((s, i) => <span key={i}>{s}</span>)}</p>
+          : <p className="tm-none">소개 없음</p>}
       </div>
-      <div className="tm-spark" title={`12주 해결 ${total}건 · 주마다 ${m.weeks.join(" · ")}`}>
-        <span className="bars" aria-hidden>{m.weeks.map((n, i) => <i key={i} style={{ height: `${n ? 18 + (n / max) * 82 : 6}%`, opacity: n ? 1 : 0.35 }} />)}</span>
-        <span className="tn">{total}<small>12주</small></span>
+      <div className="tm-foot">
+        <span className="tm-spark" title={`12주 해결 ${total}건 · 주마다 ${m.weeks.join(" · ")}`}>
+          <span className="bars" aria-hidden>{m.weeks.map((n, i) => <i key={i} style={{ height: `${n ? 18 + (n / max) * 82 : 6}%`, opacity: n ? 1 : 0.35 }} />)}</span>
+          <b className="tn">{total}</b><small>12주</small>
+        </span>
+        <Link href={`/v3/people/${m.id}`} className="tm-load" title="지금 맡은 팀 업무 · 성과 카드로"><b className="tn">{m.open}</b><small>푸는 중</small></Link>
       </div>
-      <Link href={`/v3/people/${m.id}`} className="tm-load" title="지금 맡은 팀 업무 · 성과 카드로">
-        <b className="tn">{m.open}</b><span>푸는 중</span>
-      </Link>
-      {canEdit ? <button type="button" className="tm-edit" onClick={onEdit}>{empty ? "채우기" : "고치기"}</button> : <span className="tm-edit-sp" />}
-    </div>
+    </>
   );
+}
+
+/** 사진을 480×600(4:5)으로 잘라 줄인다 — WebP(안 되면 JPEG) data URL */
+async function shrink(f: File): Promise<string> {
+  if (!/^image\//.test(f.type)) throw new Error("그림 파일만 됩니다");
+  const url = URL.createObjectURL(f);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("사진을 읽지 못했습니다")); i.src = url; });
+    const W = 480, H = 600;
+    const sc = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+    const sw = W / sc, sh = H / sc;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    c.getContext("2d")!.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 3, sw, sh, 0, 0, W, H);
+    for (const q of [0.82, 0.7, 0.55, 0.4]) {
+      let d = c.toDataURL("image/webp", q);
+      if (!d.startsWith("data:image/webp")) d = c.toDataURL("image/jpeg", q);
+      if (d.length <= 145_000) return d;
+    }
+    throw new Error("사진이 너무 큽니다");
+  } finally { URL.revokeObjectURL(url); }
 }
 
 function IntroForm({ intro, onCancel, onSaved }: { intro: View["intro"]; onCancel: () => void; onSaved: (i: View["intro"]) => void }) {
@@ -254,18 +285,30 @@ function ProfileForm({ m, onCancel, onSaved }: { m: Member; onCancel: () => void
   const [title, setTitle] = useState(m.profile.title);
   const [part, setPart] = useState(m.profile.part);
   const [scope, setScope] = useState(m.profile.scope.join(", "));
+  const [photo, setPhoto] = useState(m.profile.photo);
+  const pick = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const save = async () => {
     setBusy(true); setErr("");
-    const profile = { rank, title, part, scope: scope.split(/[,\n]/).map((s) => s.trim()).filter(Boolean) };
+    const profile = { rank, title, part, photo, scope: scope.split(/[,\n]/).map((s) => s.trim()).filter(Boolean) };
     try { const r = await api<{ profile: Profile }>("/api/ed/team", { method: "PUT", body: { id: m.id, profile } }); onSaved(r.profile); }
     catch (e) { setErr(e instanceof Error ? e.message : "저장하지 못했습니다"); setBusy(false); }
   };
   const onKey = (e: React.KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
   return (
     <div className="tm-form tm-pform" onKeyDown={onKey}>
-      <div className="tm-fh"><span className="tm-av" aria-hidden>{initial(m.name)}</span><b>{m.name}</b></div>
+      <div className="tm-pedit">
+      <div className="tm-pside">
+        <Portrait m={{ ...m, profile: { ...m.profile, rank, title, photo } }} />
+        <div className="tm-pbtn">
+          <button type="button" className="ed-btn sm" onClick={() => pick.current?.click()}>{photo ? "사진 바꾸기" : "사진 올리기"}</button>
+          {photo && <button type="button" className="ed-btn sm" onClick={() => setPhoto("")}>빼기</button>}
+        </div>
+        <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void shrink(f).then(setPhoto).catch((x) => setErr(x instanceof Error ? x.message : "사진을 넣지 못했습니다")); }} />
+      </div>
+      <div className="tm-pfields">
+      <div className="tm-fh"><b>{m.name}</b></div>
       <div className="tm-grid">
         <label><span>직급</span><input className="ed-input" autoFocus value={rank} maxLength={20} onChange={(e) => setRank(e.target.value)} placeholder="예: 매니저" /></label>
         <label><span>직책</span><input className="ed-input" value={title} maxLength={30} onChange={(e) => setTitle(e.target.value)} placeholder="예: 플랫폼 PM" /></label>
@@ -278,6 +321,8 @@ function ProfileForm({ m, onCancel, onSaved }: { m: Member; onCancel: () => void
       <div className="tm-acts">
         <button type="button" className="ed-btn sm" onClick={onCancel}>취소</button>
         <button type="button" className="ed-btn sm pri" disabled={busy} onClick={() => void save()}>{busy ? "저장 중…" : "저장"}</button>
+      </div>
+      </div>
       </div>
     </div>
   );

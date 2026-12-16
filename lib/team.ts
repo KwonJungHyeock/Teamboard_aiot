@@ -10,7 +10,8 @@ import type { SessionUser } from "@/lib/types";
 
 export class TeamError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
-export interface TeamProfile { rank: string; title: string; part: string; scope: string[] }
+/** photo — 브라우저에서 줄인 사진(data URL, 480×600 안팎 · 150KB 안). 저장소가 아니라 DB(config)에 둔다 */
+export interface TeamProfile { rank: string; title: string; part: string; scope: string[]; photo: string }
 export interface TeamIntro { slogan: string; line: string }
 export interface TeamMember {
   id: number; name: string; role: string | null; profile: TeamProfile;
@@ -34,13 +35,16 @@ const WEEKS = 12;
 
 const INTRO = "team_intro";
 const PROFILES = "team_profiles";
-const EMPTY: TeamProfile = { rank: "", title: "", part: "", scope: [] };
+const EMPTY: TeamProfile = { rank: "", title: "", part: "", scope: [], photo: "" };
+const PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const PHOTO_MAX = 150_000;
 
 const str = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 function cleanProfile(v: unknown): TeamProfile {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const scope = (Array.isArray(o.scope) ? o.scope : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 8);
-  return { rank: str(o.rank, 20), title: str(o.title, 30), part: str(o.part, 20), scope };
+  const photo = typeof o.photo === "string" && o.photo.length <= PHOTO_MAX && PHOTO.test(o.photo) ? o.photo : "";
+  return { rank: str(o.rank, 20), title: str(o.title, 30), part: str(o.part, 20), scope, photo };
 }
 
 export async function getTeam(s: SessionUser): Promise<TeamView> {
@@ -124,7 +128,9 @@ export async function setProfile(s: SessionUser, body: unknown): Promise<TeamPro
   if (id !== s.id && !isLeadUser(s)) throw new TeamError("내 소개만 고칠 수 있습니다.", 403);
   const ok = await queryOne(`SELECT 1 FROM actor WHERE id = $1 AND type = 'human' AND is_active`, [id]);
   if (!ok) throw new TeamError("없는 사람입니다.", 404);
-  const p = cleanProfile(o.profile);
+  const raw = (o.profile && typeof o.profile === "object" ? o.profile : {}) as Record<string, unknown>;
+  if (typeof raw.photo === "string" && raw.photo && (raw.photo.length > PHOTO_MAX || !PHOTO.test(raw.photo))) throw new TeamError("사진은 150KB 안의 JPG · PNG · WebP 만 됩니다.");
+  const p = cleanProfile(raw);
   await query(
     `INSERT INTO config (key, value, updated_by, updated_at) VALUES ($1, jsonb_build_object($2::text, $3::jsonb), $4, now())
      ON CONFLICT (key) DO UPDATE SET value = config.value || EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,

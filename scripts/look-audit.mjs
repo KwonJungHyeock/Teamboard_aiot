@@ -6,6 +6,7 @@
 //   ② 상자 안 상자   바탕 · 둥근 모서리 · 그림자(또는 테두리)를 가진 상자 안에 또 그런 상자(120×48 이상)
 //   ④ 상자 줄   같은 크기 상자 3개 이상이 나란히(숫자 카드 줄 · 카드 목록) — 숫자는 상자 없이, 목록은 선으로
 //   ③ 글 많음   섹션 제목 옆 설명 20자 초과 · 한 덩어리에 30자 넘는 문장이 2개 이상
+//   사진 · 얼굴 그림(<figure data-figure>)은 상자로 세지 않는다 — 그림 위 글은 이름 · 직책 한 줄까지만, 나머지는 그림 밖
 //   사람이 쓴 내용(업무 제목 · 문서 이름 등)은 우리 글이 아니라 세지 않는다 — 그 묶음에 data-user-text 를 단다(설명 · 안내 글에는 달지 않는다)
 //   ①②③ 모두 0건이어야 통과. 시안 · 새 화면은 보내기 전에 돌린다.
 import { chromium } from "playwright";
@@ -43,6 +44,8 @@ for (const path of paths) {
       const cs = getComputedStyle(el), r = el.getBoundingClientRect();
       if (r.width < 120 || r.height < 48 || r.height > 900) return false;
       if (["INPUT", "TEXTAREA", "SELECT", "svg", "IMG"].includes(el.tagName)) return false;
+      // 사진 · 얼굴 그림(프로필 갤러리의 얼굴)은 그림이지 상자가 아니다 — 글은 그 밖에 둬야 한다
+      if (el.closest("[data-figure]")) return false;
       const bg = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || cs.backgroundImage !== "none";
       const edge = cs.boxShadow !== "none" || parseFloat(cs.borderTopWidth) > 0;
       return bg && edge && parseFloat(cs.borderTopLeftRadius) >= 6;
