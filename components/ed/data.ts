@@ -25,6 +25,16 @@ export function useMeta(): Meta | null {
   }, []);
   return m;
 }
+/**
+ * 열린 수정 요청 — 같은 순간에 여러 곳(업무 목록 · 업무 서랍)이 물으면 한 번만 묻는다.
+ * 끝난 뒤에는 기억하지 않는다(다음에 물으면 새로 읽는다 — 오래된 값을 보여 주지 않게).
+ */
+let revFlight: Promise<Revision[]> | null = null;
+export function loadRevisions(): Promise<Revision[]> {
+  revFlight ??= api<{ revisions: Revision[] }>("/api/revisions").then((r) => r.revisions).catch(() => [] as Revision[])
+    .finally(() => { revFlight = null; });
+  return revFlight;
+}
 /** 카테고리 · 목표를 만들거나 지운 뒤 — 고르는 목록을 쓰는 모든 화면에 새 목록을 돌린다 */
 export async function refreshMeta(): Promise<Meta> {
   metaCache = null;
@@ -98,9 +108,9 @@ export function useTasks(query = "", opts?: { allDone?: boolean }): {
   const reload = useCallback(async () => {
     const [t, r] = await Promise.all([
       api<{ tasks: EdTask[]; truncated?: boolean }>(`/api/tasks${qs("")}`),
-      api<{ revisions: Revision[] }>("/api/revisions").catch(() => ({ revisions: [] })),
+      loadRevisions(),
     ]);
-    setTasks(t.tasks); setRev(r.revisions); setTrunc(!!t.truncated);
+    setTasks(t.tasks); setRev(r); setTrunc(!!t.truncated);
   }, [qs]);
   /** 몇 건만 — 받은 행은 바꿔 끼우고, 물었는데 안 온 번호(지웠거나 안 보이게 됨)는 뺀다 */
   const refreshSome = useCallback(async (ids: number[]) => {

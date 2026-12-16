@@ -7,7 +7,7 @@
 // 2026-12 점검: 삭제는 한 번 묻고 5초 「되돌리기」 · 댓글(누가 · 언제) · 파일 붙이기 · 반복 · 담당을 남으로 바꾸면 한 번 묻는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ago, dueBadge, initial, isEnter, md, RECUR_OPTS, STATUS_LABEL, todayKst, type EdTask, type RecurV, type Status } from "@/lib/ed/core";
-import { areaOpts, canMakeGoal, createTask, deleteTask, dropArea, dropGoal, goalOpts, makeArea, makeGoal, patchTask, restoreTask, useMeta, type Revision } from "./data";
+import { areaOpts, canMakeGoal, createTask, deleteTask, dropArea, dropGoal, goalOpts, makeArea, makeGoal, loadRevisions, patchTask, restoreTask, useMeta, type Revision } from "./data";
 import Combo from "./Combo";
 import { DateIn } from "./AddModal";
 import { PriPick } from "./Pri";
@@ -75,12 +75,12 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
       const [d, kids, r] = await Promise.all([
         api<{ task: Detail; activity?: Act[] }>(`/api/tasks/${id}`),
         api<{ tasks: EdTask[] }>(`/api/tasks?parent=${id}`),
-        api<{ revisions: Revision[] }>("/api/revisions").catch(() => ({ revisions: [] as Revision[] })),
+        loadRevisions(),
       ]);
       setActs(d.activity ?? []);
       setT(d.task); setTitle(d.task.title); setMemo(d.task.description ?? ""); setCreatedById(d.task.createdById);
       setChecks(kids.tasks.filter((k) => k.parentTaskId === id).sort((a, b) => a.id - b.id));
-      setRev(r.revisions.find((x) => x.taskId === id) ?? null);
+      setRev(r.find((x) => x.taskId === id) ?? null);
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
   }, [id, loadFiles, loadComments]);
   useEffect(() => { void load(); }, [load]);
