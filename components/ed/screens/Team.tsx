@@ -1,13 +1,11 @@
 "use client";
 
-// 팀 소개 (홈 › 팀 소개) — 「함께 푼 문제」로 읽는 팀 (2026-12-16 대표: 너무 정직하다 → 분석 탭처럼).
-//   레퍼런스: 글자가 화면을 끌고 가는 팀 페이지(이름이 주인공, 자세한 건 올려 볼 때) +
-//            함께 한 업무로 사람 사이를 잇는 사람 그래프(공유 업무 = 선).
-//   ① 위 왼쪽 — 슬로건(`*낱말*` 강조) · 보조 한 줄 · 숫자 넷(상자 없이) · 12주 동안 푼 문제가 쌓이는 곡선.
-//   ② 위 오른쪽 — 별자리: 가운데는 함께 한 일 수, 둘레에 사람(크기 = 12주 푼 문제), 선 = 같은 업무를 함께 한 횟수.
-//      사람에 올리면 그 사람의 선만 밝아지고 아래 줄도 같이 밝아진다. 누르면 그 줄로 간다.
-//   ③ 사람 — 한 줄에 한 명(선으로 나눔): 큰 이름 · 직급 · 직책 / 파트 · 업무 범위 / 12주 막대 / 지금 맡은 업무.
-//   업무 숫자는 실제 업무에서 센다(완료 = 주담당 기준). 카드 줄 · 색 띠 · 상자 안 상자 없음. 무한 반복 움직임 없음.
+// 팀 소개 (홈 › 팀 소개) v3 — 2026-12-17 대표: 틀에 갇히지 말고 리드해라.
+//   ① 표지 — 화면을 꽉 채우는 슬로건(`*낱말*` 강조) · 보조 한 줄, 오른쪽에 숫자 셋(사람 · 푸는 중 · 12주 해결)을 선으로만.
+//   ② 사람 판 — 사람마다 세로 판 하나(색 = 그 사람 색, 큰 성 글자가 배경). 올리거나 누르면 그 판이 넓게 펼쳐지고
+//      파트 · 이름 · 직급·직책 · 업무 범위 · 지금 맡은 업무 · 12주 막대가 순서대로 올라온다. 접힌 판은 세로 이름만.
+//   ③ 함께 — 별자리(선 = 같은 업무를 함께 한 횟수)와 12주 동안 푼 문제가 쌓이는 곡선.
+//   업무 숫자는 실제 업무에서 센다(완료 = 주담당 기준). 색 띠 · 카드 줄 · 상자 안 상자 없음. 무한 반복 움직임 없음.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { initial, personColors } from "@/lib/ed/core";
@@ -35,9 +33,10 @@ export default function TeamScreen() {
   const [editIntro, setEditIntro] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [hot, setHot] = useState<number | null>(null);
+  const [sel, setSel] = useState<number | null>(null);
   const [setup, setSetup] = useState(false);
   const [toast, showToast] = useToast();
-  const rows = useRef(new Map<number, HTMLLIElement>());
+  const strip = useRef<HTMLElement>(null);
   const load = useCallback(() => api<View>("/api/ed/team").then(setV).catch((e) => setErr(e instanceof Error ? e.message : "읽지 못했습니다")), []);
   // `?fill=` — 붙여넣을 줄을 담은 주소로 열면 「사람 정하기」가 채워진 채 열린다(저장은 사람이 누른다). 주소에서는 바로 지운다
   const [fill, setFill] = useState<string | null>(null);
@@ -62,14 +61,18 @@ export default function TeamScreen() {
   const open = sum(v.members.map((m) => m.open));
   const solved = sum(v.weeks);
   const canEdit = (id: number) => !v.readOnly && (v.canLead || id === v.meId);
-  const go = (id: number) => { const el = rows.current.get(id); el?.scrollIntoView({ behavior: "smooth", block: "center" }); setHot(id); };
+  const on = sel !== null && v.members.some((m) => m.id === sel) ? sel : v.members[0]?.id ?? null;
+  const pick = (id: number) => { setSel(id); strip.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+  const editing = v.members.find((m) => m.id === editId) ?? null;
+  const ties = v.members.length >= 2 && (v.links.length > 0 || solved > 0);
 
   return (
     <div className="ed-page tm-page">
       {/* 제목은 하위 탭(팀 소개)과 슬로건이 대신한다 — 읽는 기계에만 */}
       <h1 className="tm-vh">팀 소개</h1>
 
-      <section className="tm-hero" aria-label="팀 슬로건">
+      {/* ① 표지 — 슬로건이 주인공, 숫자 셋은 오른쪽 아래에 세로로(상자 없이) */}
+      <section className="tm-cover" aria-label="팀 슬로건">
         <div className="tm-lead">
           {editIntro ? (
             <IntroForm intro={v.intro} onCancel={() => setEditIntro(false)}
@@ -81,38 +84,46 @@ export default function TeamScreen() {
               {v.canLead && <button type="button" className="tm-edit" onClick={() => setEditIntro(true)}>슬로건 고치기</button>}
             </>
           )}
-          <dl className="tm-nums">
-            <div><dt>사람</dt><dd className="tn">{v.members.length}</dd></div>
-            <div title="지금 맡고 있는 팀 업무(시작 전 · 진행 · 검토)"><dt>푸는 중</dt><dd className="tn">{open}</dd></div>
-            <div title="최근 12주 완료한 팀 업무"><dt>12주 해결</dt><dd className="tn">{solved}</dd></div>
-          </dl>
-          {solved > 0 && <Growth weeks={v.weeks} />}
         </div>
-        <Constellation v={v} hot={hot} setHot={setHot} colorOf={colorOf} onPick={go} />
+        <dl className="tm-nums">
+          <div><dt>사람</dt><dd className="tn">{v.members.length}</dd></div>
+          <div title="지금 맡고 있는 팀 업무(시작 전 · 진행 · 검토)"><dt>푸는 중</dt><dd className="tn">{open}</dd></div>
+          <div title="최근 12주 완료한 팀 업무"><dt>12주 해결</dt><dd className="tn">{solved}</dd></div>
+        </dl>
       </section>
 
-      <section className="tm-people" aria-label="팀원">
+      {/* ② 사람 — 세로로 긴 판이 나란히. 올리거나 누르면 그 사람 판이 펼쳐진다 */}
+      <section className="tm-people" aria-label="팀원" ref={strip}>
         <div className="tm-ph">
           <h2 className="tm-h2">사람</h2>
           {v.canLead && !setup && <button type="button" className="tm-edit" onClick={() => setSetup(true)} title="보일 사람 · 순서 · 소개를 한 번에">사람 정하기</button>}
         </div>
         {setup && <Setup v={v} initial={fill ?? undefined} onClose={() => { setSetup(false); setFill(null); }} onSaved={() => { setSetup(false); setFill(null); void load(); showToast("사람 · 순서 · 소개를 정했습니다"); }} />}
-        <ul className="tm-gal" onPointerLeave={() => setHot(null)}>
+        <ul className="tm-acc" style={{ ["--n" as string]: v.members.length }}>
           {v.members.map((m, i) => (
-            <li key={m.id} ref={(el) => { if (el) rows.current.set(m.id, el); else rows.current.delete(m.id); }}
-                className={`tm-card${editId === m.id ? " on" : ""}${hot === m.id ? " hot" : ""}${hot !== null && hot !== m.id && editId === null ? " dim" : ""}`}
-                style={{ ["--pc" as string]: colorOf(m.id), ["--i" as string]: i }}
-                onPointerEnter={() => editId === null && setHot(m.id)}>
-              {editId === m.id ? (
-                <ProfileForm m={m} onCancel={() => setEditId(null)}
-                             onSaved={(profile) => { setV({ ...v, members: v.members.map((x) => (x.id === m.id ? { ...x, profile } : x)) }); setEditId(null); showToast(`${m.name} 소개를 저장했습니다`); }} />
-              ) : (
-                <Card m={m} me={m.id === v.meId} canEdit={canEdit(m.id)} canOpen={v.canLead || m.id === v.meId} onEdit={() => setEditId(m.id)} />
-              )}
-            </li>
+            <Panel key={m.id} m={m} i={i} on={m.id === on} me={m.id === v.meId} color={colorOf(m.id)}
+                   canEdit={canEdit(m.id)} canOpen={v.canLead || m.id === v.meId}
+                   onPick={() => setSel(m.id)} onEdit={() => { setSel(m.id); setEditId(m.id); }} />
           ))}
         </ul>
+        {editing && (
+          <div className="tm-editbox" style={{ ["--pc" as string]: colorOf(editing.id) }}>
+            <ProfileForm m={editing} onCancel={() => setEditId(null)}
+                         onSaved={(profile) => { setV({ ...v, members: v.members.map((x) => (x.id === editing.id ? { ...x, profile } : x)) }); setEditId(null); showToast(`${editing.name} 소개를 저장했습니다`); }} />
+          </div>
+        )}
       </section>
+
+      {/* ③ 함께 — 누가 누구와 일했는지(별자리) · 팀이 푼 문제가 쌓인 길. 쌓인 게 없으면 통째로 숨긴다 */}
+      {ties && (
+        <section className="tm-ties" aria-label="함께 일한 사이">
+          <Constellation v={v} hot={hot ?? on} setHot={setHot} colorOf={colorOf} onPick={pick} />
+          <div className="tm-tside">
+            <h2 className="tm-h2">함께 한 일 <b className="tn">{v.shared}</b></h2>
+            {solved > 0 && <Growth weeks={v.weeks} />}
+          </div>
+        </section>
+      )}
       {toast}
     </div>
   );
@@ -229,38 +240,46 @@ function Portrait({ m, me }: { m: Member; me?: boolean }) {
   );
 }
 
-function Card({ m, me, canEdit, canOpen, onEdit }: { m: Member; me: boolean; canEdit: boolean; canOpen: boolean; onEdit: () => void }) {
+/** 사람 판 — 접히면 세로 이름, 펼치면 그 사람 소개 · 지금 맡은 일 · 12주. 판 자체가 그림(사진 또는 사람 색 + 큰 이니셜) */
+function Panel({ m, i, on, me, color, canEdit, canOpen, onPick, onEdit }: {
+  m: Member; i: number; on: boolean; me: boolean; color: string; canEdit: boolean; canOpen: boolean; onPick: () => void; onEdit: () => void;
+}) {
   const p = m.profile;
   const empty = !p.rank && !p.title && !p.part && !p.scope.length && !p.photo;
   const max = Math.max(1, ...m.weeks);
   const total = sum(m.weeks);
+  const sub = [p.rank, p.title].filter(Boolean).join(" · ") || (m.role === "lead" ? "팀장" : "");
   return (
-    <>
-      {/* 얼굴을 누르면 성과 카드(팀장 · 본인만 — 팀원은 남의 카드를 못 연다) */}
-      {canOpen ? <Link href={`/v3/people/${m.id}`} className="tm-face" title="성과 카드"><Portrait m={m} me={me} /></Link> : <Portrait m={m} me={me} />}
-      {canEdit && <button type="button" className={`tm-cedit${empty ? " ask" : ""}`} onClick={onEdit}>{empty ? "소개 채우기" : "고치기"}</button>}
-      <div className="tm-meta" data-user-text>
-        {p.part && <span className="tm-part">{p.part}</span>}
-        {p.scope.length > 0
-          ? <p className="tm-scope">{p.scope.map((s, i) => <span key={i}>{s}</span>)}</p>
-          : <p className="tm-none">소개 없음</p>}
-      </div>
-      {m.now.length > 0 && (
-        <div className="tm-now" data-user-text>
-          <span className="tm-nl">지금</span>
-          {m.now.map((t) => (
-            <Link key={t.id} href={`/v3/about?task=${t.id}`} scroll={false} className={`tm-nt${t.status === "todo" ? "" : " on"}`} title={t.title}>{t.title}</Link>
-          ))}
+    <li className={`tm-pan${on ? " on" : ""}${p.photo ? " ph" : ""}`} style={{ ["--pc" as string]: color, ["--i" as string]: i }}
+        onPointerEnter={onPick} onFocus={onPick} onClick={onPick}
+        tabIndex={on ? -1 : 0} aria-expanded={on} aria-label={on ? undefined : `${m.name} 펼치기`}
+        onKeyDown={(e) => { if (!on && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onPick(); } }}>
+      {p.photo ? <img className="tm-img" src={p.photo} alt="" /> : <span className="tm-gen" aria-hidden>{initial(m.name)}</span>}
+      <span className="tm-pv" aria-hidden>{m.name}</span>
+      <div className="tm-pd" aria-hidden={!on}>
+        {canEdit && <button type="button" className={`tm-cedit${empty ? " ask" : ""}`} tabIndex={on ? 0 : -1} onClick={(e) => { e.stopPropagation(); onEdit(); }}>{empty ? "소개 채우기" : "고치기"}</button>}
+        <div className="tm-pb" data-user-text>
+          {p.part && <span className="tm-pk">{p.part}</span>}
+          <h3>{m.name}{me && <em>나</em>}</h3>
+          {sub && <span className="tm-ps">{sub}</span>}
+          {p.scope.length > 0 && <ul className="tm-sc">{p.scope.map((s, k) => <li key={k}>{s}</li>)}</ul>}
+          {m.now.length > 0 && (
+            <div className="tm-now">
+              <span>지금</span>
+              {m.now.map((t) => <Link key={t.id} href={`/v3/about?task=${t.id}`} scroll={false} tabIndex={on ? 0 : -1} title={t.title}>{t.title}</Link>)}
+            </div>
+          )}
+          <div className="tm-pf">
+            <span title="지금 맡고 있는 팀 업무"><b className="tn">{m.open}</b>푸는 중</span>
+            <span title={`12주 해결 · 주마다 ${m.weeks.join(" · ")}`}>
+              {total > 0 && <i className="bars" aria-hidden>{m.weeks.map((n, k) => <i key={k} style={{ height: `${n ? 20 + (n / max) * 80 : 8}%` }} />)}</i>}
+              <b className="tn">{total}</b>12주 해결
+            </span>
+            {canOpen && <Link href={`/v3/people/${m.id}`} className="tm-go" tabIndex={on ? 0 : -1}>성과 카드 →</Link>}
+          </div>
         </div>
-      )}
-      <div className="tm-foot">
-        <span className="tm-spark" title={`12주 해결 ${total}건 · 주마다 ${m.weeks.join(" · ")}`}>
-          {total > 0 && <span className="bars" aria-hidden>{m.weeks.map((n, i) => <i key={i} style={{ height: `${n ? 18 + (n / max) * 82 : 6}%`, opacity: n ? 1 : 0.35 }} />)}</span>}
-          <b className="tn">{total}</b><small>12주 해결</small>
-        </span>
-        <span className="tm-load" title="지금 맡고 있는 팀 업무(시작 전 · 진행 · 검토)"><b className="tn">{m.open}</b><small>푸는 중</small></span>
       </div>
-    </>
+    </li>
   );
 }
 
