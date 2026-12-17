@@ -158,6 +158,7 @@ export default function Monitor() {
     );
   };
 
+  const shownDays = days.filter((d, i) => i === 0 || dayList(d).length > 0);
   return (
     <>
       <div className="mon-head">
@@ -175,9 +176,10 @@ export default function Monitor() {
           <i style={{ transform: `rotate(${weekOpen ? 180 : 0}deg)` }}>▼</i>
         </button>
         <div className="mon-wscroll">
-          <div className="mon-wgrid">
+          {/* 2026-12-17 — 업무가 있는 날만(오늘은 늘) */}
+          <div className="mon-wgrid" style={{ gridTemplateColumns: `minmax(150px,1.3fr) repeat(${shownDays.length},minmax(108px,1fr))`, minWidth: 150 + 112 * shownDays.length }}>
             {cell("over", "지남", overList.length, overList, "over")}
-            {days.map((d, i) => cell(d, i === 0 ? `${wd(d)} · 오늘` : wd(d), Number(d.slice(8)), dayList(d), i === 0 ? "today" : "day"))}
+            {shownDays.map((d) => cell(d, d === today ? `${wd(d)} · 오늘` : wd(d), Number(d.slice(8)), dayList(d), d === today ? "today" : "day"))}
           </div>
         </div>
       </section>

@@ -33,7 +33,7 @@
 .l-todo .tsk-lh .t i { background: var(--faint); box-shadow: 0 0 0 4px color-mix(in oklch,var(--faint) 16%,transparent); }
 .l-done .tsk-lh .t i { background: var(--green); box-shadow: 0 0 0 4px color-mix(in oklch,var(--green) 16%,transparent); }
 .tsk-lh .t i.ping { animation: tskPing 2.2s ease-out infinite; }
-.tsk-lh .sh { display: flex; height: 4px; gap: 2px; border-radius: 99px; overflow: hidden; background: var(--panel2); transform-origin: left; animation: tskBarGrow .9s var(--ease) backwards; }
+.tsk-lh .sh { display: flex; height: 3px; gap: 2px; border-radius: 99px; overflow: hidden; background: var(--panel2); transform-origin: left; animation: tskBarGrow .9s var(--ease) backwards; }
 .tsk-lh .sh span { display: block; transition: flex-grow .6s; }
 
 .tsk-rows { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 10px; display: flex; flex-direction: column; gap: 2px; }
@@ -80,17 +80,22 @@
 .tsk-who button:hover { background: var(--panel2); color: var(--ink); }
 @media (max-width: 719px) { .tsk-lanes { grid-template-columns: minmax(0,1fr); } .tsk-lane { min-height: 0; max-height: 70vh; } }
 /* QA 2026-10-29 — 검색 · 거르기 · 보류 / 중단 / 비공개 표시 */
-.tsk-find { flex-shrink: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* 2026-12-17 — 검색 · 거르기는 칸 줄 오른쪽 한 덩어리. 담당 · 카테고리 · 공개 · 중단은 「거르기」 안 */
+.tsk-find { flex: 1 1 320px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .tsk-find .ed-input { padding: 8px 12px; font-size: 13px; }
-.tsk-find select.ed-input { flex: 0 0 auto; width: auto; min-width: 120px; }
-.tsk-q { flex: 1 1 260px; min-width: 200px; }
+.tsk-q { flex: 0 1 340px; min-width: 160px; }
+.tsk-fbtn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; background: var(--surface); box-shadow: var(--elev1); color: var(--sub); }
+.tsk-fbtn:hover, .tsk-fbtn[aria-expanded="true"] { color: var(--ink); }
+.tsk-fbtn.on { color: var(--accent); }
+.tsk-fbtn b { min-width: 18px; padding: 0 5px; border-radius: 99px; font-size: 11px; line-height: 18px; text-align: center; color: #fff; background: var(--accent); }
+.tsk-pop { width: 240px; gap: 10px; padding: 12px; }
+.tsk-pop a { padding: 8px 10px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.tsk-pop a:hover { background: var(--panel2); }
+.tsk-more { padding: 9px 12px; letter-spacing: 1px; }
 .tsk-chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); cursor: pointer; white-space: nowrap; }
 .tsk-row .tt em.hold { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
 .tsk-row .tt em.drop { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
 .tsk-row .tt em.pv { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--faint); }
-@media (max-width: 719px) {
-  .tsk-find select.ed-input { flex: 1 1 calc(50% - 8px); min-width: 0; }
-}
 /* 2026-12 점검 — 칸 이름 옆 건수 · 저장한 조건 · 반복 표시 · 오래된 완료 · 휴대폰은 고른 칸만 */
 .tsk-row .tt em.rc { background: color-mix(in oklch,var(--violet) 12%,transparent); color: var(--violet); }
 .tsk-note { flex-shrink: 0; padding: 8px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--amber); background: color-mix(in oklch,var(--amber) 10%,transparent); }

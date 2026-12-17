@@ -136,11 +136,11 @@ export default function Goals() {
                options={[{ v: "all", label: "전체" }, { v: "doing", label: "진행 중" }, { v: "done", label: "달성" }, { v: "archive", label: "보관함" }]} />
         </div>
         <div className="r">
-          <span className="gol-legend"><i />오늘 기준 기대치</span>
           <NewGoal meta={meta} selected={cur?.g ?? null} onMade={(id, personal) => { void load().then(() => pick(id)); showToast(personal ? "개인 목표를 만들었습니다 · 나와 팀장만 봅니다" : "팀 목표를 만들었습니다"); }} onErr={showToast} />
         </div>
       </div>
-      {filter === "archive" ? <GoalArchive meta={meta} toast={showToast} onRestored={(id) => { setFilter("all"); void load().then(() => pick(id)); }} /> : (
+      {filter !== "archive" && tree && rows.length === 0 ? <div className="ed-empty gol-none">{err || "목표 없음"}</div>
+        : filter === "archive" ? <GoalArchive meta={meta} toast={showToast} onRestored={(id) => { setFilter("all"); void load().then(() => pick(id)); }} /> : (
       <div className="gol-main">
         <section className="gol-tree">
           <div className="in ed-scroll">
@@ -168,7 +168,7 @@ export default function Goals() {
                       </div>
                       <div className="mt">{periodLabel(r.g)}{r.g.ownerName ? ` · ${r.g.ownerName}` : ""}</div>
                     </div>
-                    <div className="ga">
+                    <div className="ga" title="세로 줄 = 오늘 기준 기대치">
                       <div className="bar">
                         <div className="tr"><div className="fl" style={{ width: mounted && r.pct != null ? `${r.pct}%` : "0%", background: st.color, transitionDelay: delay }} /></div>
                         {r.expect != null && r.pct != null && r.pct < 100 && <span className="ex" style={{ left: `${r.expect}%` }} />}

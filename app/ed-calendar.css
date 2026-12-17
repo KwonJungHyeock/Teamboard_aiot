@@ -42,7 +42,7 @@
 .cal-c.today { background: var(--surface); box-shadow: var(--elev2); }
 .cal-c.launch { background: linear-gradient(160deg,color-mix(in oklch,var(--accent) 12%,var(--ringbg)),var(--ringbg) 70%); box-shadow: inset 0 0 0 1px color-mix(in oklch,var(--accent) 30%,transparent); }
 .cal-c.run { background: color-mix(in oklch,var(--accent) 5%,transparent); }
-.cal-c.wkend { background: color-mix(in oklch,var(--panel2) 70%,transparent); }
+.cal-c.wkend { background: color-mix(in oklch,var(--panel2) 32%,transparent); }  /* 2026-12-17 옅게 */
 .cal-c.sel { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .cal-c.rng { background: color-mix(in oklch,var(--accent) 14%,transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklch,var(--accent) 55%,transparent); }
 .cal-grid.dragging { user-select: none; -webkit-user-select: none; }
@@ -102,9 +102,10 @@
 .cal-dl .st button { border: 0; background: transparent; padding: 2px 0; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--faint); }
 .cal-dl .st button.on { color: var(--accent); }
 .cal-dl .st button:hover { color: var(--ink); }
-.cal-mys { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
-.cal-mys span { display: flex; flex-direction: column; gap: 1px; font-size: 11px; font-weight: 600; color: var(--faint); white-space: nowrap; }
-.cal-mys em { font-style: normal; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+/* 2026-12-17 — 숫자 넷을 한 줄로(가볍게) */
+.cal-mys { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.cal-mys span { display: inline-flex; align-items: baseline; gap: 4px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
+.cal-mys em { order: 2; font-style: normal; font-size: 14px; font-weight: 800; color: var(--ink); }
 .cal-mys .amb em { color: var(--amber); }
 .cal-mys .red em, .cal-mys .red { color: var(--red); }
 .cal-myo { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; box-shadow: 0 -1px 0 var(--line); }

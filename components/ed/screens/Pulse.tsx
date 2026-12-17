@@ -129,7 +129,6 @@ export default function Pulse() {
         <h1 className="ed-h1">요약</h1>
         <span className={`pf-when${stale >= 2 ? " warn" : ""}`}>{kst(raw.latest.takenAt)} 기준 · {raw.latest.source === "collector" ? "수집기 정상" : "올린 파일"} · 매일 새벽 4시 갱신{stale >= 2 ? ` · ${stale}일 지남` : ""}</span>
         <span className="pf-sp" />
-        {ins.admin && (ins.settings.priceRows ?? []).length > 0 && <RequestUpload kits={raw.kits} internal={raw.internal} onDone={(t) => { show(t); void load(); }} />}
         <Glossary />
       </div>
       {ins.admin && !(ins.settings.priceRows ?? []).length && (

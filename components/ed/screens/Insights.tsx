@@ -12,7 +12,6 @@ import { importRequestForm, type ImportResult } from "@/lib/ed/insight-import";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
 import { api, Modal, Seg, useToast } from "../ui";
 import { Glossary } from "../platform-help";
-import { RequestUpload } from "../request-upload";
 
 interface Raw {
   latest: { takenAt: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -80,7 +79,6 @@ export default function Insights() {
         <span className="pf-when">플랫폼 {kst(raw.latest.takenAt)} 기준{ins.cost.fetchedAt ? ` · Vercel 비용 ${kst(ins.cost.fetchedAt)}` : ""} · 매일 새벽 4시 갱신</span>
         <span className="pf-sp" />
         <Glossary />
-        {ins.admin && <RequestUpload kits={raw.kits} internal={raw.internal} onDone={(t) => { show(t); void load(); }} />}
         {ins.admin && <div className="pf-admin">
           <button type="button" className="ed-btn sm pri" onClick={() => setSetOpen(true)}>설정</button>
         </div>}

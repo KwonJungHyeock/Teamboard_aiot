@@ -3,6 +3,7 @@
 // 설정(팀장 · 관리자) — 가오픈 날짜 · 진척 편집자 · 보고 파트 순서 · 전체 내려받기(관리자). 칸마다 따로 저장한다.
 // Notion 연결은 2026-12-17 걷어냄 — 저장한 값을 읽는 곳이 없었다.
 import { useEffect, useState } from "react";
+import CustomerData from "./CustomerData";
 
 interface Person { id: number; name: string }
 interface Platform { open: { openAt: string }; editor: { id: number; name: string } | null; people: Person[] }
@@ -94,12 +95,12 @@ export default function Settings({ admin = false }: { admin?: boolean }) {
   const Note = ({ k }: { k: string }) => note[k] ? <div className={note[k].ok ? "ed-ok" : "ed-err"} role="status">{note[k].t}</div> : null;
 
   return (
-    <div className="ed-page">
+    <div className="ed-page set-page">
       <div className="ed-head"><h1 className="ed-h1">설정</h1></div>
       {!p ? <div className="ed-empty">불러오는 중</div> : (
         <>
           <section className="ed-sec q">
-            <h2>가오픈 날짜</h2>
+            <h2 title="플랫폼을 처음 연 날 — 고객 화면 숫자의 기준일">가오픈 날짜</h2>
             <div className="me-pw">
               <input type="date" className="ed-input" aria-label="가오픈 날짜" value={openDay} onChange={(e) => setOpenDay(e.target.value)} />
               <button type="button" className="ed-btn pri" disabled={!openDay || openDay === seoulDay(p.open.openAt)} onClick={() => void saveOpen()}>저장</button>
@@ -107,7 +108,7 @@ export default function Settings({ admin = false }: { admin?: boolean }) {
             <Note k="open" />
           </section>
           <section className="ed-sec q q1">
-            <h2>진척 편집자</h2>
+            <h2 title="업무 진척(%)을 고칠 수 있는 단 한 사람">진척 편집자</h2>
             <div className="me-pw">
               <select className="ed-input" aria-label="진척 편집자" value={editor} onChange={(e) => setEditor(e.target.value)}>
                 <option value="">지정 안 함</option>
@@ -118,6 +119,7 @@ export default function Settings({ admin = false }: { admin?: boolean }) {
             <Note k="editor" />
           </section>
           <ReportOrder />
+          {admin && <CustomerData />}
           {admin && <Backup />}
         </>
       )}

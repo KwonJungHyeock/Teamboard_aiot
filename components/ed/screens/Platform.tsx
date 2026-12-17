@@ -3,16 +3,16 @@
 // 플랫폼 현황 (/v3/platform, 0054) — 에듀이노 플랫폼(AWS) 고객 · 이용권 · 활성지수를 한 화면에서 본다.
 //   데이터: 플랫폼 쪽 수집기가 하루 한 번 보낸 묶음. 여기서는 읽기만 한다(원본은 플랫폼 RDS)
 //   보기: 모두. 이메일은 관리자만 전체로 보인다
-//   관리자: 데이터 올리기(묶음 파일) · 수집 키 만들기. 내려받기 양식은 따로 정한다
+//   관리자 도구(데이터 올리기 · 내부 계정 · 수집 키)는 설정 › 고객 데이터로 옮겼다(2026-12-17 · account/CustomerData.tsx)
 import { shortKit } from "@/lib/platform-map";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   LOGIN_METHODS, PASS_STATE_LABEL, TIER_LABEL, classScore, classTier, inLast7, internalReason, isInternal, isPaid, levelLabel, passLive, passState,
   sourceLabel, summarize, typeLabel, userScore, userTier,
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
-import { api, Drawer, Modal, Seg, useToast } from "../ui";
+import { api, Drawer, Modal, Seg } from "../ui";
 import { Chart, Num, Term } from "../charts";
 import { GLOSS } from "@/lib/platform-glossary";
 import { Glossary } from "../platform-help";
@@ -59,7 +59,6 @@ export default function Platform() {
   useEffect(() => { try { if (localStorage.getItem(HIDE_KEY) === "0") setHide(false); } catch { /* 저장소 없음 */ } }, []);
   // 내부 계정을 뺄 때는 날짜별 숫자도 고객만(서버가 센 dailyCustomer)으로
   const v = useMemo<View | null>(() => (raw ? { ...raw, cfg: hide ? raw.internal : NONE, daily: hide ? (raw.dailyCustomer ?? raw.daily) : raw.daily } : null), [raw, hide]);
-  const [intOpen, setIntOpen] = useState(false);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState<Tab>("over");
   // 요약 흐름판에서 노드를 누르고 오면 그 탭으로(?tab=people …)
@@ -68,9 +67,6 @@ export default function Platform() {
     if (t === "people" || t === "passes" || t === "classes" || t === "web") setTab(t);
   }, []);
   const [open, setOpen] = useState<number | null>(null);
-  const [keyOpen, setKeyOpen] = useState(false);
-  const [toast, show] = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try { setRaw(await api<Omit<View, "cfg">>("/api/ed/platform")); setErr(""); }
@@ -78,44 +74,24 @@ export default function Platform() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const upload = async (f: File) => {
-    show("올리는 중");
-    const r = await fetch("/api/ed/platform/ingest", { method: "POST", body: f });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { show(d.error ?? "올리지 못했습니다"); return; }
-    show(`받았습니다 · 회원 ${n(d.counts.users)} · 이용권 ${n(d.counts.passes)} · 클래스 ${n(d.counts.classes)}`);
-    void load();
-  };
-
   if (err) return <div className="ed-page pf lin"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-err">{err}</div></div>;
   if (!v) return <div className="ed-page pf lin"><h1 className="ed-h1">회원 · 이용</h1><div className="ed-empty">불러오는 중</div></div>;
 
-  const adminBar = v.me.admin && (
-    <div className="pf-admin">
-      <input ref={fileRef} type="file" accept=".json,.gz,application/json,application/gzip" hidden
-             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
-      <button type="button" className="ed-btn sm" onClick={() => fileRef.current?.click()}>데이터 올리기</button>
-      <button type="button" className="ed-btn sm" onClick={() => setIntOpen(true)}>내부 계정</button>
-      <button type="button" className="ed-btn sm" onClick={() => setKeyOpen(true)}>수집 키{v.key ? "" : " 만들기"}</button>
-    </div>
-  );
   const internalN = v.users.filter((u) => !u.deletedAt && isInternal(u, v.internal)).length;
   const toggleHide = () => { const h = !hide; setHide(h); try { localStorage.setItem(HIDE_KEY, h ? "1" : "0"); } catch { /* 저장소 없음 */ } };
 
   if (!v.latest) {
     return (
       <div className="ed-page pf lin">
-        <div className="pf-head"><h1 className="ed-h1">회원 · 이용</h1><span className="pf-sp" />{adminBar}</div>
+        <div className="pf-head"><h1 className="ed-h1">회원 · 이용</h1></div>
         <div className="pf-empty">
           <b>아직 받은 플랫폼 데이터가 없습니다.</b>
           <p>플랫폼(AWS) 쪽 수집기가 하루 한 번 회원 · 이용권 · 수업 숫자를 보내면 여기에 나타납니다.</p>
-          {v.me.admin ? <p>관리자는 「수집 키」를 만들어 수집기에 넣거나, 수집 파일을 「데이터 올리기」로 바로 넣을 수 있습니다.</p>
+          {v.me.admin ? <p>관리자는 <Link href="/v3/settings#data">설정 › 고객 데이터</Link>에서 수집 키를 만들거나 수집 파일을 올립니다.</p>
                       : <p>관리자가 수집기를 연결하면 바로 보입니다.</p>}
         </div>
         <h2 className="pf-sec">웹 방문</h2>
         <Web admin={v.me.admin} />
-        {keyOpen && <KeyModal v={v} onClose={() => setKeyOpen(false)} onMade={load} />}
-        {toast}
       </div>
     );
   }
@@ -136,7 +112,6 @@ export default function Platform() {
           </label>
         )}
         <Glossary />
-        {adminBar}
       </div>
       {staleDays >= 2 && <div className="pf-stale" role="status">데이터가 {staleDays}일 지났습니다. 플랫폼 쪽 수집기가 돌고 있는지 확인하세요.</div>}
       <Seg<Tab> value={tab} onChange={setTab} options={[
@@ -150,9 +125,6 @@ export default function Platform() {
       {tab === "web" && <Web admin={v.me.admin} />}
 
       {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={load} />}
-      {keyOpen && <KeyModal v={v} onClose={() => setKeyOpen(false)} onMade={load} />}
-      {intOpen && <InternalModal v={v} onClose={() => setIntOpen(false)} onSaved={load} />}
-      {toast}
     </div>
   );
 }
@@ -578,7 +550,7 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
 }
 
 // ── 수집 키 (관리자) ───────────────────────────────────────────────
-function KeyModal({ v, onClose, onMade }: { v: View; onClose: () => void; onMade: () => void }) {
+export function KeyModal({ v, onClose, onMade }: { v: Pick<View, "key">; onClose: () => void; onMade: () => void }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -616,7 +588,7 @@ function KeyModal({ v, onClose, onMade }: { v: View; onClose: () => void; onMade
 // ── 내부 계정 (관리자) ─────────────────────────────────────────────
 // 「제외 계정」 — 직원 · 테스트 계정을 하나씩 넣고 뺀다(이메일 또는 회원 번호). 누르는 즉시 저장된다.
 // 아래 「규칙」(도메인 · 학교 · 이름 · 앞글자)은 따로 「규칙 저장」.
-function InternalModal({ v, onClose, onSaved }: { v: View; onClose: () => void; onSaved: () => void }) {
+export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal" | "users" | "activityOk">; onClose: () => void; onSaved: () => void }) {
   const I = v.internal;
   const [f, setF] = useState({
     domains: I.domains.join(", "), schools: (I.schools ?? []).join(", "), names: (I.names ?? []).join(", "), prefixes: (I.prefixes ?? []).join(", "),

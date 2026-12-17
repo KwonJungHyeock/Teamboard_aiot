@@ -14,6 +14,12 @@ interface Row { id: number; kind: Kind; start: string; label: string; title: str
   counts: { total: number; done: number; doing: number; todo: number } | null }
 
 /** 팀 보고 안의 두 갈래(팀장) — 팀 보고서 · 팀원 월간 보고(예전 「내 월간 보고 › 팀원 보고 확인」, 2026-12-17 옮김) */
+const shiftMon = (m: string, d: number) => {
+  const [y, mo] = m.split("-").map(Number);
+  const t = new Date(Date.UTC(y, mo - 1 + d, 1));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+
 export function ReportsSwitch({ on, waiting = 0 }: { on: "reports" | "members"; waiting?: number }) {
   const router = useRouter();
   return (
@@ -64,7 +70,14 @@ export default function TeamReports({ lead = false }: { lead?: boolean }) {
       </div>
       {canEdit && (
         <div className="trp-new">
-          {kind === "month" && <input className="ed-input" type="month" value={pick} onChange={(e) => setPick(e.target.value)} style={{ width: 170 }} />}
+          {/* 브라우저 달 고르개는 영어(「December 2026」)로 나와서 ‹ 2026년 12월 › 로 바꿨다(2026-12-17) */}
+          {kind === "month" && (
+            <div className="log-mon rep-mon">
+              <button type="button" onClick={() => setPick(shiftMon(pick, -1))} aria-label="이전 달">‹</button>
+              <span className="tn">{pick.slice(0, 4)}년 {Number(pick.slice(5, 7))}월</span>
+              <button type="button" onClick={() => setPick(shiftMon(pick, 1))} aria-label="다음 달">›</button>
+            </div>
+          )}
           {kind === "quarter" && (
             <select className="ed-input" value={pick} onChange={(e) => setPick(e.target.value)} style={{ width: 170 }}>
               {years.flatMap((y) => [1, 2, 3, 4].map((q) => <option key={`${y}-${q}`} value={`${y}-Q${q}`}>{y}년 {q}분기</option>))}
@@ -76,9 +89,7 @@ export default function TeamReports({ lead = false }: { lead?: boolean }) {
       )}
       {err ? <div className="ed-err trp-err">{err} <button type="button" className="ed-btn sm" onClick={() => void load()}>다시 불러오기</button></div>
         : rows === null ? <div className="ed-empty">불러오는 중</div>
-        : rows.length === 0 ? <div className="ed-empty">{canEdit
-          ? `아직 만든 ${KIND_WORD[kind]} 보고가 없습니다 — 위에서 기간을 고르고 「보고 만들기」를 누르세요.`
-          : `팀장이 아직 ${KIND_WORD[kind]} 보고를 만들지 않았습니다. 만들면 여기에서 볼 수 있습니다.`}</div> : (
+        : rows.length === 0 ? <div className="ed-empty">{`${KIND_WORD[kind]} 보고 없음`}</div> : (
         <div className="trp-cards">
           {rows.map((r) => (
             <div key={r.id} className="trp-card">

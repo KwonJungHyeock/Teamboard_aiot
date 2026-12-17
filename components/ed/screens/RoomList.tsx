@@ -119,7 +119,7 @@ export default function RoomList({ initial, decisions: initDec }: { initial: Sum
         <input ref={newIn} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="새 회의 이름 · Enter 면 바로 시작" aria-label="새 회의"
                onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void start(); } }} />
         <div className="opts">
-          <button type="button" className="add" onClick={() => setReserve(true)} title="시간 · 참석자를 정해 미리 잡기">예약</button>
+          <button type="button" className="ed-comp-more" onClick={() => setReserve(true)} title="시간 · 참석자를 정해 미리 잡기">예약</button>
           <button type="button" className={`add${title.trim() && !busy ? "" : " off"}`} onClick={() => void start()}>지금 열기</button>
         </div>
       </div>

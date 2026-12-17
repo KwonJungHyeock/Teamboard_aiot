@@ -5,10 +5,6 @@
 .cp-wrap { position: relative; z-index: 5; flex-shrink: 0; display: flex; flex-direction: column; min-width: 0; }
 .cp-hint { position: absolute; left: 14px; right: 14px; top: calc(100% + 6px); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
   padding: 8px 12px; border-radius: 14px; background: var(--surface); box-shadow: var(--elev2); font-size: 12.5px; color: var(--sub); min-width: 0; }
-.cp-send { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
-.cp-send b { font-weight: 700; color: var(--ink); white-space: nowrap; }
-.cp-send .ed-seg button { padding: 5px 10px; font-size: 12.5px; }
-.cp-send em { font-style: normal; color: var(--faint); }
 .cp-due { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .cp-due::before { content: "기한"; margin-right: 4px; font-weight: 700; color: var(--faint); }
 .cp-due button { border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--panel2); color: var(--sub); white-space: nowrap; }
@@ -41,6 +37,5 @@
 
 @media (max-width: 719px) {
   .cp-hint { left: 0; right: 0; }
-  .cp-send em { display: none; }
-}
+  }
 @media (hover: none) { .tdr-file .rm { width: 40px; height: 40px; } }

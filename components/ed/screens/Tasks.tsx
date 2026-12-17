@@ -18,14 +18,15 @@ import Composer from "../Composer";
 import Tidy from "./Tidy";
 import { DateIn } from "../AddModal";
 import { DONE_DAYS, deleteTask, patchTask, restoreTask, teamPeople, useMeta, useTasks } from "../data";
-import { emitChanged, Seg, useTaskKeys, useToast } from "../ui";
+import { emitChanged, Seg, usePop, useTaskKeys, useToast } from "../ui";
 
 type Filter = "all" | Lane;
 const LANES: { k: Lane; label: string }[] = [
   { k: "over", label: "지남" }, { k: "doing", label: "진행 중" }, { k: "todo", label: "예정" }, { k: "done", label: "완료" },
 ];
-const SHADES = ["var(--ink)", "color-mix(in oklch, var(--ink) 70%, var(--panel2))", "color-mix(in oklch, var(--ink) 48%, var(--panel2))",
-  "color-mix(in oklch, var(--ink) 30%, var(--panel2))", "color-mix(in oklch, var(--ink) 18%, var(--panel2))"];
+// 2026-12-17 — 칸 제목 밑 굵은 검은 줄이 무거웠다: 가장 진한 단계도 ink 34%
+const SHADES = ["color-mix(in oklch, var(--ink) 34%, var(--panel2))", "color-mix(in oklch, var(--ink) 26%, var(--panel2))", "color-mix(in oklch, var(--ink) 20%, var(--panel2))",
+  "color-mix(in oklch, var(--ink) 14%, var(--panel2))", "color-mix(in oklch, var(--ink) 9%, var(--panel2))"];
 
 
 function dueText(t: EdTask, look: Look, today: string): string {
@@ -69,6 +70,7 @@ export default function Tasks() {
     return () => clearTimeout(t);
   }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   const search = useRef<HTMLInputElement>(null);
+  const [pop, setPop, popRef] = usePop<"filter" | "more">();
   useTaskKeys({ slash: () => search.current?.focus() });
 
   const [sel, setSel] = useState<number[]>([]);
@@ -159,6 +161,7 @@ export default function Tasks() {
   };
 
   const entries = edFilterEntries(fq);
+  const nFilt = (who ? 1 : 0) + (area ? 1 : 0) + (f.vis !== "all" ? 1 : 0) + (f.dropped ? 1 : 0);
   const clearAll = () => { setQ(""); const n = new URLSearchParams(sp.toString()); FILTER_KEYS.forEach((k) => n.delete(k)); router.replace(n.toString() ? `${path}?${n}` : path, { scroll: false }); };
 
   // CSV — 서버가 만든다(화면과 같은 거르기 · 엑셀 수식 막기 · 우선순위 · 함께하는 사람 칸)
@@ -172,7 +175,12 @@ export default function Tasks() {
         <span className="tsk-hr">
           {meta?.me.lead && <button type="button" className={`tsk-fix${fixMode ? " on" : ""}`} aria-pressed={fixMode} title="담당 · 기한 · 카테고리 · 목표가 빠진 업무를 바로 고친다"
                                     onClick={() => setParam("fix", fixMode ? null : "1")}>정리 필요</button>}
-          {!fixMode && <a className="tsk-csv" href={csvHref} download>CSV 내보내기</a>}
+          {!fixMode && (
+            <span className="ed-rel" ref={pop === "more" ? popRef : undefined}>
+              <button type="button" className="tsk-csv tsk-more" aria-expanded={pop === "more"} aria-label="더 보기" title="더 보기" onClick={() => setPop(pop === "more" ? null : "more")}>⋯</button>
+              {pop === "more" && <div className="ed-optpop tsk-pop r"><a href={csvHref} download onClick={() => setPop(null)}>CSV 내보내기</a></div>}
+            </span>
+          )}
         </span>
       </div>
       {fixMode ? <Tidy embedded /> : <>
@@ -185,21 +193,28 @@ export default function Tasks() {
         {area && <span className="tsk-who"><i>#</i>{areaName ?? "카테고리"}<button type="button" onClick={() => setParam("area", null)} aria-label="카테고리 조건 지우기">✕</button></span>}
         {noDue && <span className="tsk-who"><i>—</i>기한 없음<button type="button" onClick={() => setParam("due", null)} aria-label="기한 조건 지우기">✕</button></span>}
         {entries.length > 0 && <button type="button" className="tsk-clear" onClick={clearAll}>조건 지우기</button>}
-      </div>
-      <div className="tsk-find">
+        <div className="tsk-find">
         <input ref={search} className="ed-input tsk-q" type="search" placeholder="업무 검색 — 제목 · 설명 · 담당 · 카테고리  ( / )" value={q} onChange={(e) => setQ(e.target.value)} aria-label="업무 검색" />
-        <select className="ed-input" aria-label="담당" value={who ?? ""} onChange={(e) => setParam("who", e.target.value || null)}>
-          <option value="">담당 전체</option>
-          {teamPeople(meta).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <select className="ed-input" aria-label="카테고리" value={area ?? ""} onChange={(e) => setParam("area", e.target.value || null)}>
-          <option value="">카테고리 전체</option>
-          {(meta?.areas ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-        <select className="ed-input" aria-label="공개 범위" value={f.vis} onChange={(e) => setParam("vis", e.target.value === "all" ? null : e.target.value)}>
-          <option value="all">공개 범위 전체</option><option value="team">팀 공개</option><option value="private">비공개(나만)</option>
-        </select>
-        <label className="tsk-chk"><input type="checkbox" checked={f.dropped} onChange={(e) => setParam("drop", e.target.checked ? "1" : null)} />중단 포함</label>
+        <span className="ed-rel" ref={pop === "filter" ? popRef : undefined}>
+          <button type="button" className={`tsk-fbtn${nFilt ? " on" : ""}`} aria-expanded={pop === "filter"} onClick={() => setPop(pop === "filter" ? null : "filter")}>거르기{nFilt > 0 && <b>{nFilt}</b>}</button>
+          {pop === "filter" && (
+            <div className="ed-optpop tsk-pop r tsk-fpop">
+              <select className="ed-input" aria-label="담당" value={who ?? ""} onChange={(e) => setParam("who", e.target.value || null)}>
+                <option value="">담당 전체</option>
+                {teamPeople(meta).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <select className="ed-input" aria-label="카테고리" value={area ?? ""} onChange={(e) => setParam("area", e.target.value || null)}>
+                <option value="">카테고리 전체</option>
+                {(meta?.areas ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+              <select className="ed-input" aria-label="공개 범위" value={f.vis} onChange={(e) => setParam("vis", e.target.value === "all" ? null : e.target.value)}>
+                <option value="all">공개 범위 전체</option><option value="team">팀 공개</option><option value="private">비공개(나만)</option>
+              </select>
+              <label className="tsk-chk"><input type="checkbox" checked={f.dropped} onChange={(e) => setParam("drop", e.target.checked ? "1" : null)} />중단 포함</label>
+            </div>
+          )}
+        </span>
+        </div>
       </div>
       {truncated && <div className="tsk-note">업무가 많아 일부만 보입니다 — 담당 · 카테고리로 좁혀 주세요.</div>}
       <section className={`tsk-lanes${narrow ? " one" : ""}`} data-user-text>

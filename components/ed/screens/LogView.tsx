@@ -1,13 +1,13 @@
 "use client";
 
 // 업무일지 — 하루 한 줄 기록 + 월 히트맵 + 카테고리 분포 (DESIGN.md 5.4 · my-log.dc.html).
-//   · 등록창: 한 줄 + Enter(조합 중 무시) · `#카테고리` · ⌁ 파일(붙여넣기도) · ··· 카테고리/날짜(오늘·어제·그제 · 달력)
+//   · 등록창: 한 줄 + Enter(조합 중 무시) · `#카테고리` · 「파일」(붙여넣기도) · 「날짜 · 분류」 카테고리/날짜/업무 (2026-12-17 아이콘 → 글)
 //     카테고리를 안 고르면 「기타」. 이 달 가장 많이 쓴 것은 「추천」 칩으로 보여 주고 누르면 고른다(2026-12)
 //   · 스트림: 날짜 머리(sticky) · 시간 · 점 · 내용 · 「완료」(내가 끝낸 업무 · 함께 맡은 업무, 자동) · 파일 칩
 //     내 줄은 누르면 그 자리에서 고친다(내용 · 날짜). 「⋯」 → 고치기 · 지우기(5초 되돌리기)
 //   · 오른쪽: 월 히트맵(누르면 그날만) · 카테고리 분포(누르면 그 카테고리만) · 이 달 정리 복사
 // 기록은 쓴 사람과 팀장이 본다(2026-11). 팀장은 `?owner=사람` 으로 팀원 일지를 읽기만 한다.
-//   · ··· 옵션의 「업무」로 기록을 업무에 건다 — 그 업무 드로어 「업무일지」에도 보인다. 걸린 줄에는 업무 칩.
+//   · 「날짜 · 분류」 옵션의 「업무」로 기록을 업무에 건다 — 그 업무 드로어 「업무일지」에도 보인다. 걸린 줄에는 업무 칩.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -264,9 +264,9 @@ export default function LogView({ meId }: { meId: number }) {
           {taskPick && <span className="tkn acc">업무 · {myOpen.find((t) => t.id === taskPick)?.title.slice(0, 16) ?? ""}<button type="button" onClick={() => setTaskPick(null)} aria-label="업무 빼기">✕</button></span>}
           {file && <span className="tkn">⌁ {file.up ? "올리는 중" : file.name}<button type="button" onClick={() => setFile(null)} aria-label="파일 빼기">✕</button></span>}
         </div>
-        <label className="ico" title="파일">⌁<input type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} /></label>
+        <label className="ico lb" title="파일 붙이기 (붙여넣기도 됩니다)">파일<input type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} /></label>
         <div className="ed-rel">
-          <button type="button" className={`ico${open === "opts" ? " on" : ""}`} title="옵션" onClick={() => setOpen(open === "opts" ? null : "opts")}>···</button>
+          <button type="button" className={`ico lb${open === "opts" ? " on" : ""}`} title="날짜 · 카테고리 · 업무 정하기" aria-expanded={open === "opts"} onClick={() => setOpen(open === "opts" ? null : "opts")}>날짜 · 분류</button>
           {open === "opts" && (
             <div className="ed-optpop log-opts" style={{ width: 340 }}>
               <div className="og"><span>카테고리</span><div>

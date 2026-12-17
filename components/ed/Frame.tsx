@@ -262,7 +262,7 @@ function LiveTicker({ onOpen }: { onOpen: () => void }) {
     <footer className="ed-live">
       <button type="button" className="ed-live-btn" onClick={onOpen} title="최근 활동 모아 보기" aria-label="최근 활동 모아 보기">
         <span>LIVE</span>
-        <div key={t?.id ?? 0}>{s && <>{s.name && <b>{s.name}</b>}{s.rest}<small>{ago(t!.at)}</small></>}</div>
+        <div key={t?.id ?? 0}>{s ? <>{s.name && <b>{s.name}</b>}{s.rest}<small>{ago(t!.at)}</small></> : <small className="q0">새 활동 없음</small>}</div>
         <em aria-hidden="true">모아 보기 ›</em>
       </button>
       <button type="button" className="ed-live-x" onClick={() => fold(true)} title="LIVE 줄 접기" aria-label="LIVE 줄 접기">⌄</button>
@@ -389,6 +389,7 @@ const GUIDE: { t: string; d: string }[] = [
   { t: "문서", d: "팀 문서와 표. 「나만」으로 두면 나만 봅니다." },
   { t: "고객", d: "요약 · 분석(유입 → 수업 → 콘텐츠 → 비용) · 회원 · 고객상담." },
   { t: "새 업무 · 검색 · 알림", d: "오른쪽 위 「+ 업무」나 N 키로 어디서든 업무를 적고, 검색(⌘K · Ctrl+K)으로 찾거나 바로가기를 고릅니다. 종 모양은 알림." },
+  { t: "내 이름 메뉴", d: "내 정보 · 알림 설정 · 달력 앱에 연결 · 다크 모드 · 도움말." },
 ];
 function Guide({ onClose }: { onClose: () => void }) {
   return (

@@ -7,6 +7,7 @@ import { isLeadUser } from "@/lib/task-permission";
 import { viaClaude } from "@/lib/claude-guard";
 import { deniedHref } from "@/lib/denied";
 import Settings from "@/components/ed/account/Settings";
+import "../../ed-platform.css";
 
 export const dynamic = "force-dynamic";
 
