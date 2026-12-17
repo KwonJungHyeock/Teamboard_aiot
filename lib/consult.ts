@@ -65,10 +65,10 @@ export async function listConsults(): Promise<Consult[]> {
 export async function getConsult(id: number): Promise<{ consult: Consult; notes: ConsultNote[] } | null> {
   const r = await queryOne<Row>(`${SELECT} WHERE c.id = $1 AND c.is_active`, [id]);
   if (!r) return null;
-  const notes = await query<{ id: number; author_name: string; body: string; created_at: string }>(
-    `SELECT n.id, a.display_name AS author_name, n.body, n.created_at::text FROM consult_note n JOIN actor a ON a.id = n.author_id
+  const notes = await query<{ id: number; author_name: string; body: string; created_at: string; minutes: number | null }>(
+    `SELECT n.id, a.display_name AS author_name, n.body, n.created_at::text, n.minutes FROM consult_note n JOIN actor a ON a.id = n.author_id
       WHERE n.consult_id = $1 ORDER BY n.created_at DESC, n.id DESC`, [id]);
-  return { consult: out(r), notes: notes.map((n) => ({ id: n.id, authorName: n.author_name, body: n.body, at: n.created_at })) };
+  return { consult: out(r), notes: notes.map((n) => ({ id: n.id, authorName: n.author_name, body: n.body, at: n.created_at, minutes: n.minutes })) };
 }
 
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -155,14 +155,23 @@ export async function removeConsult(s: SessionUser, id: number): Promise<void> {
   await query(`UPDATE consult SET is_active = false, updated_at = now() WHERE id = $1`, [id]);
 }
 
+/** 응대에 쓴 분 — 비우면 null, 0~600 분만 */
+export function supportMinutes(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const m = Number(v);
+  if (!Number.isInteger(m) || m < 0 || m > 600) throw new ConsultError("응대 시간은 0~600분으로 적어 주세요.");
+  return m;
+}
+
 /** 연락 기록 한 줄 — 접수 상태면 진행으로 넘긴다 */
-export async function addConsultNote(s: SessionUser, id: number, bodyIn: unknown): Promise<void> {
+export async function addConsultNote(s: SessionUser, id: number, bodyIn: unknown, minutesIn?: unknown): Promise<void> {
   mustSee(s);
   const body = text(bodyIn, 2000);
+  const minutes = supportMinutes(minutesIn);
   if (!body) throw new ConsultError("기록할 내용을 적어 주세요.");
   const c = await queryOne<{ id: number }>(`SELECT id FROM consult WHERE id = $1 AND is_active`, [id]);
   if (!c) throw new ConsultError("상담을 찾지 못했습니다.", 404);
-  await query(`INSERT INTO consult_note (consult_id, author_id, body) VALUES ($1, $2, $3)`, [id, s.id, body]);
+  await query(`INSERT INTO consult_note (consult_id, author_id, body, minutes) VALUES ($1, $2, $3, $4)`, [id, s.id, body, minutes]);
   await query(`UPDATE consult SET updated_at = now(), status = CASE WHEN status = 'new' THEN 'doing' ELSE status END WHERE id = $1`, [id]);
 }
 

@@ -18,6 +18,7 @@ import {
 import { api, Drawer, Modal, Seg } from "../ui";
 import { Glossary, GlossaryList } from "../platform-help";
 import { compute, type CostData, type Settings } from "@/lib/platform-calc";
+import type { SupportStats } from "@/lib/platform-contact";
 
 interface Imp { id: number; takenAt: string; source: string; receivedAt: string; receivedBy: string | null; counts: Record<string, number>; totals: Record<string, number> }
 interface View {
@@ -233,18 +234,18 @@ function KitUse({ v, now }: { v: View; now: number }) {
 }
 
 // ── 고객 ─────────────────────────────────────────────────────────
-type PFilter = "all" | "active7" | "active30" | "s14" | "new" | "drop";
+type PFilter = "all" | "active7" | "active30" | "s7" | "s14" | "new" | "drop";
 type PTier = "" | "hot" | "warm" | "cold";
 type PSort = "score" | "new" | "login" | "s14";
-const P_FILTERS: PFilter[] = ["all", "active7", "active30", "s14", "new", "drop"];
+const P_FILTERS: PFilter[] = ["all", "active7", "active30", "s7", "s14", "new", "drop"];
 function People({ v, now, init, onOpen }: { v: View; now: number; init: string; onOpen: (id: number) => void }) {
   const { people, passByUser, score } = useDerived(v, now);
   const [f, setF] = useState<PFilter>(P_FILTERS.includes(init as PFilter) ? init as PFilter : "all");
   const [tier, setTier] = useState<PTier>(init === "hot" || init === "warm" || init === "cold" ? init : "");
-  const [sort, setSort] = useState<PSort>(init === "s14" ? "s14" : init === "active7" || init === "active30" ? "login" : "score");
+  const [sort, setSort] = useState<PSort>(init === "s14" || init === "s7" ? "s14" : init === "active7" || init === "active30" ? "login" : "score");
   const [type, setType] = useState("");
   const seen = (u: PfUser, d: number) => !!u.lastLoginAt && now - Date.parse(u.lastLoginAt) <= d * DAY;
-  const hit = (u: PfUser, t: PFilter) => t === "all" || (t === "active7" ? seen(u, 7) : t === "active30" ? seen(u, 30) : t === "s14" ? u.s14 > 0
+  const hit = (u: PfUser, t: PFilter) => t === "all" || (t === "active7" ? seen(u, 7) : t === "active30" ? seen(u, 30) : t === "s7" ? u.s7 > 0 : t === "s14" ? u.s14 > 0
     : t === "new" ? inLast7(u.createdAt, now) : drop(u));
   const [q, setQ] = useState("");
   const drop = (u: PfUser) => v.prevScore.u[u.id] !== undefined && v.prevScore.u[u.id] - (score.get(u.id) ?? 0) >= 20;
@@ -268,7 +269,7 @@ function People({ v, now, init, onOpen }: { v: View; now: number; init: string; 
       <div className="pf-tools">
         <Seg<PFilter> value={f} onChange={setF} options={[
           { v: "all", label: "전체" }, { v: "active7", label: "7일 접속", n: count("active7") }, { v: "active30", label: "30일 접속", n: count("active30") },
-          { v: "s14", label: "14일 수업", n: count("s14") }, { v: "new", label: "7일 가입", n: count("new") }, { v: "drop", label: "떨어짐", n: count("drop") },
+          { v: "s7", label: "7일 수업", n: count("s7") }, { v: "s14", label: "14일 수업", n: count("s14") }, { v: "new", label: "7일 가입", n: count("new") }, { v: "drop", label: "떨어짐", n: count("drop") },
         ]} />
         <select className="ed-input pf-sel" value={tier} onChange={(e) => setTier(e.target.value as PTier)} aria-label="활성 단계">
           <option value="">모든 단계</option><option value="hot">활발</option><option value="warm">보통</option><option value="cold">잠듦</option>
@@ -399,16 +400,40 @@ function Days({ v }: { v: View }) {
 }
 
 // ── 비용 ─────────────────────────────────────────────────────────
+type CostIns = { settings: Settings; cost: { configured: boolean } & CostData; support: SupportStats | null };
+const MIX_LABEL = { teacher: "이용권 · 교사 · 개인 계정", org: "이용권 · 기관 계정", kit: "키트 구매" } as const;
 function Cost({ v, now }: { v: View; now: number }) {
-  const [ins, setIns] = useState<{ settings: Settings; cost: { configured: boolean } & CostData } | null>(null);
+  const [ins, setIns] = useState<CostIns | null>(null);
   const [err, setErr] = useState("");
-  useEffect(() => { api<{ settings: Settings; cost: { configured: boolean } & CostData }>("/api/ed/platform/insights").then(setIns).catch((e) => setErr(e instanceof Error ? e.message : "불러오지 못했습니다")); }, []);
+  useEffect(() => { api<CostIns>("/api/ed/platform/insights").then(setIns).catch((e) => setErr(e instanceof Error ? e.message : "불러오지 못했습니다")); }, []);
   const C = useMemo(() => (ins ? compute({ now, users: v.users, passes: v.passes, classes: v.classes, kits: v.kits, daily: v.daily, internal: v.internal, prevUserScore: {}, cost: ins.cost.configured ? ins.cost : null, web: [], settings: ins.settings }) : null), [ins, v, now]);
   if (err) return <div className="ed-err">{err}</div>;
   if (!C) return <div className="ed-empty">불러오는 중</div>;
   const won = (x: number) => `${n(Math.round(x))}원`;
   return (
     <>
+      <h2 className="pf-sec first" title="결제한 쪽(학교 예산 · 개인 카드)은 플랫폼 기록에 없어 계정 종류로 나눈 근사치입니다. 수수료는 설정 값.">매출 구성 · 마진 <small>최근 1년</small></h2>
+      <div className="pf-table">
+        <div className="pf-tr hd mix"><span>구분</span><span>판매</span><span>매출</span><span>수수료</span><span>남는 돈</span><span>마진</span></div>
+        {C.mix.rows.map((r) => (
+          <div key={r.key} className="pf-tr mix"><span className="nm">{MIX_LABEL[r.key]}</span><span>{n(r.n)}건 · {n(r.buyers)}명</span><span>{won(r.gross)}</span><span>{won(r.fee)}</span><span>{won(r.net)}</span>
+            <span title={r.key === "kit" && !C.mix.kitCostSet ? "설정 › 키트 1개 원가를 넣으면 계산됩니다" : r.key === "kit" ? "남는 돈 − 키트 원가 × 판매 수" : "이용권은 서버 · 콘텐츠 원가를 아래 운영비로 따로 봅니다"}>
+              {r.margin === null ? (r.key === "kit" ? "원가 미입력" : "—") : won(r.margin)}</span></div>
+        ))}
+        <div className="pf-tr mix sum"><span>합계</span><span /><span>{won(C.mix.gross)}</span><span /><span>{won(C.mix.net)}</span><span /></div>
+      </div>
+      <p className="pf-note" title="운영비 = 지금 한 달 운영비 × 12 · 사람 인건비 · 콘텐츠 제작비는 빠짐">
+        1년 운영비 {won(C.mix.cost12)}{C.mix.net > 0 ? ` · 남는 돈의 ${Math.round((C.mix.cost12 / C.mix.net) * 100)}%` : ""}
+        {C.mix.unpricedN > 0 && ` · 가격 미정 ${n(C.mix.unpricedN)}건 빠짐`}
+        {C.mix.adminPaidOut > 0 && ` · 관리자 지급 유료 ${n(C.mix.adminPaidOut)}건은 설정상 매출 아님`}
+      </p>
+      {ins!.support && (
+        <p className="pf-note" title="고객 응대 › 연락 기록 · 상담 기록에 적은 분의 합 (최근 30일)">
+          응대 시간 30일 {n(ins!.support.minutes)}분 · 기록 {n(ins!.support.records)}건 중 {n(ins!.support.logged)}건에 분 적음
+          {C.paidUsers > 0 && ins!.support.logged > 0 ? ` · 유료 회원 1명당 ${(ins!.support.minutes / C.paidUsers).toFixed(1)}분` : ""}
+        </p>
+      )}
+      <h2 className="pf-sec">비용 항목 <small>한 달</small></h2>
       <p className="pf-note" title={`환율 ${n(ins!.settings.fx || 1400)}원`}>{C.cost.basis} · AWS · 기타는 설정에 넣은 금액</p>
       <div className="pf-table" data-user-text>
         <div className="pf-tr hd cost"><span>항목</span><span>묶음</span><span>구분</span><span>한 달</span></div>

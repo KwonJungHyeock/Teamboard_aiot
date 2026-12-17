@@ -23,6 +23,8 @@ export interface Settings {
   awsHistory?: Record<string, Record<string, { amount: number; currency: string }>>;
   /** 서버 증설 기준 — 활성 회원이 이 수를 넘을 때마다 월 stepUSD 가 더 든다(가정) */
   capacity?: { activeLimit: number; stepUSD: number };
+  /** 키트 1개 원가(원) — 모르면 null */
+  kitCost?: number | null;
 }
 export const DEFAULT_TARGETS: Targets = { costRatio: [0.5, 1], activeRate: [0.4, 0.2], paidRate: [0.15, 0.05], avgScore: [60, 25], revenueMonthly: null,
   signupsMonthly: null, activationsMonthly: null, paidMonthly: null, missionDaily: 5 };
@@ -189,6 +191,29 @@ export function compute(x: CalcInput) {
   const forecastLow = Math.max(0, fNew * (1 - cv)) + fRenew;
   const forecastHigh = fNew * (1 + cv) + fRenew;
 
+  // ── 매출 구성 · 마진 기준선 (최근 1년 — 판매가 적어 짧게 자르면 비어 보인다) — 판매를 키트 · 기관 계정 · 교사/개인 계정으로 나눈다 ──
+  //   결제한 쪽(학교 예산인지 개인 카드인지)은 플랫폼 기록에 없다 → 계정 종류로 나눈 근사치다.
+  //   마진 = 수수료 뺀 매출 − 키트 원가(설정에 있을 때만). 운영비는 3달치를 따로 견준다.
+  const MIX_DAYS = 365;
+  const in90 = (iso: string | null) => !!iso && now - Date.parse(iso) <= MIX_DAYS * DAY;
+  const userById = new Map(people.map((u) => [u.id, u]));
+  type MixKey = "kit" | "org" | "teacher";
+  const mixOf = (q: { p: PfPass }): MixKey => (!q.p.plan && q.p.source === "purchase") ? "kit"
+    : userById.get(q.p.userId)?.accountType === "public_org" ? "org" : "teacher";
+  const sales90 = sales.filter((q) => in90(q.p.grantedAt));
+  const mixRows = (["teacher", "org", "kit"] as MixKey[]).map((k) => {
+    const xs = sales90.filter((q) => mixOf(q) === k);
+    const gross = sum(xs.map((q) => priceOf(q.p, S)));
+    const fee = gross * feeRate;
+    const cogs = k === "kit" && S.kitCost != null ? xs.length * S.kitCost : null;
+    return { key: k, n: xs.length, buyers: new Set(xs.map((q) => q.p.userId)).size, gross, fee, net: gross - fee, cogs, margin: cogs === null ? null : gross - fee - cogs };
+  });
+  const mixGross = sum(mixRows.map((r) => r.gross));
+  const mixNet = sum(mixRows.map((r) => r.net));
+  const mix = { days: MIX_DAYS, rows: mixRows, gross: mixGross, net: mixNet, cost12: monthCost * 12, kitCostSet: S.kitCost != null,
+    unpricedN: sales90.filter((q) => !priceInfo(q.p, S)).length,
+    adminPaidOut: S.adminGrantIsSale ? 0 : passes.filter((q) => q.p.source === "admin_grant" && q.p.kind === "paid" && in90(q.p.grantedAt)).length };
+
   // ── 콘텐츠 원가: 연결된 Vercel 프로젝트 비용은 그 키트에 바로, 나머지 공통비는 30일 수업 수 비율로 ──
   const kitById = new Map(x.kits.map((k) => [k.id, k]));
   const liveHolders = new Map<number, Set<number>>();
@@ -274,7 +299,7 @@ export function compute(x: CalcInput) {
     },
     cost: { month: monthCost, vercelKRW, fixedKRW, awsKRW, basis: costBasis, parts: costParts, fixedAll, variableAll, monthsCost, perActive, perPaid, perSession, perUser, mtdUSD: c?.mtd?.usd ?? 0, projUSD: vercelProjUSD, prevUSD: vercelPrevUSD, byDay: c?.mtd?.byDay ?? {} },
     revenue: { r30: revenue30, r30Gross: revenue30Gross, feeRate, estimated, adminPaid, month: revenueMonth, target, pace, day, dim, cumulative, mrr, forecast, forecastLow, forecastHigh, fNew, fRenew, conv, avgPrice, signupsPerDay, ending: ending.length, unpriced, profit: forecast - monthCost, sales30: sales30.length },
-    contents, unmappedProjects, sharedKRW: shared, ownKRW,
+    contents, unmappedProjects, sharedKRW: shared, ownKRW, mix,
     anomalies,
     seoulToday: seoulDate(now),
   };

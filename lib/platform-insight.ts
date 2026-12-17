@@ -39,6 +39,8 @@ export interface InsightSettings {
   downloads: { file: string; on: boolean; columns: string; format: string; fullEmail: boolean; cycle: string }[];
   /** 서버 증설 가정 — 활성 회원 activeLimit 명마다 월 stepUSD 더 */
   capacity: { activeLimit: number; stepUSD: number };
+  /** 키트 1개 원가(원, 부품 · 조립 · 배송) — 모르면 null. 매출 구성의 키트 마진에 쓴다 */
+  kitCost?: number | null;
 }
 export interface PriceRow { group: string; name: string; months: number; capacity: number; price: number; ratio: number; free: boolean }
 export const DEFAULT_SETTINGS: InsightSettings = {
@@ -94,6 +96,7 @@ export async function setSettings(s: SessionUser, body: unknown): Promise<Insigh
   }
   if (b.capacity !== undefined) { const c = o(b.capacity); next.capacity = { activeLimit: num(c.activeLimit, 10, 1e6, 500), stepUSD: num(c.stepUSD, 0, 1e5, 30) }; }
   if (b.fees !== undefined) { const f = o(b.fees); next.fees = { cafe24: pct(f.cafe24), pg: pct(f.pg) }; }
+  if (b.kitCost !== undefined) next.kitCost = b.kitCost === null || b.kitCost === "" ? null : num(b.kitCost, 0, 1e8, 0);
   if (b.targets !== undefined) {
     const t = o(b.targets), pair = (x: unknown, d: [number, number]): [number, number] =>
       Array.isArray(x) && x.length === 2 ? [num(x[0], 0, 1e4, d[0]), num(x[1], 0, 1e4, d[1])] : d;

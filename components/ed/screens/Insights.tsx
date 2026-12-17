@@ -328,6 +328,9 @@ function SettingsModal({ ins, raw, web, onClose, onSaved, onRefresh, busy }: { i
               </div><em>%</em></div>
           </>
         )}
+        <label className="in-row"><span>키트 1개 원가 <small>부품 · 조립 · 배송 — 키트 마진에 씀</small></span>
+          <input className="ed-input" type="number" min={0} inputMode="numeric" value={s.kitCost ?? ""} placeholder="모름"
+                 onChange={(e) => setS({ ...s, kitCost: e.target.value === "" ? null : Number(e.target.value) || 0 })} /><em>원</em></label>
         <h3>플랜 이름별 가격 <small>가격표에 없는 플랜만 (판매가 · 원)</small></h3>
         {plans.map(([plan, info]) => (
           <label key={plan} className="in-row"><span>{plan || "키트 구매 (플랜 없음)"} <small>이용권 {info.n}개</small></span>

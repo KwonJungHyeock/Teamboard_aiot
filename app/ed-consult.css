@@ -73,3 +73,4 @@
 .cs-mine.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
 .cs-mine i { font-style: normal; font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 8px; background: var(--surface); }
 .cs-tlink { font-weight: 700; color: var(--accent); }
+.cs-note-in .ed-input.min-pick { flex: 0 0 auto; }

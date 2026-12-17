@@ -16,7 +16,7 @@ import { downloadXlsx } from "@/lib/ed/xlsx";
 import { createTask, useMeta } from "../data";
 import { DateIn } from "../AddModal";
 import { api, Drawer, emitChanged, Modal, Seg, useOnChanged, useToast } from "../ui";
-import { Outreach } from "../outreach";
+import { MinutePick, Outreach } from "../outreach";
 
 export interface Consult {
   id: number; receivedOn: string; kind: string; customer: string; contact: string; channel: string; body: string; request: string;
@@ -24,7 +24,7 @@ export interface Consult {
   createdById: number | null; createdByName: string | null; createdAt: string; updatedAt: string; notes: number;
   taskId?: number | null;
 }
-interface Note { id: number; authorName: string; body: string; at: string }
+interface Note { id: number; authorName: string; body: string; at: string; minutes?: number | null }
 type Filter = "all" | ConsultStatus;
 type View = "reach" | "log";
 const VIEW_KEY = "cs:view";
@@ -225,6 +225,7 @@ function Detail({ id, me, onClose, onChanged }: { id: number; me: { id: number; 
   const [d, setD] = useState<{ consult: Consult; notes: Note[] } | null>(null);
   const [form, setForm] = useState<Consult | null>(null);
   const [note, setNote] = useState("");
+  const [noteMin, setNoteMin] = useState("");
   const [err, setErr] = useState("");
   const [toast, show] = useToast();
   const load = useCallback(async () => {
@@ -249,7 +250,7 @@ function Detail({ id, me, onClose, onChanged }: { id: number; me: { id: number; 
   };
   const addNote = async () => {
     const b = note.trim(); if (!b) return;
-    try { await api(`/api/ed/consults/${id}/notes`, { method: "POST", body: { body: b } }); setNote(""); await load(); onChanged(); }
+    try { await api(`/api/ed/consults/${id}/notes`, { method: "POST", body: { body: b, minutes: noteMin === "" ? null : Number(noteMin) } }); setNote(""); setNoteMin(""); await load(); onChanged(); }
     catch (e) { show(e instanceof Error ? e.message : "남기지 못했습니다"); }
   };
   const openTask = (tid: number) => router.push(`${path}?task=${tid}`, { scroll: false });
@@ -329,9 +330,10 @@ function Detail({ id, me, onClose, onChanged }: { id: number; me: { id: number; 
           <div className="cs-note-in">
             <input className="ed-input" value={note} maxLength={2000} placeholder="통화 · 메일 · 방문 내용 한 줄" aria-label="연락 기록"
                    onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void addNote(); } }} />
+            <MinutePick value={noteMin} onChange={setNoteMin} />
             <button type="button" className="ed-btn sm pri" disabled={!note.trim()} onClick={() => void addNote()}>남기기</button>
           </div>
-          {d.notes.map((n) => <div key={n.id} className="cs-note"><small>{kstTime(n.at)} · {n.authorName}</small><p><NoteText body={n.body} path={path} /></p></div>)}
+          {d.notes.map((n) => <div key={n.id} className="cs-note"><small>{kstTime(n.at)} · {n.authorName}{n.minutes != null && ` · ${n.minutes}분`}</small><p><NoteText body={n.body} path={path} /></p></div>)}
         </div>
       </div>
       <div className="df">

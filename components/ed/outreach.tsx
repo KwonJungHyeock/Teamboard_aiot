@@ -156,13 +156,14 @@ function ActRow({ a, canAct, before, onDone, onErr }: { a: Act; canAct: boolean;
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
+  const [min, setMin] = useState("");
   const open = async () => {
     try { setEmail((await api<{ email: string }>(`/api/ed/platform/contact/${a.pid}`)).email); }
     catch (e) { onErr(e instanceof Error ? e.message : "연락처를 열지 못했습니다"); }
   };
   const log = async (result: string) => {
     setBusy(true);
-    try { await api("/api/ed/platform/contact", { method: "POST", body: { pid: a.pid, kind: a.kind, result } }); setDone(result); onDone(true, before + 1); }
+    try { await api("/api/ed/platform/contact", { method: "POST", body: { pid: a.pid, kind: a.kind, result, minutes: min === "" ? null : Number(min) } }); setDone(result); onDone(true, before + 1); }
     catch (e) { onErr(e instanceof Error ? e.message : "남기지 못했습니다"); }
     finally { setBusy(false); }
   };
@@ -173,9 +174,22 @@ function ActRow({ a, canAct, before, onDone, onErr }: { a: Act; canAct: boolean;
       <span className="mail">{email ? <a href={`mailto:${email}`}>{email}</a> : <>{a.email}{canAct && <button type="button" className="ed-btn sm gh" onClick={() => void open()}>연락처 보기</button>}</>}</span>
       <span className="res">
         {done ? <em className="cx-chip good">{RESULTS.find((r) => r.v === done)?.label} ✓</em>
-          : canAct ? RESULTS.map((r) => <button key={r.v} type="button" className="ed-btn sm" disabled={busy} onClick={() => void log(r.v)}>{r.label}</button>) : null}
+          : canAct ? <>
+            <MinutePick value={min} onChange={setMin} />
+            {RESULTS.map((r) => <button key={r.v} type="button" className="ed-btn sm" disabled={busy} onClick={() => void log(r.v)}>{r.label}</button>)}
+          </> : null}
       </span>
     </div>
+  );
+}
+
+/** 응대에 쓴 분 — 고르지 않아도 된다(원가 · 응대 시간 집계용) */
+export function MinutePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <select className="ed-input sm min-pick" value={value} onChange={(e) => onChange(e.target.value)} aria-label="걸린 시간(분)" title="응대에 쓴 시간 — 고객 1명에게 드는 사람 시간을 셉니다">
+      <option value="">시간</option>
+      {[2, 5, 10, 20, 30, 60].map((m) => <option key={m} value={m}>{m}분</option>)}
+    </select>
   );
 }
 

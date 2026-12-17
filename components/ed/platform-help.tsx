@@ -4,8 +4,25 @@
 //   같은 목록을 「전체 데이터 › 용어」 탭에서는 펼쳐서 보여 준다(GlossaryList).
 import { useState } from "react";
 import { GLOSS } from "@/lib/platform-glossary";
+import { ALWAYS_OUT, AVAIL_LABEL, HISTORY, METRICS, WEEK_RULE } from "@/lib/metric-catalog";
 import { Modal } from "./ui";
 import { SrcBadge } from "./charts";
+
+/** 지표 정의 — lib/metric-catalog.ts 를 그대로 보여 준다(정의 한 곳) */
+function MetricDefs() {
+  const h = HISTORY[0];
+  return (
+    <div className="dc-dict">
+      <h3 className="pu-gh" title={`${WEEK_RULE} · 늘 빼는 것: ${ALWAYS_OUT}`}>지표 정의 <small>{h.on.slice(5).replace("-", ".")} 바뀜</small></h3>
+      {METRICS.map((m) => (
+        <div key={m.key} title={[m.window, m.per ? `분모: ${m.per}` : "", m.out ?? "", m.next ?? ""].filter(Boolean).join("\n")}>
+          <span><b>{m.name}</b>{m.north && <em className="kp-ns">북극성</em>}<small className="md-v">v{m.v} · {AVAIL_LABEL[m.avail]} · {m.owner}</small></span>
+          <small>{m.how}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function GlossaryList() {
   const [later, setLater] = useState(false);
@@ -13,6 +30,7 @@ export function GlossaryList() {
   const cats = Array.from(new Set(list.map((g) => g.cat)));
   return (
     <>
+      <MetricDefs />
       <label className="in-check"><input type="checkbox" checked={later} onChange={(e) => setLater(e.target.checked)} /> 수집 2차 항목도 ({GLOSS.filter((g) => !g.now).length}개)</label>
       {cats.map((c) => (
         <div key={c} className="dc-dict">

@@ -21,9 +21,12 @@ export async function logContact(s: SessionUser, body: unknown) {
   if (!(CONTACT_KINDS as readonly string[]).includes(kind)) throw new PfError("연락 종류가 이상합니다.");
   if (!(CONTACT_RESULTS as readonly string[]).includes(result)) throw new PfError("결과가 이상합니다.");
   if (!(await queryOne(`SELECT 1 FROM pf_user WHERE id = $1`, [pid]))) throw new PfError("플랫폼 회원을 찾지 못했습니다.", 404);
+  const mRaw = b.minutes;
+  const minutes = mRaw === null || mRaw === undefined || mRaw === "" ? null : Number(mRaw);
+  if (minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 600)) throw new PfError("응대 시간은 0~600분으로 적어 주세요.");
   const r = await queryOne<{ id: number }>(
-    `INSERT INTO pf_contact (pid, kind, result, note, actor_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [pid, kind, result, String(b.note ?? "").slice(0, 300), s.id]);
+    `INSERT INTO pf_contact (pid, kind, result, note, actor_id, minutes) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [pid, kind, result, String(b.note ?? "").slice(0, 300), s.id, minutes]);
   return { id: r!.id };
 }
 
@@ -51,3 +54,20 @@ export async function contactStats() {
       GROUP BY 1 ORDER BY 2 DESC LIMIT 10`);
   return { days, last, week };
 }
+
+/**
+ * 응대 시간 — 최근 30일 고객 응대(상담 뒤 연락 · 회원 연락)에 남긴 분의 합.
+ *   분을 안 적은 기록도 건수로 센다(얼마나 비어 있는지 보이게).
+ */
+export async function supportStats() {
+  const r = await queryOne<{ notes: number; note_min: number; note_logged: number; contacts: number; contact_min: number; contact_logged: number }>(
+    `SELECT (SELECT count(*)::int FROM consult_note WHERE created_at > now() - interval '30 days') AS notes,
+            (SELECT coalesce(sum(minutes), 0)::int FROM consult_note WHERE created_at > now() - interval '30 days') AS note_min,
+            (SELECT count(minutes)::int FROM consult_note WHERE created_at > now() - interval '30 days') AS note_logged,
+            (SELECT count(*)::int FROM pf_contact WHERE result <> 'opened' AND created_at > now() - interval '30 days') AS contacts,
+            (SELECT coalesce(sum(minutes), 0)::int FROM pf_contact WHERE result <> 'opened' AND created_at > now() - interval '30 days') AS contact_min,
+            (SELECT count(minutes)::int FROM pf_contact WHERE result <> 'opened' AND created_at > now() - interval '30 days') AS contact_logged`);
+  const x = r ?? { notes: 0, note_min: 0, note_logged: 0, contacts: 0, contact_min: 0, contact_logged: 0 };
+  return { records: x.notes + x.contacts, logged: x.note_logged + x.contact_logged, minutes: x.note_min + x.contact_min };
+}
+export type SupportStats = Awaited<ReturnType<typeof supportStats>>;
