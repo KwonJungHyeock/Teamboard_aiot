@@ -9,6 +9,8 @@ export interface PfUser {
   marketing: boolean; lastLoginAt: string | null; logins30: number; loginsAll: number; loginMethods: string[];
   /** 이 사람이 연 수업(클래스 없이 연 것 포함) */
   s7: number; s14: number; s30: number; sAll: number; lastSessionAt: string | null; classes: number;
+  /** 탈퇴 회원 — 받을 때 이름 · 이메일 · 학교를 지우고(최소 보관) 내부 계정이었는지만 남긴다 */
+  gone?: "internal" | "customer";
 }
 export interface PfPass {
   id: number; userId: number; kitId: number; plan: string; kind: string; source: string; isActive: boolean;
@@ -161,6 +163,7 @@ function sameName(name: string, pattern: string): boolean {
 /** 내부로 보는 이유 — 아니면 null */
 export function internalReason(u: PfUser, cfg: PfInternal): string | null {
   if (u.staff) return "플랫폼 관리자";
+  if (u.gone) return u.gone === "internal" ? "탈퇴 전 내부 계정" : null;
   if (cfg.ids.includes(u.id)) return "직접 표시";
   if (cfg.keepIds?.includes(u.id)) return null;
   if (u.email && (cfg.emails ?? []).includes(u.email.trim().toLowerCase())) return "직원 이메일";

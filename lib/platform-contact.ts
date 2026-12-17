@@ -36,6 +36,7 @@ export async function contactInfo(s: SessionUser, pid: number) {
   const u = await queryOne<{ email: string; name: string }>(`SELECT data->>'email' AS email, data->>'name' AS name FROM pf_user WHERE id = $1`, [pid]);
   if (!u) throw new PfError("플랫폼 회원을 찾지 못했습니다.", 404);
   await query(`INSERT INTO pf_contact (pid, kind, result, actor_id) VALUES ($1, 'other', 'opened', $2)`, [pid, s.id]);
+  await query(`INSERT INTO pf_access_log (actor_id, what, ref, full_email) VALUES ($1, 'email', $2, true)`, [s.id, pid]).catch(() => {});
   return { email: u.email, name: u.name };
 }
 

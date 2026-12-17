@@ -9,7 +9,7 @@ import { viaClaude } from "@/lib/claude-guard";
 import { isAdmin, type SessionUser } from "@/lib/types";
 import { REGIONS, type Region } from "@/lib/kr-region";
 import {
-  DEFAULT_INTERNAL, classScore, customerDaily, internalReason, maskEmail, seoulDate, summarize, userScore,
+  DEFAULT_INTERNAL, classScore, customerDaily, internalReason, isInternal, maskEmail, seoulDate, summarize, userScore,
   type PfActivity, type PfBundle, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 
@@ -240,9 +240,12 @@ export async function ingest(b: PfBundle, source: "collector" | "upload", by: nu
   // 저장하는 「한눈에 숫자」도 고객만 — 날짜별 숫자에서 내부 계정을 뺀 것으로 센다
   const totals = { ...summarize({ ...b, daily: customerDaily(b.daily, b.users, b.passes, internal, b.activity ?? null) }, internal, now), cfgAt: cfgStamp(internal) };
   const counts = { users: b.users.length, passes: b.passes.length, classes: b.classes.length, kits: b.kits.length, daily: b.daily.length, activity: b.activity?.length ?? 0 };
+  // 탈퇴 회원은 개인정보를 남기지 않는다(2026-12-17 개인정보 점검) — 숫자(가입일 · 수업 수)와 내부 계정 여부만 둔다.
+  //   숫자는 위에서 원래 자료로 이미 셌다. 플랫폼 원본은 그대로(이쪽 사본만 줄인다).
+  const stored = b.users.map((u) => (u.deletedAt ? { ...u, name: "", email: "", school: "", gone: isInternal(u, internal) ? "internal" as const : "customer" as const } : u));
   const id = await withTx(async (q) => {
     await q(`DELETE FROM pf_user`); await q(`DELETE FROM pf_pass`); await q(`DELETE FROM pf_class`); await q(`DELETE FROM pf_kit`);
-    await q(`INSERT INTO pf_user (id, data) SELECT (e->>'id')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(b.users)]);
+    await q(`INSERT INTO pf_user (id, data) SELECT (e->>'id')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(stored)]);
     await q(`INSERT INTO pf_pass (id, user_id, data) SELECT (e->>'id')::int, (e->>'userId')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(b.passes)]);
     await q(`INSERT INTO pf_class (id, teacher_id, data) SELECT (e->>'id')::int, (e->>'teacherId')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(b.classes)]);
     await q(`INSERT INTO pf_kit (id, data) SELECT (e->>'id')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(b.kits)]);
@@ -291,6 +294,8 @@ export interface PfView {
 export async function getView(s: SessionUser): Promise<PfView> {
   if (viaClaude(s)) throw new PfError("플랫폼 고객 정보는 Claude 연결로 볼 수 없습니다. 화면에서 보세요.", 403);
   const admin = isAdmin(s);
+  // 접속기록(0067) — 회원 목록을 받은 사람 · 때 · 전체 이메일 여부. 실패해도 화면은 연다
+  await query(`INSERT INTO pf_access_log (actor_id, what, full_email) VALUES ($1, 'view', $2)`, [s.id, admin]).catch(() => {});
   type ImpRow = { id: number; taken_at: string; source: string; received_at: string; by_name: string | null; counts: Record<string, number>; totals: Record<string, number>; extra: { inquiries?: PfBundle["inquiries"]; quality?: PfBundle["quality"] } };
   const imps = await query<ImpRow>(
     `SELECT i.id, i.taken_at::text, i.source, i.received_at::text, a.display_name AS by_name, i.counts, i.totals, i.extra
