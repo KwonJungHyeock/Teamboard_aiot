@@ -42,6 +42,41 @@ export function loadRevisions(): Promise<Revision[]> {
     .finally(() => { revFlight = null; });
   return revFlight;
 }
+/**
+ * 받은 업무 요청(대기) 수 — 머리 메뉴 · 홈이 같이 묻는다. 겹치는 물음은 하나로, 15초 안이면 받은 값을 쓴다(2026-12).
+ * `fresh` 면(내가 무엇을 바꿨을 때) 새로 묻는다.
+ */
+let reqFlight: Promise<number> | null = null, reqAt = 0, reqVal = 0;
+export function loadRequestCount(fresh = false): Promise<number> {
+  if (!fresh && !reqFlight && Date.now() - reqAt < 15000) return Promise.resolve(reqVal);
+  reqFlight ??= fetch("/api/ed/requests?count=1", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null)).then((d) => { reqVal = Number(d?.pending ?? 0); reqAt = Date.now(); return reqVal; })
+    .catch(() => reqVal).finally(() => { reqFlight = null; });
+  return reqFlight;
+}
+
+/**
+ * 업무 목록 — 화면을 옮겨도 직전에 받은 목록을 먼저 보여 주고, 새 목록은 뒤에서 받아 바꿔 끼운다(2026-12).
+ * 같은 주소를 동시에 물으면 한 번만 묻는다.
+ */
+const taskCache = new Map<string, { tasks: EdTask[]; rev: Revision[]; trunc: boolean }>();
+const taskFlight = new Map<string, Promise<{ tasks: EdTask[]; truncated?: boolean }>>();
+function fetchTasks(url: string): Promise<{ tasks: EdTask[]; truncated?: boolean }> {
+  let f = taskFlight.get(url);
+  if (!f) {
+    f = api<{ tasks: EdTask[]; truncated?: boolean }>(url).finally(() => taskFlight.delete(url));
+    taskFlight.set(url, f);
+  }
+  return f;
+}
+function tasksQs(query: string, allDone: boolean, extra: string): string {
+  const p = new URLSearchParams(query.replace(/^\?/, ""));
+  if (!allDone && !p.has("parent")) p.set("doneDays", String(DONE_DAYS));
+  new URLSearchParams(extra).forEach((v, k) => p.set(k, v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
 /** 카테고리 · 목표를 만들거나 지운 뒤 — 고르는 목록을 쓰는 모든 화면에 새 목록을 돌린다 */
 export async function refreshMeta(): Promise<Meta> {
   metaCache = null;
@@ -101,24 +136,18 @@ export const DONE_DAYS = 60;
 export function useTasks(query = "", opts?: { allDone?: boolean }): {
   tasks: EdTask[] | null; revisions: Revision[]; truncated: boolean; reload: () => Promise<void>; setTasks: React.Dispatch<React.SetStateAction<EdTask[] | null>>;
 } {
-  const [tasks, setTasks] = useState<EdTask[] | null>(null);
-  const [revisions, setRev] = useState<Revision[]>([]);
-  const [truncated, setTrunc] = useState(false);
   const allDone = !!opts?.allDone;
-  const qs = useCallback((extra: string) => {
-    const p = new URLSearchParams(query.replace(/^\?/, ""));
-    if (!allDone && !p.has("parent")) p.set("doneDays", String(DONE_DAYS));
-    new URLSearchParams(extra).forEach((v, k) => p.set(k, v));
-    const s = p.toString();
-    return s ? `?${s}` : "";
-  }, [query, allDone]);
+  const key = `/api/tasks${tasksQs(query, allDone, "")}`;
+  const [tasks, setTasks] = useState<EdTask[] | null>(() => taskCache.get(key)?.tasks ?? null);
+  const [revisions, setRev] = useState<Revision[]>(() => taskCache.get(key)?.rev ?? []);
+  const [truncated, setTrunc] = useState(() => taskCache.get(key)?.trunc ?? false);
+  const qs = useCallback((extra: string) => tasksQs(query, allDone, extra), [query, allDone]);
   const reload = useCallback(async () => {
-    const [t, r] = await Promise.all([
-      api<{ tasks: EdTask[]; truncated?: boolean }>(`/api/tasks${qs("")}`),
-      loadRevisions(),
-    ]);
+    const [t, r] = await Promise.all([fetchTasks(`/api/tasks${qs("")}`), loadRevisions()]);
     setTasks(t.tasks); setRev(r); setTrunc(!!t.truncated);
   }, [qs]);
+  // 지금 보이는 목록을 기억해 둔다 — 고친 것(드로어 · 체크)도 같이 담긴다
+  useEffect(() => { if (tasks) taskCache.set(key, { tasks, rev: revisions, trunc: truncated }); }, [key, tasks, revisions, truncated]);
   /** 몇 건만 — 받은 행은 바꿔 끼우고, 물었는데 안 온 번호(지웠거나 안 보이게 됨)는 뺀다 */
   const refreshSome = useCallback(async (ids: number[]) => {
     const t = await api<{ tasks: EdTask[] }>(`/api/tasks${qs(`ids=${ids.join(",")}`)}`);

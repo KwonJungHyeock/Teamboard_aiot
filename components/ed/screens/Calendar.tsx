@@ -18,8 +18,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addDays, diffDays, isEnter, isOnTask, md, personColors, STATUS_LABEL, todayKst, weekday, type EdTask } from "@/lib/ed/core";
 import { PriBadge } from "../Pri";
-import { createTask, patchTask, teamPeople, useMeta, useTasks } from "../data";
-import { api, Drawer, emitChanged, useOnChanged, useToast } from "../ui";
+import { createTask, loadRequestCount, patchTask, teamPeople, useMeta, useTasks } from "../data";
+import { api, Drawer, emitChanged, useFocusParam, useOnChanged, useToast } from "../ui";
 import AddModal, { type AddPreset } from "../AddModal";
 import { canStart, planWhen, usePlannedMeetings, useStartPlanned, type PlannedMeeting } from "./MeetingPlan";
 
@@ -114,11 +114,11 @@ function useHomeNow(): { requests: number; live: { id: number; title: string; pr
   const [v, setV] = useState<{ requests: number; live: { id: number; title: string; present: number }[] }>({ requests: 0, live: [] });
   const load = useCallback(async () => {
     const [rq, mt] = await Promise.all([
-      fetch("/api/ed/requests?count=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      loadRequestCount(),
       fetch("/api/meetings", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]);
     setV({
-      requests: Number(rq?.pending ?? 0),
+      requests: rq,
       live: ((mt?.meetings ?? []) as { id: number; title: string; status: string; present: number }[]).filter((m) => m.status === "live").slice(0, 3),
     });
   }, []);
@@ -252,7 +252,8 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
     for (const [k, xs] of Array.from(m.entries())) m.set(k, xs.sort((a, b) => Number(a.status === "done") - Number(b.status === "done") || a.id - b.id));
     return m;
   }, [vis]);
-  const noDue = vis.filter((t) => !t.dueDate && t.status !== "done").length;
+  // 「내 업무」 칸 아래에 있으니 내 것만 센다(2026-12 — 예전엔 거르기에 따라 팀 전체를 셌다)
+  const noDue = (tasks ?? []).filter((t) => t.parentTaskId === null && isOnTask(t, meId) && !t.dueDate && !["done", "dropped", "proposed"].includes(t.status)).length;
   const on = (d: string) => byDay.get(d) ?? [];
 
   // ── 내 업무 요약(팀 피드백 1) — 거르기와 상관없이 내 것 ──────────────
@@ -519,6 +520,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
               <b>내 업무</b>
               <Link href="/v3/my" className="cal-myl">모두 보기 →</Link>
             </div>
+            <DayLine meId={meId} onToast={showToast} />
             <div className="cal-mys">
               <span><em className="tn">{mineSum.todo}</em>할 일</span>
               <span><em className="tn">{mineSum.doing}</em>진행</span>
@@ -601,7 +603,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                      onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void add(); } }} />
               <button type="button" className="cal-more-in" onClick={() => { setAdding({ start: sel, end: sel, title: text.trim(), who: meId }); setText(""); }}>자세히</button>
             </div>
-            <Link href="/v3/tasks?due=none" className="cal-nd">기한 없음 {noDue}건<span>→</span></Link>
+            <Link href={`/v3/tasks?due=none&who=${meId}`} className="cal-nd">내 기한 없음 {noDue}건<span>→</span></Link>
           </div>
         </aside>
       </div>
@@ -753,6 +755,44 @@ function FeedMenu({ onClose, onToast }: { onClose: () => void; onToast: (t: stri
       <div className="cal-feedb">
         <button type="button" className="ed-btn sm" disabled={busy || !st} onClick={() => void make()}>{st?.connected ? "새 주소 만들기" : "주소 만들기"}</button>
         {st?.connected && <button type="button" className="ed-btn sm gh red" disabled={busy} onClick={() => void cut()}>연결 끊기</button>}
+      </div>
+    </div>
+  );
+}
+
+/* ══ 하루 한 줄 · 상태 — 홈 「내 업무」 칸에서 바로(2026-12). 팀원별 현황 표에 그대로 보인다 ══ */
+const DAY_STATES: [string, string][] = [["", "보통"], ["focus", "집중"], ["out", "외근"], ["off", "휴가"]];
+function DayLine({ meId, onToast }: { meId: number | undefined; onToast: (t: string) => void }) {
+  const [saved, setSaved] = useState<{ line: string; state: string } | null>(null);
+  const [line, setLine] = useState("");
+  const ref = useRef<HTMLInputElement>(null);
+  useFocusParam("day", ref);
+  useEffect(() => {
+    if (!meId) return;
+    void api<{ notes: Record<number, { line: string | null; state: string | null }> }>("/api/daily").then((d) => {
+      const n = d.notes?.[meId];
+      const v = { line: n?.line ?? "", state: n?.state ?? "" };
+      setSaved(v); setLine(v.line);
+    }).catch(() => setSaved({ line: "", state: "" }));
+  }, [meId]);
+  const save = async (body: { line?: string; state?: string | null }) => {
+    try {
+      await api("/api/daily", { method: "PUT", body });
+      setSaved((s) => ({ line: body.line ?? s?.line ?? "", state: body.state === undefined ? s?.state ?? "" : body.state ?? "" }));
+    } catch (e) { onToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
+  };
+  if (!saved) return null;
+  return (
+    <div className="cal-dl">
+      <input ref={ref} value={line} onChange={(e) => setLine(e.target.value)} placeholder="오늘 한 줄 · Enter" aria-label="오늘 한 줄"
+             title="팀원별 현황에 보입니다"
+             onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void save({ line }); (e.target as HTMLInputElement).blur(); } }}
+             onBlur={() => { if (line !== saved.line) void save({ line }); }} />
+      <div className="st" role="group" aria-label="오늘 상태">
+        {DAY_STATES.map(([k, l]) => (
+          <button key={k} type="button" className={saved.state === k ? "on" : undefined} aria-pressed={saved.state === k}
+                  onClick={() => void save({ state: k || null })}>{l}</button>
+        ))}
       </div>
     </div>
   );

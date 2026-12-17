@@ -13,7 +13,9 @@ import { ago, initial } from "@/lib/ed/core";
 import { KIND_LABEL, type ActivityKind } from "@/lib/activity-kinds";
 import TaskDrawer from "./TaskDrawer";
 import Agent from "./Agent";
-import { Drawer, Modal } from "./ui";
+import { Drawer, Modal, typing, useToast } from "./ui";
+import AddModal, { type AddPreset } from "./AddModal";
+import { loadRequestCount } from "./data";
 
 export interface FrameUser { id: number; name: string; roleLabel: string; lead: boolean; admin: boolean; mustChange?: boolean }
 
@@ -308,7 +310,16 @@ function ActivityHost({ open, setOpen }: { open: boolean; setOpen: (v: boolean) 
 interface Hit { kind: "task" | "person" | "doc" | "meeting" | "consult"; id: number; title: string; meta: string; href: string }
 const KIND_NAME: Record<Hit["kind"], string> = { task: "업무", person: "사람", doc: "문서", meeting: "회의", consult: "고객상담" };
 
-function SearchPalette({ onClose }: { onClose: () => void }) {
+// 바로가기 — 검색어가 비었거나 이름이 맞으면 결과 위에(2026-12). focus= 는 그 화면이 칸에 커서를 둔다
+interface Act { kind: "act"; id: number; title: string; meta: string; words: string; go: "new" | string }
+const ACTS: Act[] = [
+  { kind: "act", id: 1, title: "새 업무", meta: "N", words: "새 업무 등록 추가 할일", go: "new" },
+  { kind: "act", id: 2, title: "회의 열기", meta: "회의", words: "회의 열기 시작 예약", go: `${V3_BASE}/room?focus=1` },
+  { kind: "act", id: 3, title: "업무일지 쓰기", meta: "보고", words: "업무일지 일지 기록 쓰기", go: `${V3_BASE}/log?focus=1` },
+  { kind: "act", id: 4, title: "하루 한 줄", meta: "오늘 상태 · 한 줄", words: "하루 한 줄 오늘 상태 집중 외근 휴가", go: `${V3_BASE}/calendar?focus=day` },
+];
+
+function SearchPalette({ onClose, onNew }: { onClose: () => void; onNew: () => void }) {
   const nav = useQueryNav();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -326,12 +337,15 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
     }, q.trim() ? 160 : 0);
     return () => { alive = false; clearTimeout(t); };
   }, [q]);
-  const pick = (h: Hit) => {
+  const pick = (h: Hit | Act) => {
     onClose();
+    if (h.kind === "act") { if (h.go === "new") onNew(); else router.push(h.go); return; }
     if (h.href.startsWith("?task=")) nav({ task: String(h.id) });
     else router.push(h.href);
   };
-  const list = hits ?? [];
+  const qq = q.trim();
+  const acts = qq ? ACTS.filter((a) => a.words.includes(qq)) : ACTS;
+  const list: (Hit | Act)[] = [...acts, ...(hits ?? [])];
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((i) => Math.min(list.length - 1, i + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((i) => Math.max(0, i - 1)); }
@@ -344,8 +358,8 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
         <input ref={input} className="ed-input" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
                placeholder="업무 · 사람 · 문서 · 회의 · 고객상담 찾기" aria-label="검색어" />
         <div className="ed-pal-list" role="listbox" aria-label="검색 결과">
-          {hits === null ? <div className="ed-empty">찾는 중</div> : list.length === 0 ? <div className="ed-empty">{q.trim() ? "찾은 것이 없습니다" : "검색어를 넣어 주세요"}</div> : list.map((h, i) => {
-            const head = h.kind !== last ? (last = h.kind, <div key={`h-${h.kind}`} className="ed-pal-h">{recent ? `최근 ${KIND_NAME[h.kind]}` : KIND_NAME[h.kind]}</div>) : null;
+          {hits === null && !acts.length ? <div className="ed-empty">찾는 중</div> : list.length === 0 ? <div className="ed-empty">{qq ? "찾은 것이 없습니다" : "검색어를 넣어 주세요"}</div> : list.map((h, i) => {
+            const head = h.kind !== last ? (last = h.kind, <div key={`h-${h.kind}`} className="ed-pal-h">{h.kind === "act" ? "바로가기" : recent ? `최근 ${KIND_NAME[h.kind]}` : KIND_NAME[h.kind]}</div>) : null;
             return [head,
               <button key={`${h.kind}-${h.id}`} type="button" role="option" aria-selected={i === sel} className={i === sel ? "on" : undefined}
                       onMouseEnter={() => setSel(i)} onClick={() => pick(h)}>
@@ -367,7 +381,7 @@ const GUIDE: { t: string; d: string }[] = [
   { t: "보고", d: "업무일지 · 내 월간 보고 · 팀 보고 · 목표를 한곳에서 씁니다." },
   { t: "문서", d: "팀 문서와 표. 「나만」으로 두면 나만 봅니다." },
   { t: "고객", d: "플랫폼 현황과 고객상담 기록." },
-  { t: "검색 · 알림", d: "오른쪽 위 검색(⌘K · Ctrl+K)으로 무엇이든 찾고, 종 모양에서 알림을 봅니다." },
+  { t: "새 업무 · 검색 · 알림", d: "오른쪽 위 「+ 업무」나 N 키로 어디서든 업무를 적고, 검색(⌘K · Ctrl+K)으로 찾거나 바로가기를 고릅니다. 종 모양은 알림." },
 ];
 function Guide({ onClose }: { onClose: () => void }) {
   return (
@@ -439,14 +453,12 @@ function useRequestCount(path: string): number {
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      const r = await fetch("/api/ed/requests?count=1", { cache: "no-store" }).catch(() => null);
-      if (r?.ok && alive) setN((await r.json()).pending ?? 0);
-    };
+    const load = async (fresh = false) => { const v = await loadRequestCount(fresh); if (alive) setN(v); };
+    const changed = () => void load(true);
     void load();
-    const iv = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60000);
-    window.addEventListener("ed:changed", load);
-    return () => { alive = false; clearInterval(iv); window.removeEventListener("ed:changed", load); };
+    const iv = setInterval(() => { if (document.visibilityState === "visible") void load(true); }, 60000);
+    window.addEventListener("ed:changed", changed);
+    return () => { alive = false; clearInterval(iv); window.removeEventListener("ed:changed", changed); };
   }, [path]);
   return n;
 }
@@ -493,6 +505,21 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
   const [activity, setActivity] = useState(false);
   const [search, setSearch] = useState(false);
   const [guide, setGuide] = useState(false);
+  // 어디서든 새 업무 — 머리의 「+ 업무」 · N 키(2026-12). 화면에 자기 N 이 있으면(내 업무 · 전체 업무의 등록 칸) 그쪽이 먼저다
+  const [adding, setAdding] = useState<AddPreset | null>(null);
+  const [toast, showToast] = useToast();
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || typing(e.target)) return;
+      if (document.querySelector(".ed-drawer, .ed-modal, [role=dialog]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "n" || k === "ㅜ") { e.preventDefault(); setAdding({ kind: "task" }); }
+    };
+    // window 에 건다 — 화면 쪽 document 바로가기가 먼저 돌고, 막았으면(defaultPrevented) 여기는 건너뛴다
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // ⌘K / Ctrl+K — 어디서든 검색 창
   useEffect(() => {
@@ -534,6 +561,7 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
         </nav>
         <div className="ed-right">
           <PortalLink />
+          <button type="button" className="ed-pill ed-add" onClick={() => setAdding({ kind: "task" })} title="새 업무 (N)" aria-label="새 업무">+ 업무</button>
           <button type="button" className="ed-pill ed-find" onClick={() => setSearch(true)} title="검색 (⌘K · Ctrl+K)" aria-label="검색">
             <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="m12.8 12.8 4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
             <span className="lb">검색</span><kbd>{kbd}</kbd>
@@ -555,8 +583,11 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
       )}{children}</main>
       <LiveTicker onOpen={() => setActivity(true)} />
       <Suspense fallback={null}><DrawerHost /><DeniedToast /><ActivityHost open={activity} setOpen={setActivity} /></Suspense>
-      {search && <SearchPalette onClose={() => setSearch(false)} />}
+      {search && <SearchPalette onClose={() => setSearch(false)} onNew={() => setAdding({ kind: "task" })} />}
       {guide && <Guide onClose={closeGuide} />}
+      {adding && <AddModal preset={adding} onClose={() => setAdding(null)}
+                           onDone={(msg, id) => showToast(msg, id ? { label: "열기", run: () => router.push(`${path}?task=${id}`, { scroll: false }) } : undefined)} />}
+      {toast}
     </div>
   );
 }

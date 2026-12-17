@@ -94,6 +94,14 @@
 .cal-myh b { font-size: 14px; font-weight: 800; }
 .cal-myl, .cal-mym { font-size: 12px; font-weight: 600; color: var(--sub); }
 .cal-myl:hover, .cal-mym:hover { color: var(--ink); text-decoration: none; }
+/* 하루 한 줄 · 상태 — 밑줄 칸 하나 + 글자 고르기(상자 안 상자 아님) */
+.cal-dl { display: flex; flex-direction: column; gap: 6px; }
+.cal-dl input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; outline: 0; padding: 6px 0; font-size: 13px; color: var(--ink); }
+.cal-dl input:focus { border-bottom-color: var(--accent); }
+.cal-dl .st { display: flex; gap: 12px; }
+.cal-dl .st button { border: 0; background: transparent; padding: 2px 0; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--faint); }
+.cal-dl .st button.on { color: var(--accent); }
+.cal-dl .st button:hover { color: var(--ink); }
 .cal-mys { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
 .cal-mys span { display: flex; flex-direction: column; gap: 1px; font-size: 11px; font-weight: 600; color: var(--faint); white-space: nowrap; }
 .cal-mys em { font-style: normal; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }

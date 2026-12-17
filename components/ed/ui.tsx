@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export function Seg<T extends string>({ value, options, onChange, full, className }: {
   value: T; options: { v: T; label: React.ReactNode; n?: number }[]; onChange: (v: T) => void; full?: boolean; className?: string;
@@ -107,7 +108,7 @@ export function flashToast(text: string, action?: { label: string; run: () => vo
 }
 
 /** 글자를 쓰는 중인가 — 바로가기 키는 이때 쉰다 */
-const typing = (el: EventTarget | null) => {
+export const typing = (el: EventTarget | null) => {
   const e = el as HTMLElement | null;
   return !!e && (e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT" || e.isContentEditable);
 };
@@ -154,4 +155,31 @@ export async function api<T = unknown>(url: string, init?: { method?: string; bo
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((d as { error?: string }).error ?? `요청 실패 (${r.status})`);
   return d as T;
+}
+
+/**
+ * 검색 창 바로가기(`?focus=키`)로 들어오면 그 칸에 커서를 두고 주소에서 focus 를 뗀다(2026-12).
+ * 칸이 데이터를 읽은 뒤에 생길 수 있어 잠깐 몇 번 더 찾는다.
+ */
+export function useFocusParam(key: string, ref: React.RefObject<HTMLInputElement | HTMLTextAreaElement | null>) {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const want = sp?.get("focus") === key;
+  useEffect(() => {
+    if (!want) return;
+    let n = 0;
+    // 주소는 커서를 둔 뒤에 바꾼다 — 먼저 바꾸면 이 효과가 정리되면서 찾기도 멈춘다
+    const strip = () => {
+      const rest = new URLSearchParams(sp?.toString() ?? "");
+      rest.delete("focus");
+      router.replace(rest.toString() ? `${path}?${rest}` : path ?? "/", { scroll: false });
+    };
+    const t = setInterval(() => {
+      if (ref.current) { ref.current.focus(); clearInterval(t); strip(); }
+      else if (++n > 40) { clearInterval(t); strip(); }
+    }, 50);
+    return () => clearInterval(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want]);
 }

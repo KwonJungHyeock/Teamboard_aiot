@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { isEnter, md } from "@/lib/ed/core";
-import { useToast } from "../ui";
+import { useFocusParam, useToast } from "../ui";
 import { canStart, planWhen, ReserveModal, usePlannedMeetings, useStartPlanned } from "./MeetingPlan";
 
 interface Summary { id: number; title: string; status: "live" | "ended"; startedAt: string; endedAt: string | null; startedBy: string; present: number; attendees: number; decisions: number; actions: number }
@@ -19,6 +19,8 @@ const when = (s: string) => { const d = kst(s); return `${md(d.slice(0, 10))} ${
 export default function RoomList({ initial, decisions: initDec }: { initial: Summary[]; decisions: Found[] }) {
   const router = useRouter();
   const path = usePathname();
+  const newIn = useRef<HTMLInputElement>(null);
+  useFocusParam("1", newIn);
   const sp = useSearchParams();
   const [list, setList] = useState(initial);
   const [more, setMore] = useState(initial.filter((m) => m.status === "ended").length >= 30);
@@ -114,7 +116,7 @@ export default function RoomList({ initial, decisions: initDec }: { initial: Sum
       <div className="ed-head"><h1 className="ed-h1">회의</h1></div>
       <div className="ed-comp q">
         <span className="plus">+</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="새 회의 이름 · Enter 면 바로 시작" aria-label="새 회의"
+        <input ref={newIn} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="새 회의 이름 · Enter 면 바로 시작" aria-label="새 회의"
                onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void start(); } }} />
         <div className="opts">
           <button type="button" className="add" onClick={() => setReserve(true)} title="시간 · 참석자를 정해 미리 잡기">예약</button>

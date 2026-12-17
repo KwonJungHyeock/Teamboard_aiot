@@ -15,7 +15,7 @@ import { useMeta, useTasks } from "../data";
 import Combo from "../Combo";
 import { addDays, catColor, isEnter, todayKst, weekday } from "@/lib/ed/core";
 import { blobSrc } from "@/lib/upload";
-import { usePop, useToast } from "../ui";
+import { useFocusParam, usePop, useToast } from "../ui";
 
 interface FileRef { pathname: string; name: string; size: number; contentType: string }
 interface Entry { id: number; loggedOn: string; body: string; categoryId: number | null; taskId: number | null; attachments: FileRef[]; createdAt: string }
@@ -79,6 +79,7 @@ export default function LogView({ meId }: { meId: number }) {
   const [open, setOpen, popRef] = usePop<"opts">();
   const [toast, show] = useToast();
   const input = useRef<HTMLInputElement>(null);
+  useFocusParam("1", input);
 
   const load = useCallback(async (m: string) => {
     const r = await fetch(`/api/ed/log?month=${m}${owner ? `&owner=${owner}` : ""}`, { cache: "no-store" }).catch(() => null);

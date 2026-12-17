@@ -132,6 +132,10 @@ summary::-webkit-details-marker { display: none; }
 .ed-right { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .ed-pill { flex-shrink: 0; white-space: nowrap; height: 36px; padding: 0 12px; border: 0; cursor: pointer; font-size: 12px; font-weight: 600; border-radius: 99px;
   background: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: var(--elev1); color: var(--sub); }
+/* 새 업무 — 머리 오른쪽, 어디서든 (2026-12) */
+.ed-add { background: var(--ink); color: var(--bg); font-weight: 700; }
+.ed-add:hover { color: var(--bg); }
+.ed-add:hover { opacity: .88; }
 /* 검색 · 알림 — 머리 오른쪽 (2026-12 점검) */
 .ed-find { display: inline-flex; align-items: center; gap: 6px; }
 .ed-find kbd { font: 600 10.5px/1 var(--font-jetbrains, ui-monospace, monospace); padding: 3px 5px; border-radius: 6px; background: var(--panel2); color: var(--faint); }
