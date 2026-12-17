@@ -1,10 +1,11 @@
 "use client";
 
 // 팀 소개 (홈 › 팀 소개) v3 — 2026-12-17 대표: 틀에 갇히지 말고 리드해라.
-//   ① 표지 — 화면을 꽉 채우는 슬로건(`*낱말*` 강조) · 보조 한 줄.
+//   ① 표지 — 슬로건(`*낱말*` 강조) · 보조 한 줄, 오른쪽에 팀 구성(파트 → 사람).
 //   ② 사람 판 — 사람마다 세로 판 하나(색 = 그 사람 색, 큰 성 글자가 배경). 올리거나 누르면 그 판이 넓게 펼쳐지고
 //      파트 · 이름 · 직급·직책 · 업무 범위 · 지금 맡은 업무가 순서대로 올라온다. 접힌 판은 세로 이름만.
-//   2026-12-17 대표: 함께 일한 그래프 · 업무 숫자는 팀 소개와 상관없어 뺐다 — 누구인지 · 무슨 일을 하는지 · 지금 하는 일만.
+//   ③ 팀 한눈에 — 우리가 맡은 일 · 일하는 방식(팀장이 「슬로건 고치기」에서) · 이번 팀 목표 · 다가오는 팀 일정.
+//   2026-12-17 대표: 함께 일한 그래프 · 업무 숫자는 뺐다 / 사람 판은 작게, 팀 전반 정보를 한 화면에.
 //   색 띠 · 카드 줄 · 상자 안 상자 없음. 무한 반복 움직임 없음.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +16,9 @@ import { api, useToast } from "../ui";
 interface Profile { rank: string; title: string; part: string; scope: string[]; photo: string }
 interface Member { id: number; name: string; role: string | null; profile: Profile; now: { id: number; title: string; status: string }[] }
 interface View {
-  intro: { slogan: string; line: string }; members: Member[]; canLead: boolean; meId: number; readOnly: boolean;
+  intro: { slogan: string; line: string; does: string[]; ways: string[] }; members: Member[]; canLead: boolean; meId: number; readOnly: boolean;
+  goals: { id: number; title: string; period: string; progress: number | null }[];
+  events: { id: number; title: string; date: string; time: string }[];
   hidden: { id: number; name: string }[];
 }
 
@@ -63,7 +66,7 @@ export default function TeamScreen() {
       {/* 제목은 하위 탭(팀 소개)과 슬로건이 대신한다 — 읽는 기계에만 */}
       <h1 className="tm-vh">팀 소개</h1>
 
-      {/* ① 표지 — 슬로건이 주인공 */}
+      {/* ① 표지 — 슬로건이 주인공, 오른쪽에 팀 구성(파트 → 사람) */}
       <section className="tm-cover" aria-label="팀 슬로건">
         <div className="tm-lead">
           {editIntro ? (
@@ -77,6 +80,7 @@ export default function TeamScreen() {
             </>
           )}
         </div>
+        <Org members={v.members} colorOf={colorOf} />
       </section>
 
       {/* ② 사람 — 세로로 긴 판이 나란히. 올리거나 누르면 그 사람 판이 펼쳐진다 */}
@@ -101,7 +105,77 @@ export default function TeamScreen() {
         )}
       </section>
 
+      {/* ③ 팀 한눈에 — 맡은 일 · 일하는 방식 · 이번 목표 · 다가오는 일정. 칸은 여백과 위 선으로만 */}
+      <section className="tm-info" aria-label="팀 한눈에">
+        {v.intro.does.length > 0 && (
+          <div className="tm-col">
+            <h2 className="tm-h2">우리가 맡은 일</h2>
+            <ol className="tm-does" data-user-text>{v.intro.does.map((x, i) => <li key={i}>{x}</li>)}</ol>
+          </div>
+        )}
+        {v.intro.ways.length > 0 && (
+          <div className="tm-col">
+            <h2 className="tm-h2">일하는 방식</h2>
+            <ul className="tm-ways" data-user-text>{v.intro.ways.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          </div>
+        )}
+        <div className="tm-col">
+          <h2 className="tm-h2">이번 팀 목표<Link href="/v3/goals" className="tm-more">목표 →</Link></h2>
+          {v.goals.length ? (
+            <ul className="tm-goals">
+              {v.goals.map((g) => (
+                <li key={g.id} title={`${PERIOD[g.period] ?? ""} 목표${g.progress === null ? "" : ` · 진척 ${g.progress}%`}`}>
+                  <span className="t">{g.title}</span>
+                  <b className="tn">{g.progress === null ? "–" : `${g.progress}%`}</b>
+                  <i aria-hidden><i style={{ width: `${Math.max(0, Math.min(100, g.progress ?? 0))}%` }} /></i>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="tm-none">진행 중인 팀 목표 없음</p>}
+        </div>
+        <div className="tm-col">
+          <h2 className="tm-h2">다가오는 팀 일정<Link href="/v3/calendar" className="tm-more">달력 →</Link></h2>
+          {v.events.length ? (
+            <ul className="tm-evs">
+              {v.events.map((e) => (
+                <li key={e.id}>
+                  <span className="d tn">{dayLabel(e.date)}</span>
+                  <span className="t" title={e.title}>{e.title}</span>
+                  {e.time && <span className="h tn">{e.time}</span>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="tm-none">2주 안 팀 일정 없음</p>}
+        </div>
+      </section>
       {toast}
+    </div>
+  );
+}
+
+const PERIOD: Record<string, string> = { year: "올해", quarter: "이번 분기", month: "이번 달" };
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+/** 2026-12-18 → 12.18 금 */
+function dayLabel(d: string) {
+  const [y, m, dd] = d.split("-").map(Number);
+  return `${m}.${dd} ${WD[new Date(y, m - 1, dd).getDay()]}`;
+}
+
+/** 팀 구성 — 파트마다 사람(색 점 + 이름). 파트를 안 적은 사람은 「그 밖」 */
+function Org({ members, colorOf }: { members: Member[]; colorOf: (id: number) => string }) {
+  const parts = new Map<string, Member[]>();
+  for (const m of members) { const k = m.profile.part || "그 밖"; parts.set(k, [...(parts.get(k) ?? []), m]); }
+  return (
+    <div className="tm-org">
+      <span className="tm-h2">팀 구성 <b className="tn">{members.length}명</b></span>
+      <dl>
+        {Array.from(parts, ([k, ms]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{ms.map((m) => <span key={m.id} style={{ ["--pc" as string]: colorOf(m.id) }}>{m.name}</span>)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -244,17 +318,24 @@ async function shrink(f: File): Promise<string> {
 function IntroForm({ intro, onCancel, onSaved }: { intro: View["intro"]; onCancel: () => void; onSaved: (i: View["intro"]) => void }) {
   const [slogan, setSlogan] = useState(intro.slogan);
   const [line, setLine] = useState(intro.line);
+  const [does, setDoes] = useState(intro.does.join("\n"));
+  const [ways, setWays] = useState(intro.ways.join("\n"));
+  const split = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const save = async () => {
     setBusy(true); setErr("");
-    try { const r = await api<{ intro: View["intro"] }>("/api/ed/team", { method: "PUT", body: { intro: { slogan, line } } }); onSaved(r.intro); }
+    try { const r = await api<{ intro: View["intro"] }>("/api/ed/team", { method: "PUT", body: { intro: { slogan, line, does: split(does), ways: split(ways) } } }); onSaved(r.intro); }
     catch (e) { setErr(e instanceof Error ? e.message : "저장하지 못했습니다"); setBusy(false); }
   };
   return (
     <div className="tm-form">
       <input className="ed-input tm-in-slogan" autoFocus value={slogan} maxLength={60} onChange={(e) => setSlogan(e.target.value)} placeholder="슬로건 · *낱말* 은 강조" aria-label="슬로건" />
       <input className="ed-input" value={line} maxLength={80} onChange={(e) => setLine(e.target.value)} placeholder="보조 한 줄 (선택)" aria-label="보조 한 줄" />
+      <div className="tm-grid2">
+        <label>우리가 맡은 일<textarea className="ed-input" rows={4} value={does} onChange={(e) => setDoes(e.target.value)} placeholder="한 줄에 하나" /></label>
+        <label>일하는 방식<textarea className="ed-input" rows={4} value={ways} onChange={(e) => setWays(e.target.value)} placeholder="한 줄에 하나" /></label>
+      </div>
       {err && <div className="ed-err">{err}</div>}
       <div className="tm-acts">
         <button type="button" className="ed-btn sm" onClick={onCancel}>취소</button>
