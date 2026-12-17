@@ -19,6 +19,7 @@ import { api, Drawer, Modal, Seg } from "../ui";
 import { Glossary, GlossaryList } from "../platform-help";
 import { compute, type CostData, type Settings } from "@/lib/platform-calc";
 import type { SupportStats } from "@/lib/platform-contact";
+import { ACCESS_LABEL, type AccessRow, type AccessWhat } from "@/lib/access-log-shared";
 
 interface Imp { id: number; takenAt: string; source: string; receivedAt: string; receivedBy: string | null; counts: Record<string, number>; totals: Record<string, number> }
 interface View {
@@ -141,7 +142,7 @@ export default function Platform() {
       {tab === "days" && <Days v={v} />}
       {tab === "web" && <Web admin={v.me.admin} />}
       {tab === "cost" && <Cost v={v} now={now} />}
-      {tab === "terms" && <div className="pf-terms pf-key"><GlossaryList /></div>}
+      {tab === "terms" && <div className="pf-terms pf-key"><GlossaryList />{v.me.admin && <AccessLog />}</div>}
 
       {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={load} />}
     </div>
@@ -802,6 +803,48 @@ interface WebProject {
 type WebView = { configured: false } | { configured: true; stale: boolean; error?: string; fetchedAt: string; projects: WebProject[] };
 const DEVICE: Record<string, string> = { desktop: "컴퓨터", mobile: "휴대폰", tablet: "태블릿", "": "알 수 없음" };
 const COUNTRY: Record<string, string> = { KR: "한국", US: "미국", JP: "일본", CN: "중국", VN: "베트남", "": "알 수 없음" };
+
+/** 접속기록 점검(관리자) — 30일 사람별 · 90일 줄. 매달 한 번 보고 내려받아 둔다 */
+function AccessLog() {
+  const [d, setD] = useState<{ rows: AccessRow[]; people: { who: string; what: AccessWhat; c: number; rows: number }[] } | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { api<NonNullable<typeof d>>("/api/ed/platform/access").then(setD, (e) => setErr(e instanceof Error ? e.message : "불러오지 못했습니다")); }, []);
+  const who = useMemo(() => {
+    const m = new Map<string, Partial<Record<AccessWhat, number>>>();
+    for (const p of d?.people ?? []) m.set(p.who, { ...(m.get(p.who) ?? {}), [p.what]: p.c });
+    return Array.from(m.entries());
+  }, [d]);
+  const cols: AccessWhat[] = ["view", "email", "consult_list", "consult_open", "consult_export"];
+  return (
+    <section className="pf-acc">
+      <h2 className="pf-sec" title="누가 · 언제 · 어디서 · 무엇을 · 몇 건 봤는지. 고치거나 지울 수 없고 2년 보관합니다. 매달 한 번 훑어보고 내려받아 둡니다.">고객 정보 접속기록 <small>관리자만</small></h2>
+      {err && <div className="ed-err">{err}</div>}
+      {d && (
+        <>
+          <div className="pf-tools">
+            <span className="pf-when">30일 사람별 횟수</span><span className="pf-sp" />
+            <a className="ed-btn sm" href="/api/ed/platform/access?csv=1">내려받기</a>
+          </div>
+          <div className="pf-table">
+            <div className="pf-tr hd acc"><span>누가</span>{cols.map((c) => <span key={c}>{ACCESS_LABEL[c]}</span>)}</div>
+            {who.map(([w, m]) => (
+              <div key={w} className="pf-tr acc"><span className="who">{w}</span>{cols.map((c) => <span key={c} className="num">{m[c] ?? "·"}</span>)}</div>
+            ))}
+            {!who.length && <div className="ed-empty">30일 기록 없음</div>}
+          </div>
+          <details className="pf-acc-rows">
+            <summary>최근 줄 {d.rows.length}</summary>
+            <div className="pf-table">
+              {d.rows.map((r) => (
+                <div key={r.id} className="pf-tr accr"><span>{mdhm(r.at)}</span><span>{r.who}</span><span>{ACCESS_LABEL[r.what] ?? r.what}{r.ref ? ` #${r.ref}` : ""}</span><span className="num">{r.n ?? ""}</span><span className="ip">{r.ip ?? ""}</span></div>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
 
 function Web({ admin }: { admin: boolean }) {
   const [w, setW] = useState<WebView | null>(null);

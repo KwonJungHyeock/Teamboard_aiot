@@ -4,6 +4,7 @@ import { query, queryOne } from "@/lib/db";
 import { viaClaude } from "@/lib/claude-guard";
 import type { SessionUser } from "@/lib/types";
 import { PfError } from "@/lib/platform";
+import { logAccess } from "@/lib/access-log";
 
 export const CONTACT_KINDS = ["expiring", "unstarted", "idle_paid", "new", "other"] as const;
 export const CONTACT_RESULTS = ["done", "noanswer", "interested", "bought", "declined"] as const;
@@ -36,7 +37,7 @@ export async function contactInfo(s: SessionUser, pid: number) {
   const u = await queryOne<{ email: string; name: string }>(`SELECT data->>'email' AS email, data->>'name' AS name FROM pf_user WHERE id = $1`, [pid]);
   if (!u) throw new PfError("플랫폼 회원을 찾지 못했습니다.", 404);
   await query(`INSERT INTO pf_contact (pid, kind, result, actor_id) VALUES ($1, 'other', 'opened', $2)`, [pid, s.id]);
-  await query(`INSERT INTO pf_access_log (actor_id, what, ref, full_email) VALUES ($1, 'email', $2, true)`, [s.id, pid]).catch(() => {});
+  await logAccess(s.id, "email", { ref: pid, n: 1, full: true, strict: true }); // 기록 못 하면 열지 않는다
   return { email: u.email, name: u.name };
 }
 

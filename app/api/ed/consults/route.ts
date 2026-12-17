@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { consultsForCalendar, createConsult, listConsults, mustSee } from "@/lib/consult";
 import { isLeadUser } from "@/lib/task-permission";
+import { logAccess } from "@/lib/access-log";
 import { fail } from "./_err";
 
 export const runtime = "nodejs";
@@ -19,7 +20,9 @@ export async function GET(request: Request) {
       if (!isDate(from) || !isDate(to)) return NextResponse.json({ error: "from/to(YYYY-MM-DD)가 필요합니다." }, { status: 400 });
       return NextResponse.json({ contacts: await consultsForCalendar(s, from, to) });
     }
-    return NextResponse.json({ consults: await listConsults(), me: { id: s.id, lead: isLeadUser(s) } });
+    const consults = await listConsults();
+    await logAccess(s.id, "consult_list", { n: consults.length });
+    return NextResponse.json({ consults, me: { id: s.id, lead: isLeadUser(s) } });
   } catch (e) { return fail(e); }
 }
 export async function POST(request: Request) {

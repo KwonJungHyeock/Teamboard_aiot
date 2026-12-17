@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { compute, type CalcInput, type CostData, type Settings } from "@/lib/platform-calc";
 import { computePulse, type ContactStats } from "@/lib/platform-pulse";
-import { isInternal, passState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser } from "@/lib/platform-words";
+import { isInternal, passState, seoulDate, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser } from "@/lib/platform-words";
 import { shortKit } from "@/lib/platform-map";
 import { api, useToast } from "../ui";
 import { Glossary } from "../platform-help";
@@ -119,16 +119,19 @@ export default function Pulse() {
     // 북극성 v1 — 최근 7일 수업 연 선생님 · 수업 수. 주별은 서울 월요일 시작, 이번 주는 지난주 같은 요일까지와 견준다
     const s7 = people.filter((u) => u.s7 > 0).sort((a, b) => b.s7 - a.s7 || Date.parse(b.lastSessionAt ?? "") - Date.parse(a.lastSessionAt ?? ""));
     const s7n = s7.reduce((a, u) => a + u.s7, 0);
+    // 수집한 날(새벽 4시 무렵)은 몇 시간치뿐이라 빼고, 다 찬 날만 센다
+    const takenDay = seoulDate(raw.latest.takenAt);
+    const fullDaily = allDaily.filter((d) => d.d < takenDay);
     const wk = new Map<string, number>();
-    for (const d of allDaily) wk.set(weekStart(d.d), (wk.get(weekStart(d.d)) ?? 0) + d.sessions);
+    for (const d of fullDaily) wk.set(weekStart(d.d), (wk.get(weekStart(d.d)) ?? 0) + d.sessions);
     const weeks = Array.from(wk.keys()).sort().slice(-8);
-    const today = allDaily.length ? allDaily[allDaily.length - 1].d : "";
+    const today = fullDaily.length ? fullDaily[fullDaily.length - 1].d : "";
     const thisWk = today ? weekStart(today) : "";
     const dayIdx = today ? (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${thisWk}T00:00:00Z`)) / DAY : 0;
     const lastWk = thisWk ? new Date(Date.parse(`${thisWk}T00:00:00Z`) - 7 * DAY).toISOString().slice(0, 10) : "";
     const lastWkCut = lastWk ? new Date(Date.parse(`${lastWk}T00:00:00Z`) + dayIdx * DAY).toISOString().slice(0, 10) : "";
-    const wtd = allDaily.filter((d) => d.d >= thisWk).reduce((a, d) => a + d.sessions, 0);
-    const lwtd = allDaily.filter((d) => d.d >= lastWk && d.d <= lastWkCut).reduce((a, d) => a + d.sessions, 0);
+    const wtd = fullDaily.filter((d) => d.d >= thisWk).reduce((a, d) => a + d.sessions, 0);
+    const lwtd = fullDaily.filter((d) => d.d >= lastWk && d.d <= lastWkCut).reduce((a, d) => a + d.sessions, 0);
     const DOW = ["월", "화", "수", "목", "금", "토", "일"][dayIdx] ?? "";
     const parts = C.cost.parts;
     const partSum = parts.reduce((a, r) => a + r.krw, 0);
@@ -232,7 +235,7 @@ export default function Pulse() {
             <dt>출처</dt><dd>{E.src.map((s) => <SrcBadge key={s} src={s} />)}<span className="kp-at">{kst(raw.latest.takenAt)}</span></dd>
             <dt>뺀 것</dt><dd title={`${E.out}${E.m.out ? ` · ${E.m.out}` : ""}`}>{E.out.split(" · ").slice(0, 2).join(" · ")}</dd>
             <dt>정의</dt><dd title={[E.m.window, WEEK_RULE, `늘 빼는 것: ${ALWAYS_OUT}`, E.m.next].filter(Boolean).join("\n")}>v{E.m.v} · {E.m.since.slice(5).replace("-", ".")}{E.m.north && <em className="kp-ns">북극성</em>}</dd>
-            <dt>검산</dt><dd className={E.check.ok ? "ok" : "bad"} title={E.check.ok ? "두 길로 센 숫자가 같아요" : "14일 경계 · 수집 시각 차이로 조금 다를 수 있어요"}>{E.check.text} {E.check.ok ? "✓" : "· 차이 있음"}</dd>
+            <dt>검산</dt><dd className={E.check.ok ? "ok" : "bad"} title={E.check.ok ? "두 길로 센 숫자가 같아요" : "기간 끝 날 · 수집 시각 차이로 조금 다를 수 있어요"}>{E.check.text} {E.check.ok ? "✓" : "· 차이 있음"}</dd>
           </dl>
         </div>
         {E.trend ? (

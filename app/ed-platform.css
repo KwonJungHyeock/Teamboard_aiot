@@ -481,3 +481,12 @@
 .pf-sec.first { margin-top: 0; }
 .dc-dict .kp-ns { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--accent, var(--ink)); margin-left: 6px; }
 .dc-dict h3 small { font-size: 12px; font-weight: 600; color: var(--faint); margin-left: 6px; }
+
+/* 접속기록 점검(관리자) — 표 하나 · 줄은 접어 둔다 */
+.pf-acc { margin-top: 28px; }
+.pf-tr.acc { grid-template-columns: minmax(90px, 1.2fr) repeat(5, minmax(64px, 1fr)); }
+.pf-tr.acc .num { font-variant-numeric: tabular-nums; }
+.pf-acc-rows { margin-top: 12px; }
+.pf-acc-rows summary { cursor: pointer; color: var(--sub); font-size: 13px; padding: 6px 0; }
+.pf-tr.accr { grid-template-columns: 96px minmax(70px, 1fr) minmax(120px, 1.6fr) 48px minmax(90px, 1fr); font-size: 13px; }
+.pf-tr.accr .ip { color: var(--sub); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }

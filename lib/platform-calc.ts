@@ -195,14 +195,16 @@ export function compute(x: CalcInput) {
   //   결제한 쪽(학교 예산인지 개인 카드인지)은 플랫폼 기록에 없다 → 계정 종류로 나눈 근사치다.
   //   마진 = 수수료 뺀 매출 − 키트 원가(설정에 있을 때만). 운영비는 3달치를 따로 견준다.
   const MIX_DAYS = 365;
-  const in90 = (iso: string | null) => !!iso && now - Date.parse(iso) <= MIX_DAYS * DAY;
-  const userById = new Map(people.map((u) => [u.id, u]));
+  const inMix = (iso: string | null) => !!iso && now - Date.parse(iso) <= MIX_DAYS * DAY;
+  // 나중에 탈퇴한 고객의 지난 구매도 매출이다 — 내부 계정만 빼고 탈퇴 회원은 넣는다
+  const userById = new Map(x.users.map((u) => [u.id, u]));
+  const buyerOk = new Set(x.users.filter((u) => !isInternal(u, x.internal)).map((u) => u.id));
   type MixKey = "kit" | "org" | "teacher";
   const mixOf = (q: { p: PfPass }): MixKey => (!q.p.plan && q.p.source === "purchase") ? "kit"
     : userById.get(q.p.userId)?.accountType === "public_org" ? "org" : "teacher";
-  const sales90 = sales.filter((q) => in90(q.p.grantedAt));
+  const mixSales = x.passes.filter((p) => buyerOk.has(p.userId) && isSale(p, S) && inMix(p.grantedAt)).map((p) => ({ p }));
   const mixRows = (["teacher", "org", "kit"] as MixKey[]).map((k) => {
-    const xs = sales90.filter((q) => mixOf(q) === k);
+    const xs = mixSales.filter((q) => mixOf(q) === k);
     const gross = sum(xs.map((q) => priceOf(q.p, S)));
     const fee = gross * feeRate;
     const cogs = k === "kit" && S.kitCost != null ? xs.length * S.kitCost : null;
@@ -211,8 +213,8 @@ export function compute(x: CalcInput) {
   const mixGross = sum(mixRows.map((r) => r.gross));
   const mixNet = sum(mixRows.map((r) => r.net));
   const mix = { days: MIX_DAYS, rows: mixRows, gross: mixGross, net: mixNet, cost12: monthCost * 12, kitCostSet: S.kitCost != null,
-    unpricedN: sales90.filter((q) => !priceInfo(q.p, S)).length,
-    adminPaidOut: S.adminGrantIsSale ? 0 : passes.filter((q) => q.p.source === "admin_grant" && q.p.kind === "paid" && in90(q.p.grantedAt)).length };
+    unpricedN: mixSales.filter((q) => !priceInfo(q.p, S)).length,
+    adminPaidOut: S.adminGrantIsSale ? 0 : x.passes.filter((p) => buyerOk.has(p.userId) && p.source === "admin_grant" && p.kind === "paid" && inMix(p.grantedAt)).length };
 
   // ── 콘텐츠 원가: 연결된 Vercel 프로젝트 비용은 그 키트에 바로, 나머지 공통비는 30일 수업 수 비율로 ──
   const kitById = new Map(x.kits.map((k) => [k.id, k]));

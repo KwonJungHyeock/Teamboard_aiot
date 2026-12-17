@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { getConsult, linkConsultTask, mustSee, removeConsult, updateConsult } from "@/lib/consult";
+import { logAccess } from "@/lib/access-log";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";
@@ -13,6 +14,7 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
     const s = requireSession(); mustSee(s);
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     const d = await getConsult(id);
+    if (d) await logAccess(s.id, "consult_open", { ref: id, n: 1 });
     return d ? NextResponse.json(d) : NextResponse.json({ error: "상담을 찾지 못했습니다." }, { status: 404 });
   } catch (e) { return fail(e); }
 }

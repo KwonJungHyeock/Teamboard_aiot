@@ -84,7 +84,10 @@ export default function Consults() {
   const noOwner = all.filter((c) => !c.ownerId && c.status !== "done").length;
   const due = all.filter((c) => c.nextOn && c.nextOn <= today && c.status !== "done").length;
 
-  const exportXlsx = () => {
+  const exportXlsx = async () => {
+    // 내려받기도 접속기록에 남긴다 — 기록 못 하면 내려받지 않는다
+    try { await api("/api/ed/platform/access", { method: "POST", body: { what: "consult_export", n: shown.length } }); }
+    catch (e) { show(e instanceof Error ? e.message : "기록하지 못해 내려받지 않았습니다"); return; }
     const rows = [["접수일", "구분", "고객", "연락처", "경로", "상담 내용", "요청 사항", "상태", "담당", "다음 연락일", "연락 기록", "등록"],
       ...shown.map((c) => [c.receivedOn, c.kind, c.customer, c.contact, c.channel, c.body, c.request, consultStatusLabel(c.status), c.ownerName ?? "", c.nextOn ?? "", c.notes, c.createdByName ?? ""])];
     downloadXlsx(`고객상담_${today}`, [{ name: "고객상담", rows, widths: [11, 7, 16, 15, 9, 48, 36, 7, 9, 11, 8, 9] }]);
@@ -109,7 +112,7 @@ export default function Consults() {
                 title="내가 담당인 상담만">내 담당{mineN > 0 && <i>{mineN}</i>}</button>
         <span className="cs-sp" />
         <input className="ed-input cs-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="고객 · 연락처 · 내용 찾기" aria-label="찾기" />
-        <button type="button" className="ed-btn sm" onClick={exportXlsx} disabled={!shown.length}>엑셀</button>
+        <button type="button" className="ed-btn sm" onClick={() => void exportXlsx()} disabled={!shown.length}>엑셀</button>
         <button type="button" className="ed-btn pri" onClick={() => setAdding(true)}>+ 상담 등록</button>
       </div>
       {data && (
