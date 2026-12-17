@@ -18,7 +18,7 @@
 // 주마다 한 덩어리를 덮어쓰는 값이라 키-값으로 충분하다.
 import { query, queryOne } from "./db";
 import { kstToday } from "./home";
-import { completeText, isDemoMode } from "./llm";
+import { completeText } from "./llm";
 
 export interface BriefFacts {
   weekStart: string; weekEnd: string;
@@ -31,7 +31,7 @@ export interface BriefFacts {
   goals: { title: string; progress: number; periodType: string }[];
 }
 export interface Brief {
-  weekStart: string; weekEnd: string; text: string; generatedAt: string; by: string; demo: boolean;
+  weekStart: string; weekEnd: string; text: string; generatedAt: string; by: string;
   facts: { done: number; created: number; lateTotal: number; meetings: number; decisions: number };
 }
 
@@ -102,19 +102,6 @@ const SYSTEM = `당신은 「AI 로봇 플랫폼팀」의 주간 브리핑을 �
 - 해당 사실이 없으면 그 칸에 「없음」 한 줄.
 - 「다음 주에 볼 것」은 밀리는 것 · 정한 것에서 이어지는 것만. 새 할 일을 지어내지 않는다.`;
 
-/** 키가 없을 때(데모) — 사실을 그대로 나열한다. 문장을 지어내지 않는다 */
-function demoText(f: BriefFacts): string {
-  const li = (xs: string[]) => (xs.length ? xs.map((x) => `- ${x}`).join("\n") : "- 없음");
-  return [
-    `## 한 주 요약`,
-    `- (데모 — AI 키가 연결되지 않아 사실만 나열합니다) 끝낸 업무 ${f.done.length}건 · 새 업무 ${f.created}건 · 기한 지남 ${f.lateTotal}건 · 회의 ${f.meetings.length}번 · 확정한 결정 ${f.decisions.length}건`,
-    `## 끝낸 것`, li(f.done.slice(0, 6).map((t) => `${t.title}${t.who ? ` (${t.who})` : ""}`)),
-    `## 정한 것`, li(f.decisions.slice(0, 6).map((d) => `${d.body} — ${d.meeting}`)),
-    `## 밀리는 것`, li(f.late.slice(0, 6).map((t) => `${t.title} · 기한 ${t.due}${t.who ? ` (${t.who})` : ""}`)),
-    `## 다음 주에 볼 것`, li(f.late.slice(0, 3).map((t) => `${t.title} 기한 다시 잡기`)),
-  ].join("\n");
-}
-
 export async function getBrief(weekStart: string): Promise<Brief | null> {
   const row = await queryOne<{ value: Brief }>(`SELECT value FROM config WHERE key = $1`, [keyOf(weekStart)]);
   return row?.value ?? null;
@@ -123,11 +110,10 @@ export async function getBrief(weekStart: string): Promise<Brief | null> {
 /** 브리핑을 만든다(또는 다시 만든다). AI 를 한 번 부른다 */
 export async function makeBrief(weekStart: string, weekEnd: string, by: { id: number; name: string }): Promise<Brief> {
   const facts = await gatherFacts(weekStart, weekEnd);
-  const demo = isDemoMode();
-  const text = demo ? demoText(facts) : await completeText(SYSTEM,
+  const text = await completeText(SYSTEM,
     `기간: ${weekStart} ~ ${weekEnd} (서울)\n\n사실(JSON):\n${JSON.stringify(facts)}\n\n위 사실만으로 주간 브리핑을 쓰세요.`);
   const brief: Brief = {
-    weekStart, weekEnd, text: text.slice(0, 8000), generatedAt: new Date().toISOString(), by: by.name, demo,
+    weekStart, weekEnd, text: text.slice(0, 8000), generatedAt: new Date().toISOString(), by: by.name,
     facts: { done: facts.done.length, created: facts.created, lateTotal: facts.lateTotal,
              meetings: facts.meetings.length, decisions: facts.decisions.length },
   };

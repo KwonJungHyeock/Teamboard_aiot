@@ -60,9 +60,8 @@ npm run dev                  # 개발 서버
 |------|------|
 | `DATABASE_URL` | Postgres 연결 문자열 (Vercel Neon 통합 시 자동 주입) |
 | `AUTH_SECRET` | 세션 서명용 랜덤 문자열 (`openssl rand -hex 32`) |
-| `OPENAI_API_KEY` **또는** `ANTHROPIC_API_KEY` | 부사수 LLM 키 (서버 전용). 없으면 데모 모드 |
-| `LLM_PROVIDER` | (선택) 강제 선택: `openai` \| `anthropic` \| `mock` |
-| `OPENAI_MODEL` / `ANTHROPIC_MODEL` | (선택) 모델 오버라이드. 기본 `gpt-5.1` / `claude-opus-4-8` |
+| `ANTHROPIC_API_KEY` | Claude 키 (서버 전용). 없으면 AI 기능이 꺼진다 |
+| `ANTHROPIC_MODEL` | (선택) 모델 오버라이드 |
 | `NOTION_TOKEN` | "팀 업무 타임라인" DB에 연결된 Notion 통합 토큰 (승인 기록용) |
 | `NOTION_TIMELINE_DS_ID` | 타임라인 data_source_id (기본값 내장) |
 | `SEED_DEFAULT_PASSWORD` | 시드 시 팀원 초기 비밀번호 (기본 `teamboard123!`) |
@@ -93,7 +92,7 @@ npm run dev                  # 개발 서버
 | 1 | **Notion 통합 토큰 발급** (워크스페이스 소유자 권한, 리드타임 김) | 승인 시 Notion 페이지 생성이 전부 실패 |
 | 2 | **Notion DB 속성 허용값 확인** — 토큰 등록 후 `GET /api/admin/verify-notion-schema` 로 대조 | 운영 첫날 승인 시 "선택지 없음"으로 실패, 대응 비용 큼 |
 | 3 | **`scripts/init-db.mjs`의 업무메일 + Notion person ID 교체 → 커밋 → 배포** (초기화 *전에*) | 초기화 후 바꾸면 재초기화 필요 |
-| 4 | **Vercel 환경변수 등록**: `NOTION_TOKEN` / `OPENAI_API_KEY`(또는 `ANTHROPIC_API_KEY`) / `ALLOW_DB_INIT=true` | 키 없으면 데모 모드, `ALLOW_DB_INIT` 없으면 초기화 라우트 404 |
+| 4 | **Vercel 환경변수 등록**: `NOTION_TOKEN` / `ANTHROPIC_API_KEY` / `ALLOW_DB_INIT=true` | 키 없으면 AI 꺼짐, `ALLOW_DB_INIT` 없으면 초기화 라우트 404 |
 | 5 | **`curl POST /api/admin/init-db`** (헤더 `x-admin-secret`=`AUTH_SECRET`) → 프로덕션 초기화 | DB가 비어 로그인·화면 미동작 |
 | 6 | **임시 라우트(`app/api/admin/*`) + `ALLOW_DB_INIT` 즉시 제거 → 커밋** | 초기화·검증 라우트 계속 노출 |
 | 7 | **팀원 초기 비밀번호 전달** (최초 로그인 시 변경 강제) | 팀원 로그인 불가 |

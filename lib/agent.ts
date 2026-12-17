@@ -5,7 +5,7 @@
 // 도구를 부르는 동안 무엇을 하는지 한 줄씩 흘려 보내고, 마지막 답을 보낸다.
 import Anthropic from "@anthropic-ai/sdk";
 import { INSTRUCTIONS, TOOLS, runTool, type Call } from "./mcp";
-import { llmInfo } from "./llm";
+import { aiModel, aiReady } from "./llm";
 
 export type AgentEvent = { t: "tool"; name: string; label: string } | { t: "text"; d: string } | { t: "error"; d: string } | { t: "done" };
 export interface Turn { role: "user" | "assistant"; text: string }
@@ -20,8 +20,7 @@ const LABEL: Record<string, string> = {
 let client: Anthropic | null = null;
 
 export async function* runAgent(turns: Turn[], me: { id: number; name: string }, call: Call): AsyncGenerator<AgentEvent> {
-  const info = llmInfo();
-  if (info.provider !== "anthropic") {
+  if (!aiReady()) {
     yield { t: "text", d: "Claude 키가 아직 연결되지 않았습니다. 관리자가 ANTHROPIC_API_KEY 를 넣으면 바로 씁니다." };
     yield { t: "done" };
     return;
@@ -33,7 +32,7 @@ export async function* runAgent(turns: Turn[], me: { id: number; name: string },
   const messages: Anthropic.MessageParam[] = turns.slice(-12).map((m) => ({ role: m.role, content: m.text }));
 
   const create = async (): Promise<Anthropic.Message> => {
-    const base = { model: info.model!, max_tokens: 16000, system, tools, messages };
+    const base = { model: aiModel(), max_tokens: 16000, system, tools, messages };
     try {
       // 안전 분류기가 거절하면 서버가 다른 모델로 이어 쓰게 한다(server-side fallback)
       return (await client!.beta.messages.create({ ...base, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } as never)) as unknown as Anthropic.Message;

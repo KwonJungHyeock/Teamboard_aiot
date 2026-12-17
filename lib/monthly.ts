@@ -175,19 +175,6 @@ const SYSTEM_MONTH = `당신은 「AI 로봇 플랫폼팀」 팀원 한 사람�
 const SYSTEM_WEEK = `당신은 「AI 로봇 플랫폼팀」 팀원 한 사람의 주간 업무 보고 초안을 쓰는 보조입니다. 읽는 사람은 팀장입니다.\n\n${RULES("주")}`;
 export const systemOf = (period: string) => (isWeek(period) ? SYSTEM_WEEK : SYSTEM_MONTH);
 
-/** 데모(키 없음) 초안 — 사실을 그대로 묶는다. 문장을 지어내지 않는다 */
-export function demoDraft(f: Awaited<ReturnType<typeof facts>>): string {
-  const unit = isWeek(f.period) ? "주" : "달";
-  const byCat = new Map<string, string[]>();
-  for (const l of f.logs) { const k = l.cat ?? "기타"; byCat.set(k, [...(byCat.get(k) ?? []), `${l.day.slice(5)} ${l.body}`]); }
-  return [
-    `## 이번 ${unit} 요약`, `- (데모 — AI 키가 없어 사실만 묶었습니다) 기록 ${f.logs.length}줄 · 끝낸 업무 ${f.done.length}건 · 회의 ${f.meetings.length}번`,
-    `## 한 일`, ...Array.from(byCat.entries()).flatMap(([k, xs]) => [`### ${k}`, ...xs.map((x: string) => `- ${x}`)]),
-    `## 끝낸 업무`, ...(f.done.length ? f.done.map((t) => `- ${t}`) : ["- 없음"]),
-    `## 회의`, ...(f.meetings.length ? f.meetings.map((t) => `- ${t}`) : ["- 없음"]),
-    `## 다음 ${unit}에 이어서 할 것`, `- (직접 적어 주세요)`,
-  ].join("\n");
-}
 export const draftHeader = (name: string, p: string) => isWeek(p)
   ? `# ${name} · ${Number(p.slice(1, 5))}년 ${periodName(p)} 업무 보고\n\n`
   : `# ${name} · ${Number(p.slice(0, 4))}년 ${Number(p.slice(5))}월 업무 보고\n\n`;

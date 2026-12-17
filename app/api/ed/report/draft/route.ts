@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { getLiveSession } from "@/lib/auth";
 import { jsonError } from "@/lib/api";
 import { streamText } from "@/lib/llm";
-import { checkPeriod, demoDraft, draftHeader, draftReady, draftUser, MonthlyError, saveDraft, systemOf } from "@/lib/monthly";
+import { checkPeriod, draftHeader, draftReady, draftUser, MonthlyError, saveDraft, systemOf } from "@/lib/monthly";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
         let text = "";
         try {
           ctrl.enqueue(enc.encode(head));
-          for await (const chunk of streamText(systemOf(month), draftUser(name, month, f), () => demoDraft(f))) {
+          for await (const chunk of streamText(systemOf(month), draftUser(name, month, f))) {
             text += chunk;
             ctrl.enqueue(enc.encode(chunk));
           }

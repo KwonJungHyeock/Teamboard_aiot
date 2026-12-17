@@ -12,7 +12,7 @@ import { PATH_HEADER } from "@/middleware";
 import Frame from "@/components/ed/Frame";
 import { isAdmin, roleLabel } from "@/lib/types";
 import { isLeadUser } from "@/lib/task-permission";
-import { llmInfo } from "@/lib/llm";
+import { aiReady } from "@/lib/llm";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +39,6 @@ export default async function V3Layout({ children }: { children: React.ReactNode
     roleLabel: `${roleLabel(u.role)}${u.adminGrant && u.role !== "admin" ? " · 관리자 권한" : ""}`,
   };
   // 서버에 Claude 키가 없으면 머리줄의 에이전트 버튼을 뺀다(「내 정보 › Claude 연결」에는 남는다)
-  const agent = llmInfo().provider === "anthropic";
+  const agent = aiReady();
   return <Frame user={user} agent={agent}>{children}</Frame>;
 }

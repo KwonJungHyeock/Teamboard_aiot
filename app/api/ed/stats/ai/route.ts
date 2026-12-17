@@ -1,5 +1,5 @@
 // 성과 분석 · AI 분석 카드 — **집계 숫자만** Claude 에 보낸다(업무 제목 · 이름 없음).
-// 같은 날 같은 달은 한 번만 묻는다(config `stats_ai_m:{month}:{date}`). 키가 없으면 숫자로 만든 데모 문장.
+// 같은 날 같은 달은 한 번만 묻는다(config `stats_ai_m:{month}:{date}`). 키가 없거나 실패하면 숫자로 만든 문장.
 // 기준은 **고른 달의 기한 업무 소진**이다(2026-12 — 지난 가오픈 기준에서 바꿨다).
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
@@ -7,7 +7,7 @@ import { jsonError } from "@/lib/api";
 import { hasLead } from "@/lib/types";
 import { kstToday } from "@/lib/home";
 import { query, queryOne } from "@/lib/db";
-import { completeText, isDemoMode } from "@/lib/llm";
+import { aiReady, completeText } from "@/lib/llm";
 import { getStats, statsFacts, type StatsData } from "@/lib/ed/stats";
 
 export const runtime = "nodejs";
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const m = new URL(request.url).searchParams.get("month") ?? "";
     const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : today.slice(0, 7);
     const stats = await getStats(s.id, month, today);
-    if (isDemoMode()) return NextResponse.json(demo(stats));
+    if (!aiReady()) return NextResponse.json(demo(stats));
     const key = `stats_ai_m:${month}:${today}`;
     const hit = await queryOne<{ value: Ai }>(`SELECT value FROM config WHERE key = $1`, [key]);
     if (hit?.value?.expect) return NextResponse.json(hit.value);
