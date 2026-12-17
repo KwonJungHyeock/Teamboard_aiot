@@ -1,7 +1,7 @@
 // 목표 수정 (Phase 4) — 수동 진척/속성/Task 연결(월 목표). lead 또는 목표 소유자.
 // 삭제는 소프트: isActive=false (lead만). 하드 삭제 없음.
 import { NextResponse } from "next/server";
-import { goalCountedSql, countedLabel } from "@/lib/progress";
+import { goalCountedSql } from "@/lib/progress";
 import { requireSession } from "@/lib/auth";
 import { visibleTaskSql } from "@/lib/visibility";
 import { validateGoalParent } from "@/lib/goals";

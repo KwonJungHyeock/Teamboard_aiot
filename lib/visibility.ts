@@ -36,13 +36,3 @@ export function visibleTaskSql(viewerParam: string, t = "t"): string {
   return `(${t}.visibility = 'team' OR ${t}.created_by = ${viewerParam})`;
 }
 
-/**
- * 집계용 — 남의 개인 업무를 **세지도** 않는다.
- * 진척 분모에 남의 개인 업무가 들어가면 숫자로 존재가 새어 나간다.
- */
-export const visibleTaskCountSql = visibleTaskSql;
-
-/** 화면에 붙이는 라벨. 아이콘만으로는 무슨 뜻인지 배워야 한다 (§B2). */
-export function visibilityLabel(v: Visibility): string | null {
-  return v === "private" ? "개인" : null;
-}

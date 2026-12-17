@@ -31,8 +31,8 @@
 // 않는다(051 §B). 그래서 「내 항목」만 켠 결과와 「담당 ▾ 에서 나」를 고른
 // 결과가 **같은 id 집합**이다(§C-26). 두 길이 같은 함수를 지나가므로 같다.
 import {
-  applyFilters, activeChips, isDueSel, GROUPS, kstDate,
-  type Query, type DueSel, type TaskRow, type ChipView,
+  applyFilters, isDueSel, GROUPS, kstDate,
+  type Query, type DueSel, type TaskRow,
 } from "./tasks";
 
 /** 주소에 쓰는 이름. **한 곳에 모아 둔다** — 화면과 CSV 가 같은 글자를 읽는다. */
@@ -62,10 +62,6 @@ export interface ListQuery extends Query {
    */
   finMonth: boolean;
 }
-
-export const EMPTY_LIST_QUERY: ListQuery = {
-  cat: new Set(), who: new Set(), status: new Set(), due: "all", q: "", mine: false, finMonth: false,
-};
 
 /** 주소의 `1,2,3` → 번호 집합. 이상한 값은 조용히 버린다 — 주소는 사람이 손으로 고친다. */
 function nums(raw: string | null): Set<number> {
@@ -116,12 +112,6 @@ export function serializeListQuery(q: ListQuery): string {
   if (q.mine) p.set(KEYS.mine, "1");
   if (q.finMonth) p.set(KEYS.fin, "month");
   return p.toString();
-}
-
-/** 아무것도 안 걸렸는가. 빈 화면 문구가 **두 갈래로 갈리는 기준**이다(§C-25). */
-export function isEmptyListQuery(q: ListQuery): boolean {
-  return q.cat.size === 0 && q.who.size === 0 && q.status.size === 0
-    && q.due === "all" && q.q.trim() === "" && !q.mine && !q.finMonth;
 }
 
 /* ══ 권한 — **여기 안에 있다** (§C-20) ══════════════════════════════ */
@@ -176,29 +166,3 @@ export function selectRows<T extends SelectableRow>(
   return hit.filter((r) => (kstDate(r.completedAt) ?? "").slice(0, 7) === ym);
 }
 
-/**
- * 걸린 조건을 사람이 읽는 말로. **「내 항목」도 여기 선다.**
- *
- * 화면이 따로 앞에 끼우면 「조건 n개」를 세는 자리와 칩을 그리는 자리가
- * 다른 수를 말한다 — 조건이 화면 어딘가에 숨는 바로 그 모양이다.
- */
-export function listChips(
-  q: ListQuery,
-  areas: { id: number; name: string }[],
-  people: { id: number; name: string }[],
-): ChipView[] {
-  const rest = activeChips(q, areas, people);
-  // 072 §C — 주소로만 걸리는 조건도 **걸려 있으면 보인다**. 숨은 조건은 빈 목록을 고장으로 읽게 한다
-  const fin: ChipView[] = q.finMonth ? [{ axis: "fin", value: null, label: "완료 · 이번 달" }] : [];
-  return q.mine ? [{ axis: "mine", value: null, label: "내 항목" }, ...rest, ...fin] : [...rest, ...fin];
-}
-
-/**
- * 머리 보조설명의 **두 숫자** (§C-18) — 「24건 · 내 것 5건」.
- *
- * 둘 다 **같은 목록에서** 센다. 「내 것」을 따로 불러와 세면 조건이 걸린 화면에서
- * 두 숫자가 서로 다른 모집단을 말하게 된다.
- */
-export function countMine(rows: readonly { assigneeId: number | null }[], viewerId: number): number {
-  return rows.filter((r) => r.assigneeId === viewerId).length;
-}

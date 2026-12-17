@@ -122,7 +122,7 @@ export async function withTx<T>(
 
 // ─── 신규 스키마 공통 헬퍼 (조회는 is_active=true 기본) ───
 
-import type { Actor, Area, AreaWithProjects, Project } from "./types";
+import type { Actor } from "./types";
 
 /** 활성 팀원(human) 목록 — 캘린더 레인·구성원 목록 등의 기준 */
 export async function getActiveHumans(): Promise<Actor[]> {
@@ -131,70 +131,3 @@ export async function getActiveHumans(): Promise<Actor[]> {
   );
 }
 
-/** 활성 프로젝트 목록 — 사이드바 동적 렌더 등 */
-export async function getActiveProjects(): Promise<Project[]> {
-  // 사이드바 트리(MD-P-2026-005 §D) — 프로젝트별 미해결 논의 수를 함께 집계.
-  // 보관(archived)도 포함해 내려보내고, 노출 여부는 사이드바 토글이 결정한다.
-  return query<Project>(
-    `SELECT p.*,
-            (SELECT count(*)::int FROM signal s
-             WHERE s.project_id = p.id AND s.is_active = true
-               AND s.status IN ('open','discussing')) AS open_discussions
-     FROM project p WHERE p.is_active = true ORDER BY p.id`
-  );
-}
-
-/** 활성 업무 영역 목록 (sort_order) — 사이드바·필터·폼. workspace + link_only 모두 포함 */
-export async function getActiveAreas(): Promise<Area[]> {
-  return query<Area>(
-    `SELECT id, name, color_key, sort_order, is_active, kind, notion_url FROM area
-     WHERE is_active = true ORDER BY sort_order, id`
-  );
-}
-
-/** 업무·목표 선택지용 영역 — workspace 만 (link_only·비활성 제외, 파트 0) */
-export async function getSelectableAreas(): Promise<Area[]> {
-  return query<Area>(
-    `SELECT id, name, color_key, sort_order, is_active, kind, notion_url FROM area
-     WHERE is_active = true AND kind = 'workspace' ORDER BY sort_order, id`
-  );
-}
-
-/** 영역 + 소속 프로젝트 (사이드바 "업무 영역" 트리). link_only 는 프로젝트 없이 링크만 */
-export async function getAreasWithProjects(): Promise<AreaWithProjects[]> {
-  const [areas, projects] = await Promise.all([getActiveAreas(), getActiveProjects()]);
-  return areas.map((a) => ({ ...a, projects: projects.filter((p) => p.area_id === a.id) }));
-}
-
-/** 승인 인박스 카운트 — 에이전트 제안 업무(proposed) + 승인 대기 초안(pending).
- *  lead 는 전체, 그 외는 본인(담당/소유) 기준. */
-export async function getInboxCount(viewerId: number, isLead: boolean): Promise<number> {
-  const row = await queryOne<{ n: string }>(
-    // 초안(`drafts`)은 더 안 센다 — 승인 인박스의 초안 절반을 철거했다(041 §B ②).
-    // **표는 그대로 두고 세는 것만 뺐다.** 남은 초안은 /admin/agent-usage 에서 본다.
-    // 배지가 「승인 대기 3」인데 화면엔 아무것도 없는 상태를 만들지 않기 위해서다.
-    `SELECT count(*) AS n FROM task
-      WHERE is_active = true AND status = 'proposed' AND ($2 OR assignee_id = $1)`,
-    [viewerId, isLead]
-  );
-  return Number(row?.n ?? 0);
-}
-
-/** owner(human actor) 기준 에이전트 설정 조회 — 기존 AssistantSettings 형태 유지 */
-export async function getAssistantByOwner(ownerActorId: number) {
-  return queryOne<{
-    id: number;
-    user_id: number;
-    name: string;
-    report_style: "brief" | "detailed";
-    work_areas: unknown;
-    auto_scope: string;
-    system_prompt_extra: string;
-  }>(
-    `SELECT a.id, a.owner_actor_id AS user_id, a.display_name AS name,
-            c.report_style, c.work_areas, c.auto_scope, c.system_prompt_extra
-     FROM actor a JOIN agent_config c ON c.actor_id = a.id
-     WHERE a.type = 'agent' AND a.is_active = true AND a.owner_actor_id = $1`,
-    [ownerActorId]
-  );
-}

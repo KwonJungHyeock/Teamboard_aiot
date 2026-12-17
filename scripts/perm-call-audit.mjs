@@ -141,7 +141,7 @@ for (const c of hits.sort((a, b) => a.file.localeCompare(b.file)))
  * 최소 개수를 묻는다. 숫자는 손으로 적은 기준이 아니라 지금 리포에서 나온
  * 값보다 낮게 잡는다 — 자리가 늘어도 안 깨지고, 0 이 되면 깨진다.
  */
-chk("①-막는-자리를-찾았다", guarded.length >= 10,
+chk("①-막는-자리를-찾았다", guarded.length >= 5, // 2026-12-17 Notion · 옛 410 라우트를 지워 6쌍이 됐다
     `${guarded.length}쌍 — [${[...guardedKey].slice(0, 4).join(" · ")} …]`);
 // 2026-10 옛 화면 철거로 화면의 호출이 35자리 남짓으로 줄었다
 chk("②-화면의-호출을-찾았다", calls.length >= 25, `${calls.length}자리`);

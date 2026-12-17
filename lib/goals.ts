@@ -13,7 +13,7 @@ import type { GoalPeriodType } from "./types";
 import { goalSubtreeTaskInput } from "./projects";
 import { visibleTaskSql } from "./visibility";
 import {
-  aggregateTasks, rollupGoals, judgeGoalStatus, isCountable, goalCountedSql, goalClosingSql,
+  aggregateTasks, judgeGoalStatus, goalCountedSql, goalClosingSql,
   type GoalStatus, type GoalClosing,
 } from "./progress";
 
@@ -75,20 +75,6 @@ export interface GoalTaskRef {
   dueDate: string | null;
 }
 
-/** @deprecated 진척 계산은 lib/progress.ts 하나로 모았다 (MD-P-2026-024 §3).
- *  호환용 얇은 어댑터 — 새 코드에서는 aggregateTasks() 를 직접 쓴다. */
-export function monthProgress(
-  progressMode: "auto" | "manual",
-  storedProgress: number,
-  linkedTasks: { status: string; progress?: number; resolution?: string | null; workType?: string | null }[]
-): number | null {
-  if (progressMode === "manual") return Math.round(storedProgress);
-  return aggregateTasks(linkedTasks.map((t) => ({ ...t, progress: t.progress ?? 0 })));
-}
-
-/** @deprecated lib/progress.ts 의 rollupGoals() 를 쓴다. */
-export const rollup = rollupGoals;
-
 /** 상위 체인 최대 깊이 (월 → 분기 → 연간). */
 export const MAX_GOAL_DEPTH = 3;
 
@@ -108,9 +94,7 @@ async function computeAuto(goalId: number): Promise<number | null> {
 
 // 상태 판정은 lib/progress.ts 로 옮겼다 (MD-P-2026-024 §3 — 계산기는 하나).
 // 기존 import 경로를 깨지 않도록 여기서 그대로 다시 내보낸다.
-export {
-  judgeGoalStatus, elapsedRatio, effectiveGoalStatus, GOAL_STATUS_LABEL,
-} from "./progress";
+export { judgeGoalStatus } from "./progress";
 export type { GoalStatus } from "./progress";
 
 /** 수치 목표 달성률 — 목표값 > 0 이고 현재값이 있으면 0~100, 아니면 null */
@@ -484,59 +468,3 @@ export async function getGoalTree(opts: {
   return roots;
 }
 
-/** 현재 월 목표 목록 + 진척 — 홈 대시보드용 (lib/home.ts에서 사용) */
-export async function getCurrentMonthGoals(todayStr: string): Promise<
-  {
-    id: number;
-    title: string;
-    progress: number | null;
-    colorKey: string | null;
-    projectName: string | null;
-    /** 연결 Task 중 중단 건수 — N>0일 때 "중단 N건" 라벨 */
-    droppedCount: number;
-    /** 진척 산정 방식 — 월간 보고에서 수동 목표 구분용 */
-    progressMode: "auto" | "manual";
-  }[]
-> {
-  await ensureGoalsBackfilled();
-  // 홈은 팀 월 목표만 표시 (개인 목표 제외, 파트 C). 진척은 저장값을 읽는다(파트 B).
-  const rows = await query<{
-    id: number;
-    title: string;
-    progress_mode: "auto" | "manual";
-    progress: string | null;
-    color_key: string | null;
-    project_name: string | null;
-  }>(
-    `SELECT g.id, g.title, g.progress_mode, g.progress::text,
-            COALESCE(p.color_key, ar.color_key) AS color_key, p.name AS project_name
-     FROM goal g
-     LEFT JOIN project p ON p.id = g.project_id
-     LEFT JOIN area ar ON ar.id = g.area_id
-     WHERE g.is_active = true AND g.period_type = 'month' AND g.scope = 'team'
-       AND g.period_start <= $1::date AND g.period_end >= $1::date
-     ORDER BY g.id`,
-    [todayStr]
-  );
-  const links = rows.length
-    ? await query<{ goal_id: number; status: string }>(
-        `SELECT gt.goal_id, t.status
-         FROM goal_task gt JOIN task t ON t.id = gt.task_id AND t.is_active = true AND t.status <> 'proposed' AND t.work_type <> 'routine'
-         -- 홈은 팀 월 목표만 본다 → 개인 업무는 애초에 대상이 아니다 (§A3).
-         WHERE gt.goal_id = ANY($1::int[]) AND t.visibility = 'team'`,
-        [rows.map((r) => r.id)]
-      )
-    : [];
-  return rows.map((row) => {
-    const linked = links.filter((l) => l.goal_id === row.id);
-    return {
-      id: row.id,
-      title: row.title,
-      progress: row.progress === null ? null : Math.round(Number(row.progress)),
-      colorKey: row.color_key,
-      projectName: row.project_name,
-      droppedCount: linked.filter((l) => !isCountable(l)).length,
-      progressMode: row.progress_mode,
-    };
-  });
-}

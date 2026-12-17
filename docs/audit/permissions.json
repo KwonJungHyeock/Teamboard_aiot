@@ -51,16 +51,6 @@
  },
  {
   "group": "관리 API",
-  "path": "/api/admin/verify-notion-schema",
-  "desc": "Notion 스키마 검증",
-  "expect": "차단",
-  "member": 403,
-  "memberLoc": "",
-  "lead": 200,
-  "ok": true
- },
- {
-  "group": "관리 API",
   "path": "/api/assistant/settings",
   "desc": "에이전트 설정",
   "expect": "확인",
@@ -167,16 +157,6 @@
   "member": 401,
   "memberLoc": "",
   "lead": 401,
-  "ok": true
- },
- {
-  "group": "Notion",
-  "path": "/api/notion/resource",
-  "desc": "연동 상태 조회",
-  "expect": "허용",
-  "member": 200,
-  "memberLoc": "",
-  "lead": 200,
   "ok": true
  },
  {

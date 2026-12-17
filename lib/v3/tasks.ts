@@ -1,8 +1,4 @@
-// v3 「업무」 — 묶고 · 거르고 · 세는 규칙 (MD-P-2026-044 §B). 순수 함수다.
-//
-// 화면 안에 두지 않는 이유는 「오늘」과 같다: 검사기가 같은 함수를 못 부르면
-// 「화면이 자기가 그린 것을 그렸다」밖에 확인 못 한다.
-import type { AreaView } from "./category";
+
 
 // ── 옛 「오늘」 화면(lib/v3/today.ts)에서 옮겨 온 것 — 그 화면은 없어졌고 이것들만 남아 쓰인다 ──
 
@@ -47,27 +43,6 @@ export function weekEnd(today: string): string {
   const dow = d.getUTCDay();                 // 0=일
   d.setUTCDate(d.getUTCDate() + (dow === 0 ? 0 : 7 - dow));
   return d.toISOString().slice(0, 10);
-}
-
-/**
- * 「오래 밀린 일」의 경계. 이보다 더 지난 것은 오늘 할 일이 아니다.
- *
- * 지시자 정정(044 §A): 두 달 밀린 업무는 **오늘 할 일이 아니라 기한을 다시
- * 정할 일**이다. 043 에서는 지난 것을 전부 「오늘 할 일」에 넣었고, 그러면
- * 12건 중 11건이 코랄이 되어 **강조가 배경이 된다.**
- */
-export const STALE_DAYS = 7;
-
-/**
- * `due` 가 `today` 보다 **며칠 지났는가**. 안 지났으면 0 이하.
- *
- * 둘 다 `YYYY-MM-DD` 인 날짜값이라 UTC 자정으로 정규화해 빼면 **달력 날짜
- * 차이**가 그대로 나온다. 밀리초를 나누는 것이 아니라 날짜를 세는 것이다.
- */
-export function daysLate(due: string, today: string): number {
-  return Math.round(
-    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86400000
-  );
 }
 
 /**
@@ -120,86 +95,7 @@ export type SortKey = "due" | "recent";
  */
 export type DueTone = "late" | "stale" | "soon" | "none" | "plain";
 
-export function dueTone(due: string | null, today: string): DueTone {
-  if (!due) return "none";
-  const late = daysLate(due, today);
-  if (late > STALE_DAYS) return "stale";
-  if (late > 0) return "late";
-  if (late === 0) return "soon";
-  return "plain";
-}
-
-/** 카테고리별 건수. **거르기 전 전체**로 센다 — 칩 숫자는 늘 같아야 한다. */
-export function countByArea(tasks: TaskRow[]): Map<number, number> {
-  const m = new Map<number, number>();
-  for (const t of tasks) {
-    if (t.areaId === null) continue;
-    m.set(t.areaId, (m.get(t.areaId) ?? 0) + 1);
-  }
-  return m;
-}
-
-/**
- * 칩 숫자의 합이 전체와 맞는가 — **맞지 않으면 어딘가 새고 있다.**
- *
- * `areaId` 가 없는 업무는 어느 칩에도 안 들어간다. `task.area_id` 는 NOT NULL
- * 이라 지금은 0이어야 하지만, **0이라고 믿지 않고 세어서 낸다.**
- */
-export function areaLeak(tasks: TaskRow[], areas: AreaView[]): {
-  total: number; counted: number; noArea: number; unknownArea: number;
-} {
-  const known = new Set(areas.map((a) => a.id));
-  let noArea = 0, unknownArea = 0;
-  for (const t of tasks) {
-    if (t.areaId === null) noArea += 1;
-    else if (!known.has(t.areaId)) unknownArea += 1;
-  }
-  return { total: tasks.length, counted: tasks.length - noArea, noArea, unknownArea };
-}
-
-/** 고른 카테고리로 거른다. 빈 집합이면 전체다. */
-export function filterByArea(tasks: TaskRow[], picked: Set<number>): TaskRow[] {
-  return picked.size === 0 ? tasks : tasks.filter((t) => t.areaId !== null && picked.has(t.areaId));
-}
-
-/**
- * 정렬. 기본은 기한 오름차순, **기한 없음은 맨 뒤**.
- *
- * 기한 없음을 0 이나 큰 수로 접으면 다른 것들 사이에 끼어 버리고, 그러면
- * 아무 날에도 안 걸려서 마지막까지 안 보인다 — 037 에서 세운 판단 그대로다.
- */
-export function sortTasks(tasks: TaskRow[], by: SortKey): TaskRow[] {
-  const rows = tasks.slice();
-  if (by === "recent") {
-    return rows.sort((a, b) => b.id - a.id);
-  }
-  return rows.sort((a, b) => {
-    if (a.dueDate === null && b.dueDate === null) return a.id - b.id;
-    if (a.dueDate === null) return 1;
-    if (b.dueDate === null) return -1;
-    return a.dueDate.localeCompare(b.dueDate) || a.id - b.id;
-  });
-}
-
 export interface Group { key: GroupKey; label: string; rows: TaskRow[] }
-
-/**
- * 상태로 묶는다. **빈 묶음은 안 그린다** — 없는 것을 자리로 남기지 않는다.
- *
- * 다만 「없어서 안 보이는 것」과 「원래 없는 것」은 다르다. 화면의 「묶기: 상태」
- * 를 열면 **네 상태가 전부 건수와 함께** 나온다(0건 포함) — 그건 `allGroups`.
- */
-export function groupTasks(tasks: TaskRow[], by: SortKey): Group[] {
-  return allGroups(tasks, by).filter((g) => g.rows.length > 0);
-}
-
-/** 넷을 **전부** 낸다 — 0건도 그대로. 「묶기」 안내가 이걸 쓴다 (045 §A). */
-export function allGroups(tasks: TaskRow[], by: SortKey): Group[] {
-  return GROUPS.map((g) => ({
-    key: g.key, label: g.label,
-    rows: sortTasks(tasks.filter((t) => (g.statuses as readonly string[]).includes(t.status)), by),
-  }));
-}
 
 /* ══ 거르개 — 축 넷 + 검색 (MD-P-2026-051 §B) ═══════════════════════
  *
@@ -214,16 +110,6 @@ export function allGroups(tasks: TaskRow[], by: SortKey): Group[] {
  * 합치는 방식은 **교집합** 하나다.
  */
 export type DueKey = "all" | "late" | "soon" | "none";
-
-export const DUE_FILTERS = [
-  { key: "all", label: "전체" },
-  { key: "late", label: "지남" },
-  { key: "soon", label: "오늘·이번 주" },
-  { key: "none", label: "기한 없음" },
-] as const;
-
-export const DUE_LABEL: Record<DueKey, string> =
-  Object.fromEntries(DUE_FILTERS.map((d) => [d.key, d.label])) as Record<DueKey, string>;
 
 export function isDueKey(v: string | null | undefined): v is DueKey {
   return v === "all" || v === "late" || v === "soon" || v === "none";
@@ -255,15 +141,6 @@ export function dueMonth(sel: DueSel): string | null {
   return m ? `${m[1]}-${m[2]}` : null;
 }
 
-export function dueSelLabel(sel: DueSel): string {
-  const ym = dueMonth(sel);
-  if (ym) {
-    const [y, mm] = ym.split("-");
-    return `${Number(y)}년 ${Number(mm)}월`;
-  }
-  return DUE_LABEL[sel as DueKey] ?? String(sel);
-}
-
 /** 걸린 조건 한 벌. **전부 주소에 담긴다** — 새로 열어도 같은 화면이어야 한다. */
 export interface Query {
   /** 카테고리 `area.id` */
@@ -275,16 +152,6 @@ export interface Query {
   due: DueSel;
   /** 제목에서 찾는 말 */
   q: string;
-}
-
-export const EMPTY_QUERY: Query = {
-  cat: new Set(), who: new Set(), status: new Set(), due: "all", q: "",
-};
-
-/** 아무것도 안 걸렸는가. 「조건 지우기」를 낼지 말지가 여기서 갈린다. */
-export function isEmptyQuery(q: Query): boolean {
-  return q.cat.size === 0 && q.who.size === 0 && q.status.size === 0
-    && q.due === "all" && q.q.trim() === "";
 }
 
 /** 제목에서 찾는다. 대소문자를 안 가린다 — 찾는 사람이 맞춰 칠 이유가 없다. */
@@ -326,33 +193,3 @@ export interface ChipView {
   label: string;
 }
 
-/**
- * 걸린 조건을 **사람이 읽는 말로** 나열한다.
- *
- * 이름을 여기서 푸는 이유: 화면이 id 를 그리면 「담당 7」이 뜬다. 모르는
- * id 는 조용히 빼지 않고 **번호 그대로** 적는다 — 지운 구성원으로 걸린
- * 조건이 안 보이면 결과가 왜 비었는지 알 수가 없다.
- */
-export function activeChips(
-  q: Query,
-  areas: { id: number; name: string }[],
-  people: { id: number; name: string }[],
-): ChipView[] {
-  const out: ChipView[] = [];
-  const nameOf = (list: { id: number; name: string }[], id: number) =>
-    list.find((x) => x.id === id)?.name ?? `#${id}`;
-  for (const id of Array.from(q.cat).sort((a, b) => a - b)) {
-    out.push({ axis: "cat", value: id, label: `카테고리 · ${nameOf(areas, id)}` });
-  }
-  for (const id of Array.from(q.who).sort((a, b) => a - b)) {
-    out.push({ axis: "who", value: id, label: `담당 · ${nameOf(people, id)}` });
-  }
-  for (const g of GROUPS) {
-    if (q.status.has(g.statuses[0])) {
-      out.push({ axis: "status", value: g.statuses[0], label: `상태 · ${g.label}` });
-    }
-  }
-  if (q.due !== "all") out.push({ axis: "due", value: null, label: `기한 · ${dueSelLabel(q.due)}` });
-  if (q.q.trim() !== "") out.push({ axis: "q", value: null, label: `검색 · ${q.q.trim()}` });
-  return out;
-}

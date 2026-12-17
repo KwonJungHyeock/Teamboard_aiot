@@ -125,7 +125,7 @@
 .tm-pbtn { display: flex; gap: 6px; }
 .tm-pfields { display: flex; flex-direction: column; gap: 12px; }
 .tm-in-slogan { font-size: 24px; font-weight: 700; }
-.tm-av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: #fff; background: var(--pc, var(--accent)); }
+
 .tm-fh { display: flex; align-items: center; gap: 12px; }
 .tm-fh b { font-size: 16px; }
 .tm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

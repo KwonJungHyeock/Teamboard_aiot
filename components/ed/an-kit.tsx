@@ -20,7 +20,6 @@ export const STAGES: { key: StageKey; no: number; label: string; q: string; icon
 export type Tone = "good" | "mid" | "bad" | "none";
 export interface Delta { text: string; tone: Tone }
 
-const TONE_WORD: Record<Tone, string> = { good: "좋음", mid: "주의", bad: "나쁨", none: "" };
 function ToneIcon({ tone }: { tone: Tone }) {
   const d = tone === "good" ? "M5 12.5l4.5 4.5L19 7.5" : tone === "bad" ? "M12 4l9 16H3zM12 10v4M12 17.2v.3" : tone === "mid" ? "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8v5M12 16.2v.3" : "";
   return d ? <svg viewBox="0 0 24 24" className="an-ti" aria-hidden="true"><path d={d} /></svg> : null;

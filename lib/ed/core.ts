@@ -55,11 +55,6 @@ export function diffDays(a: string, b: string): number {
 }
 export function weekday(iso: string): number { return new Date(`${iso}T00:00:00Z`).getUTCDay(); }
 export function wd(iso: string): string { return WD[weekday(iso)]; }
-/** `2일(월)` · `24일(오늘)` */
-export function dayLabel(iso: string, today = todayKst()): string {
-  const d = Number(iso.slice(8, 10));
-  return iso === today ? `${d}일(오늘)` : `${d}일(${wd(iso)})`;
-}
 /** `10.24` */
 export function md(iso: string): string { return `${iso.slice(5, 7)}.${iso.slice(8, 10)}`; }
 /** `10.28(수)` */
@@ -84,10 +79,6 @@ export function lookOf(t: { status: string; dueDate: string | null }, today = to
 export function isOver(t: { status: string; dueDate: string | null }, today = todayKst()): boolean {
   return t.status !== "dropped" && t.status !== "proposed" && lookOf(t, today) === "over";
 }
-export const LOOK_LABEL: Record<Look, string> = { over: "지남", doing: "진행", review: "검토", todo: "시작 전", hold: "보류", done: "완료" };
-export const LOOK_COLOR: Record<Look, string> = {
-  over: "var(--red)", doing: "var(--accent)", review: "var(--review)", todo: "var(--faint)", hold: "var(--amber)", done: "var(--green)",
-};
 export const STATUS_LABEL: Record<Status, string> = { todo: "시작 전", doing: "진행", review: "검토", hold: "보류", done: "완료" };
 
 /** 기한 배지 — 지남 red / 오늘·내일 amber / 그 외 무채 */
@@ -140,8 +131,6 @@ export function ago(iso: string, now = Date.now()): string {
   return md(new Date(Date.parse(iso) + 9 * 3600 * 1000).toISOString().slice(0, 10));
 }
 
-// ── 등록창 문법 `@담당 ~마감 #목표` ─────────────────────────────
-export const DUE_WORDS = ["오늘", "내일", "금", "다음주"] as const;
 export function dueFromWord(w: string, today = todayKst()): string | null {
   if (w === "오늘") return today;
   if (w === "내일") return addDays(today, 1);

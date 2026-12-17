@@ -8,9 +8,7 @@
 import { isOnTask, lookOf, type Look } from "./ed/core";
 
 export type Lane = "over" | "doing" | "todo" | "done";
-export const LANE_LOOKS: Record<Lane, Look[]> = { over: ["over"], doing: ["doing", "review"], todo: ["todo", "hold"], done: ["done"] };
 export interface EdFilter { lane: "all" | Lane; who: number | null; area: number | null; noDue: boolean; q: string; vis: "all" | "team" | "private"; dropped: boolean }
-export const EMPTY_FILTER: EdFilter = { lane: "all", who: null, area: null, noDue: false, q: "", vis: "all", dropped: false };
 /** 저장 · 공유하는 주소 이름 — 이 밖의 것(task= 등)은 조건이 아니다 */
 export const FILTER_KEYS = ["f", "who", "area", "due", "q", "vis", "drop"] as const;
 

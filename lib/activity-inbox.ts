@@ -81,19 +81,6 @@ async function mutedByProject(userId: number, refType: string, refId: number | n
   return pid !== null && projects.includes(pid);
 }
 
-/** 알림이 가리키는 프로젝트 — hover 액션 "이 프로젝트 알림 끄기"에 쓴다. */
-export async function projectOf(refType: string, refId: number | null): Promise<{ id: number; name: string } | null> {
-  if (!refId) return null;
-  const sql = refType === "task"
-    ? `SELECT p.id, p.name FROM task t JOIN project p ON p.id = t.project_id WHERE t.id = $1`
-    : refType === "signal"
-      ? `SELECT p.id, p.name FROM signal s JOIN project p ON p.id = s.project_id WHERE s.id = $1`
-      : null;
-  if (!sql) return null;
-  const rows = await query<{ id: number; name: string }>(sql, [refId]);
-  return rows[0] ?? null;
-}
-
 // ───────────────────────── 생성 (§E) ─────────────────────────
 
 export interface CreateInput {
@@ -265,19 +252,6 @@ export async function listActivity(userId: number): Promise<ActivityItem[]> {
       actorName: r.actor_name, createdAt: r.created_at,
     };
   });
-}
-
-export function applyFilter(items: ActivityItem[], f: ListFilter): ActivityItem[] {
-  if (f.todo) {
-    // 오늘 처리할 것 = 승인 요청 + 마감(생성 규칙상 D-2 이내만 존재) + 안읽음 멘션
-    return items.filter((i) =>
-      i.kind === "approval" || i.kind === "deadline" || (i.kind === "mention" && !i.read));
-  }
-  let out = items;
-  if (f.channel && f.channel !== "all") out = out.filter((i) => i.channel === f.channel);
-  if (f.kind && f.kind !== "all") out = out.filter((i) => i.kind === f.kind);
-  if (f.unreadOnly) out = out.filter((i) => !i.read);
-  return out;
 }
 
 /** 필터 레일에 붙는 안읽음 수 — 채널별 · 종류별. */

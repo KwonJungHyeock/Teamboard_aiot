@@ -25,11 +25,7 @@
   background: var(--surface); box-shadow: 0 0 0 2.5px var(--ringbg); color: var(--ink); animation: tileIn .4s var(--ease) backwards; }
 .rm-link { border: 0; cursor: pointer; font-size: 13px; font-weight: 600; padding: 9px 13px; border-radius: 12px; background: var(--panel2); box-shadow: var(--sunken); color: var(--sub); white-space: nowrap; }
 .rm-link.ok { color: var(--green); }
-.rm-nbtn { position: relative; display: inline-flex; align-items: baseline; gap: 6px; border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; padding: 9px 13px; border-radius: 12px; white-space: nowrap;
-  color: var(--accent); background: color-mix(in oklch,var(--accent) 10%,var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in oklch,var(--accent) 30%,transparent); }
-.rm-nbtn small { font-size: 11px; font-weight: 600; color: var(--faint); }
-.rm-nbtn.on { color: #fff; background: var(--accent); box-shadow: none; } .rm-nbtn.on small { color: rgba(255,255,255,.75); }
-.rm-nbtn .dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+
 .rm-end { border: 0; cursor: pointer; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); white-space: nowrap; }
 .rm-end.off { background: var(--panel2); color: var(--ink); }
 
@@ -84,14 +80,7 @@
 /* ── 패널 ─────────────────────────────────────────────────────── */
 .rm-panel { min-height: 0; min-width: 0; display: flex; flex-direction: column; border-radius: 22px; background: var(--surface); box-shadow: var(--elev1); overflow: hidden;
   animation: qIn .55s var(--ease) .08s backwards; }
-.rm-ag { flex-shrink: 0; padding: 18px 18px 12px; display: flex; flex-direction: column; gap: 6px; }
-.rm-ag .k { font-size: 12px; font-weight: 700; color: var(--accent); }
-.rm-ag .r { display: flex; align-items: center; gap: 10px; }
-.rm-ag .t { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rm-ag .r button { flex-shrink: 0; border: 0; cursor: pointer; font-size: 12px; font-weight: 700; padding: 7px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); }
-.rm-ag .r button:disabled { opacity: .3; cursor: default; }
-.rm-ag .bar { height: 3px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
-.rm-ag .bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .5s var(--ease); }
+
 .rm-tabs { flex-shrink: 0; display: grid; grid-template-columns: repeat(5,1fr); margin: 0 14px; padding: 3px; border-radius: 12px; background: var(--panel2); box-shadow: var(--sunken); }
 .rm-tabs button { border: 0; cursor: pointer; font-size: 13px; font-weight: 600; padding: 7px 4px; border-radius: 9px; background: transparent; color: var(--sub);
   display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
@@ -109,7 +98,7 @@
 .rm-file .tx { min-width: 0; }
 .rm-file b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rm-file small { display: block; font-size: 11px; color: var(--faint); }
-.rm-list { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+
 .rm-it { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 8px; border-radius: 12px; transition: background .15s; }
 .rm-it:hover { background: var(--panel2); }
 .rm-it.cur { background: color-mix(in oklch,var(--accent) 8%,transparent); }
@@ -137,8 +126,6 @@
 .rm-in label input { display: none; }
 .rm-in .pl { font-size: 17px; font-weight: 300; color: var(--faint); }
 .rm-in > input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14px; color: var(--ink); padding: 9px 0; }
-.rm-min p { margin: 0; font-size: 14px; line-height: 1.6; }
-.rm-min p.f { color: var(--faint); }
 
 /* ── 목록 ─────────────────────────────────────────────────────── */
 .rl-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 16px; }
@@ -178,12 +165,12 @@
 .rm-nseg button { border: 0; cursor: pointer; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 8px; background: transparent; color: rgba(255,255,255,.7); }
 .rm-nseg button.on { background: rgba(255,255,255,.92); color: #0b101b; }
 .rm-dh .b.pri { background: #fff; color: #0b101b; }
-.rm-exp { position: relative; }
+
 .rm-expm { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 230px; display: flex; flex-direction: column; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: var(--elev2, 0 12px 32px rgba(0,0,0,.25)); color: var(--ink); }
 .rm-expm button { border: 0; cursor: pointer; text-align: left; padding: 8px 10px; border-radius: 8px; background: none; color: var(--ink); font-size: 13px; font-weight: 600; display: flex; flex-direction: column; gap: 1px; }
 .rm-expm button small { font-size: 11px; font-weight: 500; color: var(--faint); }
 .rm-expm button:hover { background: var(--panel2); }
-.rm-expc { display: flex; align-items: center; gap: 6px; padding: 8px 10px 4px; margin-top: 2px; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); cursor: pointer; }
+
 .rm-paper { flex: 1; min-height: 0; display: flex; border-radius: 14px; background: #f8f9fb; box-shadow: 0 20px 50px -20px rgba(0,0,0,.6); overflow: hidden; }
 .rm-paper textarea { flex: 1; resize: none; border: 0; outline: 0; padding: 22px 26px; background: transparent; color: #1b2230; font: inherit; font-size: 14.5px; line-height: 1.75; }
 .rm-paper textarea::placeholder { color: #9aa3b2; }
@@ -296,5 +283,5 @@
 .rl-row.plan .dt i { background: var(--accent); }
 .rl-morebtn { align-self: center; margin: 8px 0 4px; }
 .rl-empty { padding: 10px 8px 14px; font-size: 13px; color: var(--faint); line-height: 1.5; }
-.rl-ppl { display: flex; flex-wrap: wrap; gap: 6px; }
+
 .rl-row button.go { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }

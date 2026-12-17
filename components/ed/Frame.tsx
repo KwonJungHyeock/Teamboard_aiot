@@ -18,7 +18,6 @@ import { Drawer, Modal } from "./ui";
 export interface FrameUser { id: number; name: string; roleLabel: string; lead: boolean; admin: boolean; mustChange?: boolean }
 
 const THEME_KEY = "eduino-theme";
-const sysDark = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
 
 /**
  * 테마 — 고른 값(localStorage)이 있으면 그것, 없으면 **컴퓨터 설정을 따른다**(2026-12 점검).

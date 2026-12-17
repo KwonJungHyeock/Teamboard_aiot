@@ -29,7 +29,6 @@
 .rq-sec.past .rq-it.declined .tt, .rq-sec.past .rq-it.canceled .tt { color: var(--faint); }
 .rq-no { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .rq-no .ed-input { flex: 1; min-width: 180px; }
-.rq-mt { font-size: 17px; font-weight: 800; }
 
 @media (max-width: 560px) {
   .rq-head .ed-btn.pri { width: 100%; }

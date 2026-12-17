@@ -43,16 +43,3 @@ export function normalizeFilters(input: unknown): Record<string, string> {
   return out;
 }
 
-/** 저장된 뷰를 URL 쿼리로 되돌린다. 화면은 이 문자열을 그대로 주소에 넣으면 된다. */
-export function filtersToQuery(filters: Record<string, string>): string {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(filters)) qs.set(k, v);
-  return qs.toString();
-}
-
-/** 저장된 뷰가 가리키는 경로. 화면이 늘면 여기만 고친다. */
-export function viewHref(v: SavedView): string {
-  const base = v.target === "activity" ? "/activity" : v.target === "goals" ? "/goals" : "/tasks";
-  const qs = filtersToQuery(v.filters);
-  return qs ? `${base}?${qs}` : base;
-}

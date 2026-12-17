@@ -3,7 +3,6 @@
 //   바꾼 것: 이름을 시도 줄임말로, 이름 놓을 자리(CENTER)를 더함. 자동 생성 — 손으로 고치지 않는다.
 import type { Region } from "./kr-region";
 
-export const KR_VIEWBOX = "0 0 524 631";
 export const KR_CREDIT = "지도 MapSVG · CC BY 4.0";
 export const KR_CENTER: Record<Region, [number, number]> = {
   부산: [348, 403],

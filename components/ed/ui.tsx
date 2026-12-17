@@ -19,14 +19,6 @@ export function Seg<T extends string>({ value, options, onChange, full, classNam
   );
 }
 
-export function Check({ on, onClick, tone = "green", size, label }: { on: boolean; onClick?: () => void; tone?: "green" | "accent"; size?: "sm"; label?: string }) {
-  return (
-    <button type="button" aria-pressed={on} aria-label={label ?? (on ? "완료 취소" : "완료")}
-            className={`ed-check${on ? (tone === "accent" ? " sel" : " on") : ""}${size ? ` ${size}` : ""}`}
-            onClick={(e) => { e.stopPropagation(); onClick?.(); }}>{on ? "✓" : ""}</button>
-  );
-}
-
 /** 오른쪽 드로어 — scrim + blur, Esc · 바깥 클릭으로 닫힌다 */
 export function Drawer({ onClose, width = 460, children, label }: { onClose: () => void; width?: number; children: React.ReactNode; label?: string }) {
   const [host, setHost] = useState<HTMLElement | null>(null);

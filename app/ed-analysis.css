@@ -8,9 +8,7 @@
 
 .an-ico, .an-ti { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .an-ti { width: 16px; height: 16px; }
-.an-no { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; font-style: normal; font-size: 12.5px; font-weight: 800;
-  background: var(--st, var(--stx)); color: #fff; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.an-no.sm { width: 20px; height: 20px; border-radius: 6px; font-size: 11.5px; background: color-mix(in srgb, var(--ink) 8%, var(--ringbg)); color: var(--sub); }
+
 .an-delta { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
   background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--sub); }
 .an-delta.good { background: color-mix(in srgb, var(--green) 14%, transparent); color: color-mix(in srgb, #000 22%, var(--green)); }
@@ -109,11 +107,7 @@
 .an-people .d { font-size: 12.5px; color: var(--sub); font-variant-numeric: tabular-nums; }
 
 /* 탭 · 빈칸 */
-.an-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; padding: 5px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, transparent); width: fit-content; max-width: 100%; }
-.an-tabs button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--sub); }
-.an-tabs button.on { background: var(--ringbg); color: var(--ink); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 12%, transparent); }
-.an-tabs button:focus-visible { outline: 2px solid var(--stx); }
-.an-tabs .an-no { width: 19px; height: 19px; font-size: 11px; border-radius: 6px; }
+
 .an-pend-b { margin-left: 6px; vertical-align: 2px; }
 .an-row-ttl { display: flex; align-items: center; gap: 8px; }
 

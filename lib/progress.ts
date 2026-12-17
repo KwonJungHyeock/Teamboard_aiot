@@ -60,11 +60,6 @@ export function isCountable(t: { status: string; resolution?: string | null; wor
   return true;
 }
 
-/** 완료로 세는가. status='done' 이어도 보류(deferred)면 미완료다. */
-export function isDone(t: { status: string; resolution?: string | null }): boolean {
-  return t.status === "done" && t.resolution !== "deferred";
-}
-
 /**
  * 업무 1건의 진척(0~100).
  * 하위 업무가 있으면 하위 완료율이 이긴다 — 상위의 수동 진척값은 무시한다(규칙 2).
@@ -75,11 +70,6 @@ export function taskProgress(t: ProgressTask): number {
   if (t.resolution === "deferred") return 0;   // 완료 상태여도 미완료로 센다
   if (t.status === "done") return 100;
   return Math.max(0, Math.min(100, t.progress ?? 0));
-}
-
-/** 이 업무의 진척이 하위 업무로 계산되고 있는가 — 상세 화면 안내 문구용. */
-export function isRolledUpFromChildren(t: ProgressTask): boolean {
-  return (t.childCounted ?? t.childCount ?? 0) > 0;
 }
 
 /**
@@ -93,35 +83,13 @@ export function aggregateTasks(tasks: (ProgressTask & { workType?: string | null
   return Math.round(sum / counted.length);
 }
 
-/** 집계 대상 건수 — "3/7" 같은 라벨용. 분모는 항상 aggregateTasks 와 같아야 한다. */
-export function countTasks(tasks: (ProgressTask & { workType?: string | null })[]): {
-  counted: number; done: number; excluded: number;
-} {
-  const counted = tasks.filter(isCountable);
-  return {
-    counted: counted.length,
-    done: counted.filter(isDone).length,
-    excluded: tasks.length - counted.length,
-  };
-}
-
 // aggregateGoal(프로젝트 가중 평균)은 MD-P-2026-030 §A3 에서 없앴다.
 // 프로젝트가 계산 단위였을 때만 필요한 함수였고, 남겨 두면 "계산기는 하나"가 다시 깨진다.
 // 목표 집계는 goalSubtreeTaskInput() → aggregateTasks() 한 경로뿐이다.
 
-/** 상위 목표 = 하위 목표들의 평균. 전부 null 이면 null. */
-export function rollupGoals(children: (number | null)[]): number | null {
-  const vals = children.filter((v): v is number => v !== null);
-  if (vals.length === 0) return null;
-  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-}
-
 // ── 목표 상태 판정 (MD-P-2026-024 §3 — lib/goals.ts 에서 흡수) ──────
 
 export type GoalStatus = "ontrack" | "risk" | "wait" | "done";
-export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
-  ontrack: "온트랙", risk: "리스크", wait: "대기", done: "완료",
-};
 
 /** 기간 경과율 0~1. 종료일 포함. */
 export function elapsedRatio(periodStart: string, periodEnd: string, today: string): number {
@@ -151,18 +119,6 @@ export function judgeGoalStatus(
   if (progress === 0) return "risk";
   const elapsed = elapsedRatio(periodStart, periodEnd, today) * 100;
   return progress - elapsed <= -15 ? "risk" : "ontrack";
-}
-
-/**
- * 수동 상태가 있으면 그것, 없으면 판정값.
- * 이 조합이 6곳에 그대로 복사돼 있었다 — 여기 하나로 모은다.
- */
-export function effectiveGoalStatus(
-  row: { status_manual?: string | null; period_start: string; period_end: string },
-  progress: number | null,
-  today: string
-): GoalStatus | null {
-  return (row.status_manual as GoalStatus | null) ?? judgeGoalStatus(progress, row.period_start, row.period_end, today);
 }
 
 // ── SQL 조각 — DB에서 집계할 때도 같은 정의를 쓴다 ──────────────────
@@ -203,11 +159,6 @@ export const projectProgressSql = (projectIdExpr: string) => `
     WHERE t.project_id = ${projectIdExpr}
       AND t.parent_task_id IS NULL
       AND ${countableSql("t")})`;
-
-/** 프로젝트의 집계 대상 최상위 업무 수 — 목표 가중치·"n건" 라벨용. */
-export const projectCountedSql = (projectIdExpr: string) => `
-  (SELECT count(*) FROM task t
-    WHERE t.project_id = ${projectIdExpr} AND t.parent_task_id IS NULL AND ${countableSql("t")})`;
 
 // ── 목표 연결 판정 — 경로는 하나뿐이다 (MD-P-2026-030 §A·§B) ─────────
 //
@@ -327,24 +278,6 @@ export interface ProgressDisplay {
   lowConfidence: boolean;
 }
 
-export function progressDisplay(progress: number | null, counted?: number): ProgressDisplay {
-  const low = counted !== undefined && isUnderSampled(counted);
-  if (progress === null) {
-    return { drawBar: false, hasValue: false, basis: null, lowConfidence: false };
-  }
-  return {
-    drawBar: counted === undefined || canShowBar(counted),
-    hasValue: true,
-    basis: counted === undefined ? null : basisLabel(counted),
-    lowConfidence: low,
-  };
-}
-
-/** "미집계 하위 3개" — 집계 대상이 0건인 하위 목표 수를 알린다(지시 16). */
-export function uncountedChildrenLabel(n: number): string | null {
-  return n > 0 ? `미집계 하위 ${n}개` : null;
-}
-
 // ── 기간이 끝난 목표의 마감값 (MD-P-2026-024 회신 3 지시 7) ────────────
 //
 // 기간이 지난 목표는 "지금 집계"가 아니라 **끝난 시점의 기록**을 보여준다.
@@ -361,13 +294,6 @@ export interface GoalClosing {
   progress: number | null;
   /** 그 값을 찍은 스냅샷 날짜 (YYYY-MM-DD) */
   date: string | null;
-}
-
-/** "57% · 7/31 마감 기준" / 기록이 없으면 "기간 종료 · 마감 기록 없음". */
-export function closingLabel(c: GoalClosing): string {
-  if (c.progress === null || c.date === null) return "기간 종료 · 마감 기록 없음";
-  const [, m, d] = c.date.split("-");
-  return `${c.progress}% · ${Number(m)}/${Number(d)} 마감 기준`;
 }
 
 /**

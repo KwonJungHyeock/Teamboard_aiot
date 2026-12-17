@@ -51,16 +51,6 @@ export const isAdmin = (subject: AdminSubject): boolean =>
   subject.role === "admin" || subject.adminGrant === true;
 
 /**
- * 「관리자 권한」 배지를 그리는가 — **정체가 아니라 권한을 가리키는 자리다.**
- *
- * role='admin' 인 사람에게는 안 그린다. 이미 이름표가 「관리자」라서
- * 「관리자」+「관리자 권한」이 나란히 뜨면 두 개가 다른 뜻인 줄로 읽힌다.
- * 배지 조건이 화면마다 달라지지 않도록 여기서 한 번만 정한다.
- */
-export const showsAdminGrantBadge = (subject: AdminSubject): boolean =>
-  subject.adminGrant === true && subject.role !== "admin";
-
-/**
  * `isAdmin` 과 **같은 기준**을 SQL 로 쓴 것. 「관리자가 몇 명인가」는 이걸로만 센다.
  *
  * 판정은 TypeScript 에 있고 집계는 SQL 에 있어서 둘이 저절로 같아지지는 않는다.
@@ -318,12 +308,3 @@ export interface ActivityEntry {
   task_id?: number | null;
 }
 
-export const TASK_TYPES: TaskType[] = ["자료조사", "회의록", "내용정리", "반복업무"];
-
-// Notion 속성 허용값 — 폴백 소스는 lib/notion-schema.ts. 기존 import 호환을 위해 재수출.
-export {
-  NOTION_WORK_TYPES,
-  NOTION_WORK_AREAS,
-  NOTION_STATUSES,
-  NOTION_PRIORITIES,
-} from "./notion-schema";

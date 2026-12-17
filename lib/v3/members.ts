@@ -39,11 +39,6 @@ export function activeLeads(rows: readonly MemberRow[]): number {
   return rows.filter((m) => m.isActive && (m.role === "admin" || m.role === "lead")).length;
 }
 
-/** 머리의 두 숫자 (§C-17). **같은 목록에서** 센다 — 「5명 · 활성 5명」. */
-export function headCount(rows: readonly MemberRow[]): { total: number; active: number } {
-  return { total: rows.length, active: rows.filter((m) => m.isActive).length };
-}
-
 /**
  * 이 바꾸기가 **관리자를 0명으로 만드는가.** 서버와 **같은 방식**으로 판정한다.
  *

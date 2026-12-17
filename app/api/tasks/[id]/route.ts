@@ -12,7 +12,6 @@ import { query, queryOne } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { recomputeGoalChain, recomputeGoalsForTask } from "@/lib/goals";
 import { jsonError } from "@/lib/api";
-import { decisionsForTask } from "@/lib/decisions";
 import { notify } from "@/lib/notify";
 import { notify as pushNotify } from "@/lib/push";
 import { visibleTaskSql, isVisibility } from "@/lib/visibility";
@@ -848,8 +847,6 @@ export async function GET(_request: Request, { params }: { params: { id: string 
           : false,
       },
       activity,
-      // 양방향 링크 — 이 업무에 연결된 결정 (MD-P-2026-004 §E)
-      decisions: await decisionsForTask(id),
     });
   } catch (error) {
     return jsonError(error);

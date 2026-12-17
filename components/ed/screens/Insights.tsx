@@ -243,7 +243,6 @@ const Kpi = ({ label, v, how, tone }: { label: string; v: string; how: string; t
 const Step = ({ k, v, note, strong }: { k: string; v: string; note?: string; strong?: boolean }) => (
   <div className={`in-step${strong ? " strong" : ""}`}><span>{k}</span><b>{v}</b>{note && <small>{note}</small>}</div>
 );
-const Op = ({ children }: { children: React.ReactNode }) => <span className="in-op">{children}</span>;
 function PL({ label, v, max, tone }: { label: string; v: number; max: number; tone: "good" | "bad" }) {
   return <div className={`in-plr ${tone}`}><span>{label}</span><i><b style={{ width: `${(v / max) * 100}%` }} /></i><em>{wonS(v)}</em></div>;
 }

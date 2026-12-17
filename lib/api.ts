@@ -1,7 +1,6 @@
 import { ClaudeGuardError } from "./claude-guard";
 import { NextResponse } from "next/server";
 import { AuthError } from "./auth";
-import { UnknownPropertyTypeError } from "./notion-schema";
 import { AREA_PROJECT_MISMATCH } from "./area-project";
 
 export function jsonError(error: unknown): NextResponse {
@@ -11,10 +10,6 @@ export function jsonError(error: unknown): NextResponse {
   }
   if (error instanceof AuthError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
-  }
-  // Notion 속성 타입 미확정 — 스키마 새로고침 안내 (400)
-  if (error instanceof UnknownPropertyTypeError) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
   }
   // DB 가드가 거부한 요청은 서버 장애가 아니라 잘못된 입력이다 → 409 (MD-P-2026-024 §2).
   // 대상: 업무 구조 트리거(깊이 2단·차단 순환·하위 있는 상위 삭제)가 던지는 예외.

@@ -38,11 +38,6 @@ const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const md = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일(${WD[dow(iso)]})`;
 export const kstDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 
-export function checkMonth(m: unknown): string {
-  const s = String(m ?? "");
-  if (!MONTH.test(s)) throw new MonthlyError("달이 올바르지 않습니다(YYYY-MM).");
-  return s;
-}
 /** 월간(YYYY-MM) 또는 주간(WYYYY-MM-DD, 월요일) */
 export function checkPeriod(p: unknown): string {
   const s = String(p ?? "");

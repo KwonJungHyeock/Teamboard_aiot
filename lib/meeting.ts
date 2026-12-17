@@ -450,17 +450,6 @@ export async function runDailyMeetingCleanup(): Promise<{ ended: number }> {
   return { ended: await endStaleMeetings() };
 }
 
-/** 관제가 묻는다 — 지금 열린 회의에 들어와 있는 사람과 그 회의 이름 */
-export async function inMeetingNow(): Promise<Map<number, { meetingId: number; title: string }>> {
-  const rows = await query<{ actor_id: number; id: number; title: string }>(
-    `SELECT DISTINCT ON (x.actor_id) x.actor_id, m.id, m.title
-       FROM meeting_attendee x JOIN meeting m ON m.id = x.meeting_id AND m.status = 'live' AND m.is_active
-      WHERE x.last_seen_at > now() - interval '60 seconds'
-      ORDER BY x.actor_id, x.last_seen_at DESC`
-  );
-  return new Map(rows.map((r) => [r.actor_id, { meetingId: r.id, title: r.title }]));
-}
-
 export interface FoundDecision {
   itemId: number; body: string; votes: number; decidedAt: string;
   meetingId: number; meetingTitle: string; meetingAt: string; by: string;
@@ -497,7 +486,6 @@ export async function findDecisions(rawQ: unknown, limit = 50): Promise<FoundDec
     meetingId: r.meeting_id, meetingTitle: r.title, meetingAt: r.started_at, by: r.who,
   }));
 }
-
 
 // ── 채팅 · 파일 · 리액션 (0044 · 2026-10 리디자인) ──────────────────
 //

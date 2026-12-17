@@ -4,7 +4,7 @@
 // 소급 추정은 금지(MD-P-2026-010 §E)이므로 지금부터 매일 적립한다. 미루면 빈 구간만 늘어난다.
 //
 // 저장값은 lib/goals.ts의 집계 결과를 그대로 옮긴다 — 여기서 다시 계산하지 않는다(§제약).
-import { query, queryOne } from "./db";
+import { query } from "./db";
 import { judgeGoalStatus, kstTodayForGoals, type GoalStatus } from "./goals";
 
 export type SnapshotSource = "auto" | "manual";
@@ -112,53 +112,9 @@ export async function notifySnapshotFailure(message: string): Promise<void> {
   }
 }
 
-/**
- * 오늘자 스냅샷이 있는지 보장한다 (§C).
- * Vercel에는 "배포 직후 1회" 훅이 없어서, 배포 후 첫 목표·리포트 접근 때 한 번 채운다.
- * upsert라 여러 인스턴스가 동시에 들어와도 안전하고, 프로세스당 1회만 확인한다.
- */
-let ensuredFor: string | null = null;
-export async function ensureTodaySnapshot(): Promise<void> {
-  const today = kstTodayForGoals();
-  if (ensuredFor === today) return;
-  ensuredFor = today;
-  const existing = await queryOne<{ n: string }>(
-    `SELECT count(*) AS n FROM goal_snapshot WHERE snapshot_date = $1::date`, [today]
-  );
-  if (Number(existing?.n ?? 0) > 0) return;
-  try {
-    const r = await captureGoalSnapshots("auto", today);
-    await logSnapshotRun({ date: r.date, source: "auto", ok: true, goalCount: r.goalCount, durationMs: r.durationMs });
-  } catch (e) {
-    ensuredFor = null; // 실패하면 다음 요청에서 다시 시도한다
-    await logSnapshotRun({
-      date: today, source: "auto", ok: false, goalCount: 0, durationMs: 0,
-      error: e instanceof Error ? e.message : "알 수 없는 오류",
-    });
-  }
-}
-
 // ─────────────────────────────────────────────────────────────
 // 조회 — 리포트·차트가 쓰는 읽기 경로 (§E)
 // ─────────────────────────────────────────────────────────────
-
-/** 그 달의 "마지막" 스냅샷. 없으면 null → 화면은 "기록 없음". */
-export async function monthEndSnapshot(goalId: number, ym: string): Promise<{
-  date: string; progress: number | null; status: GoalStatus | null;
-} | null> {
-  const r = await queryOne<{ snapshot_date: string; progress: string | null; status: GoalStatus | null }>(
-    `SELECT snapshot_date::text, progress::text, status FROM goal_snapshot
-      WHERE goal_id = $1 AND to_char(snapshot_date, 'YYYY-MM') = $2
-      ORDER BY snapshot_date DESC LIMIT 1`,
-    [goalId, ym]
-  );
-  if (!r) return null;
-  return {
-    date: r.snapshot_date,
-    progress: r.progress === null ? null : Math.round(Number(r.progress)),
-    status: r.status,
-  };
-}
 
 export interface TrendPoint { ym: string; date: string; progress: number | null }
 

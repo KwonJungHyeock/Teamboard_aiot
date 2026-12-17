@@ -67,12 +67,11 @@
 .ed-page.lin :is(.pf-hbar, .pf-funnel > div, .cx-brow) > i { height: 6px; background: color-mix(in srgb, var(--ink2) 8%, transparent); }
 .ed-page.lin :is(.pf-hbar, .pf-funnel > div) > i > b { background: var(--ink2); opacity: .78; }
 .ed-page.lin :is(.pf-hbar, .pf-funnel > div, .cx-brow) > em { font-weight: 600; color: var(--ink2); }
-.ed-page.lin .pf-hbar.in-aws i b { background: var(--amber); opacity: 1; }
-.ed-page.lin .pf-hbar.in-other i b { background: var(--lw-head); opacity: 1; }
+
 .ed-page.lin .cx-split .bar { height: 10px; }
 
 /* 위젯 안의 작은 상자는 걷고 선으로 */
-.ed-page.lin :is(.in-step, .in-anom, .dc-later > div, .pf-chips > span) { background: transparent; box-shadow: none; border-radius: 0; }
+
 .ed-page.lin .in-steps { gap: 0; }
 .ed-page.lin .in-step { padding: 4px 20px 4px 0; min-width: 0; }
 .ed-page.lin .in-step + .in-step { padding-left: 20px; border-left: 1px solid var(--lw-line); }
@@ -86,7 +85,7 @@
 .ed-page.lin .pf-chips > span { padding: 0; }
 
 /* 경고 · 안내 줄 */
-.ed-page.lin .pf-stale { padding: 12px 16px; border-radius: 10px; background: var(--lw-bg); border: 1px solid var(--lw-line); border-left: 3px solid var(--amber); font-weight: 600; }
+.ed-page.lin .pf-stale { padding: 12px 16px; border-radius: 10px; background: color-mix(in srgb, var(--amber) 12%, var(--lw-bg)); font-weight: 600; }
 .ru { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ru.big { display: flex; padding: 16px 18px; background: var(--lw-bg); border: 1px solid var(--lw-line); border-left: 3px solid var(--accent); border-radius: 10px; font-size: 13.5px; color: var(--sub); }
 .ru.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
@@ -156,10 +155,6 @@ a.lw.link:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-lin
 .lw-dot.good, .lw-dot.win, .lw-dot.ahead { background: var(--green); }
 .lw-dot.mid, .lw-dot.behind { background: var(--amber); }
 .lw-dot.bad { background: var(--red); }
-.lw-lines { display: flex; flex-direction: column; }
-.lw-lines p { margin: 0; display: flex; gap: 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--lw-line); font-size: 14.5px; line-height: 1.55; }
-.lw-lines p:first-child { border-top: 0; padding-top: 0; }
-.lw-lines .lw-dot { transform: translateY(-1px); }
 
 /* 그래프 위 작은 탭 */
 .lw-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: color-mix(in srgb, var(--ink2) 5%, transparent); }

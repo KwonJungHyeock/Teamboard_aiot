@@ -35,51 +35,6 @@ export interface ProjectPick {
 }
 
 /**
- * 그 영역에서 고를 수 있는 프로젝트. **영역을 안 골랐으면 빈 목록이다.**
- *
- * 영역 없이 전부 내놓으면 「고르고 나서 영역을 고르면 안 맞는 조합」이 만들어진다.
- * 순서는 받은 순서를 지킨다 — 여기서 다시 정렬하면 화면마다 순서가 달라진다.
- */
-export function projectsForArea(projects: readonly ProjectPick[], areaId: number | null): ProjectPick[] {
-  if (areaId === null) return [];
-  return projects.filter((p) => p.areaId === areaId);
-}
-
-/**
- * 이 조합이 맞는가. `projectId` 가 없으면 **맞는 것이다** — 프로젝트 없는 업무는
- * 정상이다(`task.project_id` 는 NULL 을 받는다).
- *
- * 모르는 프로젝트 번호는 **안 맞는 것으로 본다.** 목록에 없는 번호를 통과시키면
- * 트리거까지 내려가서 500 이 된다.
- */
-export function fits(
-  projects: readonly ProjectPick[], areaId: number | null, projectId: number | null,
-): boolean {
-  if (projectId === null) return true;
-  if (areaId === null) return false;
-  const p = projects.find((x) => x.id === projectId);
-  return p !== undefined && p.areaId === areaId;
-}
-
-/**
- * 영역을 바꿨을 때 프로젝트를 비워야 하는가 (§E-43).
- *
- * 비울 때는 **한 줄 안내**를 함께 낸다 — 조용히 비우면 사람은 자기가 고른 것이
- * 저장됐다고 믿고, 나중에 프로젝트 없는 업무를 보고서야 안다.
- */
-export function clearsProject(
-  projects: readonly ProjectPick[], nextAreaId: number | null, projectId: number | null,
-): boolean {
-  return projectId !== null && !fits(projects, nextAreaId, projectId);
-}
-
-/** 비웠다고 알리는 한 줄. **무엇이 왜 비었는지**를 적는다. */
-export const PROJECT_CLEARED = "영역을 바꿨으니 프로젝트를 다시 고르세요. 앞의 프로젝트는 그 영역의 것이 아닙니다.";
-
-/** 영역을 안 골랐을 때 프로젝트 자리에 서는 한 줄. */
-export const PICK_AREA_FIRST = "영역을 먼저 고르면 그 영역의 프로젝트가 나옵니다.";
-
-/**
  * 서버가 거절할 때의 문구 (§E-44). **061 §A-2 의 문장 그대로다.**
  *
  * ── 067 에서 고친 자리 ────────────────────────────────────────

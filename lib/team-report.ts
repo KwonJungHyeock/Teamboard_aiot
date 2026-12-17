@@ -14,13 +14,11 @@
 // 확정한 보고는 이 값들을 snapshot 에 굳히고, 그 뒤로는 굳은 값을 보여 준다.
 import { kpiRate } from "./goals";
 import { query, queryOne } from "./db";
-import { kstToday } from "./home";
 import { listSubmitted } from "./monthly";
 
 export type ReportKind = "month" | "quarter" | "year";
 export type Part = "platform" | "rnd" | "etc";
 export const PARTS: Part[] = ["platform", "rnd", "etc"];
-export const PART_LABEL: Record<Part, string> = { platform: "플랫폼", rnd: "R&D", etc: "기타" };
 export const KIND_LABEL: Record<ReportKind, string> = { month: "월간", quarter: "분기", year: "연간" };
 export const PART_ORDER_KEY = "report_part_order";
 
@@ -234,8 +232,6 @@ export async function unfinishedSubs(kind: ReportKind, start: string): Promise<s
   }
   return out;
 }
-
-export const todayKst = kstToday;
 
 /** 보고 항목이 가리키는 업무의 지금 값 — 팀 공개만(그사이 개인으로 바뀐 업무는 빠진다) */
 export async function tasksByIds(ids: number[]): Promise<Map<number, RTask>> {
