@@ -1,6 +1,6 @@
 "use client";
 
-// 고객 분석 (/v3/an/in · run · content · money) — 유입 → 수업 → 콘텐츠 → 비용·매출.
+// 인사이트 분석 (/v3/an/in · run · content · money) — 유입 → 수업 → 콘텐츠 → 비용·매출.
 //   맨 위 흐름 띠에서 네 구간을 한눈에, 아래는 고른 구간 하나만: 결론 한 문장 → 숫자 → 그림.
 //   계산은 lib/platform-analysis.ts, 그리기 조각은 components/ed/an-kit.tsx.
 import Link from "next/link";
@@ -40,9 +40,9 @@ export default function AnalysisScreen({ stage }: { stage: StageKey }) {
       setWeb(f ? { v7: f.v7?.visitors ?? null, p7: f.p7?.visitors ?? null, refs: f.refs ?? [] } : null);
     }).catch(() => setWeb(null));
   }, []);
-  if (err) return <div className="ed-page pf in lin"><h1 className="ed-h1">고객 분석</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf in lin"><h1 className="ed-h1">고객 분석</h1><div className="ed-empty">불러오는 중</div></div>;
-  if (!raw.latest) return <div className="ed-page pf in lin"><h1 className="ed-h1">고객 분석</h1><div className="ed-empty">수집기 숫자가 아직 없어요</div></div>;
+  if (err) return <div className="ed-page pf in lin"><h1 className="ed-h1">인사이트 분석</h1><div className="ed-err">{err}</div></div>;
+  if (!raw || !ins) return <div className="ed-page pf in lin"><h1 className="ed-h1">인사이트 분석</h1><div className="ed-empty">불러오는 중</div></div>;
+  if (!raw.latest) return <div className="ed-page pf in lin"><h1 className="ed-h1">인사이트 분석</h1><div className="ed-empty">수집기 숫자가 아직 없어요</div></div>;
   return <AnalysisView stage={stage} raw={raw} ins={ins} web={web} />;
 }
 
@@ -74,7 +74,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
 
   return (
     <div className="ed-page pf in lin an-page">
-      <h1 className="ed-h1">고객 분석</h1>
+      <h1 className="ed-h1">인사이트 분석</h1>
       <StageStrip current={stage} values={strip} onGo={go} />
 
       {stage === "run" && <>

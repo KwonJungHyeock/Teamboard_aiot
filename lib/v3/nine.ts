@@ -17,7 +17,7 @@ const tab = (label: string, path: string, extra: Partial<MenuTab> = {}): MenuTab
   ({ label, href: p(path), match: [p(path.split("/")[0])], ...extra });
 
 /**
- * 상단 메뉴 여섯 — 홈 · 업무 · 회의 · 보고 · 문서 · 고객.
+ * 상단 메뉴 여섯 — 홈 · 업무 · 회의 · 보고 · 문서 · 인사이트(옛 「고객」, 2026-12-17).
  * 2026-12 점검: 「더보기」를 없애고 업무일지 · 내 월간 보고를 「보고」 탭으로 합쳤다(7 → 6).
  * 탭 이름이 곧 화면 이름이다 — 화면 제목 · 권한 안내 · 앱 설치 설명이 이 낱말을 쓴다.
  */
@@ -52,14 +52,14 @@ export const MENU: MenuItem[] = [
   },
   // 문서 — 노션처럼 쓰는 페이지 · 데이터베이스 표(2026-12-15)
   { label: "문서", href: p("docs"), match: [p("docs")] },
-  // 고객 — 요약 · 분석(①유입 · ②수업 · ③콘텐츠 · ④비용·매출) · 회원 · 고객상담
+  // 인사이트(옛 고객, 2026-12-17) — 요약 · 분석(①유입 · ②수업 · ③콘텐츠 · ④비용·매출) · 회원 정보 · 고객상담
   {
-    label: "고객", href: p("pulse"), match: [],
+    label: "인사이트", href: p("pulse"), match: [],
     tabs: [
       tab("요약", "pulse"),
       // 분석 — 유입 · 수업 · 콘텐츠 · 비용·매출 네 구간은 화면 맨 위 단계 줄로 옮긴다(2026-12-17 탭 넷 → 하나). 자세한 비용(insights)도 여기
       tab("분석", "an/in", { match: [p("an"), p("insights")] }),
-      tab("회원", "platform"),
+      tab("회원 정보", "platform"),
       tab("고객상담", "consult"),
     ],
   },

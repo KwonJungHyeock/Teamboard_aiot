@@ -1,4 +1,4 @@
-// 요약 (2026-12-15) — 고객 메뉴 첫 화면. 오늘의 팀 미션 · 월 목표 · 결론 3줄 · 오늘 연락할 회원
+// 요약 (2026-12-15) — 인사이트 메뉴 첫 화면. 오늘의 팀 미션 · 월 목표 · 결론 3줄 · 오늘 연락할 회원
 import { redirect } from "next/navigation";
 import { getLiveSession } from "@/lib/auth";
 import Pulse from "@/components/ed/screens/Pulse";

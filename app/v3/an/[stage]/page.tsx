@@ -1,4 +1,4 @@
-// 고객 분석 — 유입 · 수업 · 콘텐츠 · 비용·매출 (2026-12-16). 핵심 지표: 이번 주 수업 연 선생님
+// 인사이트 분석 — 유입 · 수업 · 콘텐츠 · 비용·매출 (2026-12-16). 핵심 지표: 이번 주 수업 연 선생님
 import { notFound, redirect } from "next/navigation";
 import { getLiveSession } from "@/lib/auth";
 import AnalysisScreen from "@/components/ed/screens/Analysis";

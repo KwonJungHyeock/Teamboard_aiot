@@ -1,6 +1,6 @@
 "use client";
 
-// 회원 단가 · 가격 분석 (고객 › 비용 · 매출 화면 아래, 2026-12-17 합침. 옛 /v3/unit 은 그리로 보낸다) — 회원 1명이 한 달에 쓰게 하는 비용 · 트래픽 · 콘텐츠 소비, 가입 유형별 차이,
+// 회원 단가 · 가격 분석 (인사이트 › 분석 › 비용 · 매출 화면 아래, 2026-12-17 합침. 옛 /v3/unit 은 그리로 보낸다) — 회원 1명이 한 달에 쓰게 하는 비용 · 트래픽 · 콘텐츠 소비, 가입 유형별 차이,
 // 지금 가격의 마진 · 손익분기, 「회원이 이만큼이면?」 시나리오. 계산: lib/platform-calc.ts + lib/platform-unit.ts
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { compute, type CalcInput, type CostData, type Settings, type WebProj } from "@/lib/platform-calc";

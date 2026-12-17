@@ -12,37 +12,28 @@
 .ed-page.lin > * { flex-shrink: 0; }
 
 /* ── 위젯: 흰 바탕 · 가는 테두리 · 큰 제목 ───────────────────────── */
-.ed-page.lin :is(.pf-card, .pf-empty, .pv-chart, .cx-gauge, .pf-tile, .in-kpi), .ed-page.lin > .pf-table, .ed-page.lin .pf-webt, .ed-page.lin .cs-list {
+.ed-page.lin :is(.pf-card, .pf-empty, .cx-gauge, .in-kpi), .ed-page.lin > .pf-table, .ed-page.lin .pf-webt, .ed-page.lin .cs-list {
   background: var(--lw-bg); border: 1px solid var(--lw-line); border-radius: 14px; box-shadow: none; color: var(--ink2);
 }
-.ed-page.lin :is(.pf-card, .pv-chart) { padding: 24px 26px; gap: 16px; }
-.ed-page.lin :is(.pf-card, .pv-chart) h2 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; color: var(--ink2); }
-.ed-page.lin :is(.pf-card, .pv-chart) h2 small { font-size: 13px; font-weight: 500; color: var(--lw-head); letter-spacing: 0; }
+.ed-page.lin .pf-card { padding: 24px 26px; gap: 16px; }
+.ed-page.lin .pf-card h2 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; color: var(--ink2); }
+.ed-page.lin .pf-card h2 small { font-size: 13px; font-weight: 500; color: var(--lw-head); letter-spacing: 0; }
 .ed-page.lin .pf-card h2.mt { margin-top: 10px; }
 .ed-page.lin .pf-grid { gap: 16px; }
 .ed-page.lin .pf-empty { padding: 26px; }
 .ed-page.lin .pf-note { color: var(--lw-head); }
 
 /* 숫자 위젯: 칸마다 하나씩, 숫자는 크고 가늘게 */
-.ed-page.lin :is(.pf-tiles, .in-kpis) { gap: 16px; }
-.ed-page.lin :is(.pf-tile, .in-kpi) { padding: 20px 22px; gap: 8px; font: inherit; text-align: left; transform: none !important; }
-.ed-page.lin :is(.pf-tile, .in-kpi) > span { font-size: 14px; font-weight: 500; color: var(--lw-head); }
-.ed-page.lin :is(.pf-tile, .in-kpi) > b { font-size: 32px; font-weight: 500; letter-spacing: -.035em; line-height: 1.1; color: var(--ink2); }
-.ed-page.lin :is(.pf-tile, .in-kpi) > small { font-size: 12.5px; color: var(--lw-head); }
-.ed-page.lin .pf-tile.warn > b { color: var(--amber); }
+.ed-page.lin .in-kpis { gap: 16px; }
+.ed-page.lin .in-kpi { padding: 20px 22px; gap: 8px; font: inherit; text-align: left; transform: none !important; }
+.ed-page.lin .in-kpi > span { font-size: 14px; font-weight: 500; color: var(--lw-head); }
+.ed-page.lin .in-kpi > b { font-size: 32px; font-weight: 500; letter-spacing: -.035em; line-height: 1.1; color: var(--ink2); }
+.ed-page.lin .in-kpi > small { font-size: 12.5px; color: var(--lw-head); }
 .ed-page.lin .in-kpi.good > b { color: var(--green); } .ed-page.lin .in-kpi.bad > b { color: var(--red); }
-.ed-page.lin :is(.pf-tile.link, a.in-kpi) { cursor: pointer; transition: border-color .15s; }
-.ed-page.lin :is(.pf-tile.link, a.in-kpi):hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-line)); text-decoration: none; }
-.ed-page.lin .pf-tile.on { border-color: var(--ink2); }
-.ed-page.lin .pf-tile.on > span { color: var(--ink2); }
-.ed-page.lin .pv-go { margin-left: 4px; font-style: normal; font-size: 12px; color: var(--lw-head); }
+.ed-page.lin a.in-kpi { cursor: pointer; transition: border-color .15s; }
+.ed-page.lin a.in-kpi:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-line)); text-decoration: none; }
 
 /* 숫자 줄 + 그래프(회원 · 이용 첫머리): 판으로 묶지 않고 위젯 둘로 */
-.ed-page.lin .pf-card.pv-top { padding: 0; gap: 16px; background: none; border: 0; overflow: visible; }
-.ed-page.lin .pv-chart { display: flex; flex-direction: column; min-width: 0; }
-.ed-page.lin .pv-chart-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.ed-page.lin .pv-chart-h h2 { margin: 0; }
-.ed-page.lin .pv-chart-h .ed-btn { margin-left: auto; }
 
 /* 게이지 위젯 */
 .ed-page.lin .in-gauges { gap: 16px; }
@@ -94,16 +85,14 @@
 /* 고객상담 목록 */
 .ed-page.cs.lin .cs-list { padding: 6px 8px; }
 
-@media (max-width: 1100px) { .ed-page.lin .pf-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .ed-page.lin .in-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
-  .ed-page.lin :is(.pf-tiles, .in-kpis, .in-gauges, .pf-grid) { gap: 12px; }
-  .ed-page.lin .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ed-page.lin :is(.pf-card, .pv-chart) { padding: 20px 18px; }
+  .ed-page.lin :is(.in-kpis, .in-gauges, .pf-grid) { gap: 12px; }
+  .ed-page.lin .pf-card { padding: 20px 18px; }
   .ed-page.lin .pf-card .pf-table, .ed-page.lin .in-anoms { margin: 0 -18px; }
   .ed-page.lin .pf-tr, .ed-page.lin .in-anom { padding-left: 18px; padding-right: 18px; }
-  .ed-page.lin :is(.pf-tile, .in-kpi) { padding: 16px; }
-  .ed-page.lin :is(.pf-tile, .in-kpi) > b { font-size: 24px; }
+  .ed-page.lin .in-kpi { padding: 16px; }
+  .ed-page.lin .in-kpi > b { font-size: 24px; }
   .ed-page.lin .in-step + .in-step { border-left: 0; padding-left: 0; }
 }
 
@@ -208,16 +197,16 @@ a.lw.link:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-lin
 /* ── 세부 효과 ──────────────────────────────────────────────────── */
 /* 위젯이 살짝 떠오르며 나타난다 (지연 · fill-mode 없이) */
 @media (prefers-reduced-motion: no-preference) {
-  .ed-page.lin :is(.lw, .pf-card, .pf-tile, .in-kpi, .cx-gauge, .pv-chart) { animation: lw-in .5s cubic-bezier(.22, 1, .36, 1); }
-  .ed-page.lin .pf-card.pv-top, .ed-page.lin .pf-card .in-kpi { animation: none; }
+  .ed-page.lin :is(.lw, .pf-card, .in-kpi, .cx-gauge) { animation: lw-in .5s cubic-bezier(.22, 1, .36, 1); }
+  .ed-page.lin .pf-card .in-kpi { animation: none; }
 }
 @keyframes lw-in { from { opacity: 0; transform: translateY(8px); } }
 
 /* 위젯 위에 올리면 살짝 뜬다 */
-.ed-page.lin :is(.lw, .pf-card:not(.pv-top), .pf-tile, .in-kpi, .cx-gauge, .pv-chart) { transition: border-color .2s, box-shadow .25s; }
-.ed-page.lin :is(.lw, .pf-card:not(.pv-top), .pf-tile, .in-kpi, .cx-gauge, .pv-chart):hover { box-shadow: 0 1px 2px rgba(20, 20, 30, .04), 0 12px 28px -18px rgba(20, 20, 30, .28); }
+.ed-page.lin :is(.lw, .pf-card, .in-kpi, .cx-gauge) { transition: border-color .2s, box-shadow .25s; }
+.ed-page.lin :is(.lw, .pf-card, .in-kpi, .cx-gauge):hover { box-shadow: 0 1px 2px rgba(20, 20, 30, .04), 0 12px 28px -18px rgba(20, 20, 30, .28); }
 .ed-page.lin .pf-card .in-kpi:hover { box-shadow: none; }
-:root[data-theme="dark"] .ed-page.lin :is(.lw, .pf-card, .pf-tile, .in-kpi, .cx-gauge, .pv-chart):hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink2) 10%, transparent); }
+:root[data-theme="dark"] .ed-page.lin :is(.lw, .pf-card, .in-kpi, .cx-gauge):hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink2) 10%, transparent); }
 
 /* 숫자 위젯 아래 작은 추이선 */
 .lw.stat .cx-spark { margin-top: auto; height: 30px; opacity: .9; }
@@ -238,12 +227,11 @@ a.lw.link:hover { border-color: color-mix(in srgb, var(--ink2) 35%, var(--lw-lin
 .ed-page.lin .cx-gauge.none { --g: var(--lw-head); }
 
 /* 키보드 초점 */
-.ed-page.lin :is(.pf-tile, a.lw, .lw-tabs button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ed-page.lin :is(.pf-num, a.lw, .lw-tabs button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* §G 2026-12-16 — 숫자 줄(pf-tiles · in-kpis)은 상자 없이: 큰 숫자 + 작은 이름, 고른 것은 이름에 밑줄 */
-.ed-page.lin :is(.pf-tile, .in-kpi) { background: none; border: 0; border-radius: 8px; box-shadow: none; padding: 6px 8px 6px 0; }
-.ed-page.lin :is(.pf-tiles, .in-kpis) { gap: 12px 28px; }
-.ed-page.lin :is(.pf-tile.link, a.in-kpi):hover { background: color-mix(in srgb, var(--ink2) 4%, transparent); }
-.ed-page.lin .pf-tile.on > span { color: var(--ink2); text-decoration: underline 2px; text-underline-offset: 4px; }
-@media (max-width: 640px) { .ed-page.lin :is(.pf-tile, .in-kpi) { padding: 4px 0; } }
+/* §G 2026-12-16 — 숫자 줄(in-kpis · 회원 정보 pf-nums)은 상자 없이: 큰 숫자 + 작은 이름, 고른 것은 이름에 밑줄 */
+.ed-page.lin .in-kpi { background: none; border: 0; border-radius: 8px; box-shadow: none; padding: 6px 8px 6px 0; }
+.ed-page.lin .in-kpis { gap: 12px 28px; }
+.ed-page.lin a.in-kpi:hover { background: color-mix(in srgb, var(--ink2) 4%, transparent); }
+@media (max-width: 640px) { .ed-page.lin .in-kpi { padding: 4px 0; } }
 .ed-page.lin .in-gauges > .cx-gauge { background: none; border: 0; box-shadow: none; }

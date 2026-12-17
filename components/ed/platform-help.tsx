@@ -1,6 +1,6 @@
 "use client";
 
-// 「?」 용어 · 출처 — 고객 메뉴 화면 어디서나 연다. 수집 2차 항목은 접어 둔다(실제 데이터와 섞이지 않게).
+// 「?」 용어 · 출처 — 인사이트 메뉴 화면 어디서나 연다. 수집 2차 항목은 접어 둔다(실제 데이터와 섞이지 않게).
 import { useState } from "react";
 import { GLOSS } from "@/lib/platform-glossary";
 import { Modal } from "./ui";

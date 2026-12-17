@@ -226,7 +226,7 @@ export default function Insights() {
         </section>
         </>)}
       </div>
-      <p className="pf-note">내부 계정(회원 · 이용에서 정한 우리 팀 · 테스트)은 모든 계산에서 뺍니다. 돈은 원 기준이고 Vercel 은 설정 환율로 바꿉니다.</p>
+      <p className="pf-note">내부 계정(설정 › 고객 데이터에서 정한 우리 팀 · 테스트)은 모든 계산에서 뺍니다. 돈은 원 기준이고 Vercel 은 설정 환율로 바꿉니다.</p>
       {setOpen && raw && <SettingsModal ins={ins} raw={raw} web={web} onClose={() => setSetOpen(false)} onRefresh={() => void load(true)} busy={busy}
         onSaved={(s, reload) => { setIns({ ...ins, settings: s }); show("저장했습니다 — 다시 계산했습니다"); if (reload) void load(); }} />}
       {toast}
