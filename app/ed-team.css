@@ -1,8 +1,7 @@
-/* 팀 소개 v3 (2026-12-17 — 표지 · 사람 판 · 함께). 상자 · 색 띠 · 카드 줄 없음 (CLAUDE.md 화면 디자인)
-   ① 표지: 슬로건이 주인공, 숫자 셋은 오른쪽에 세로로 — 얇은 선으로만 나눔
+/* 팀 소개 v3 (2026-12-17 — 표지 · 사람 판). 상자 · 색 띠 · 카드 줄 없음 (CLAUDE.md 화면 디자인)
+   ① 표지: 슬로건이 주인공
    ② 사람 판: 세로로 긴 판이 나란히, 하나가 펼쳐진다(flex-grow). 판 자체가 그림 — 사진 또는 사람 색 + 큰 이니셜
-   ③ 함께: 별자리 + 쌓인 길, 쌓인 게 없으면 숨김
-   움직임: 판 펼치기 · 글 떠오르기 · 선 그리기 — 모두 한 번(backwards), 무한 반복 없음 */
+   움직임: 판 펼치기 · 글 떠오르기 — 모두 한 번(backwards), 무한 반복 없음 */
 .tm-page { max-width: none; gap: 44px; overflow: visible; }
 .tm-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tm-h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; font-weight: 700; color: var(--faint); letter-spacing: .02em; }
@@ -11,17 +10,12 @@
 .tm-edit:hover { color: var(--accent); }
 
 /* ① 표지 */
-.tm-cover { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px 56px; padding: 28px 0 8px; }
+.tm-cover { padding: 28px 0 8px; }
 .tm-lead { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .tm-slogan { margin: 0; font-size: clamp(52px, 8.4vw, 128px); font-weight: 850; letter-spacing: -.055em; line-height: .92; color: var(--ink); text-wrap: balance; animation: tmRise .8s var(--ease) backwards; }
 .tm-slogan em { font-style: normal; color: transparent; background: linear-gradient(100deg, var(--accent), color-mix(in oklch, var(--accent) 50%, var(--green))); -webkit-background-clip: text; background-clip: text; }
 .tm-line { margin: 0; font-size: clamp(17px, 1.7vw, 22px); font-weight: 600; letter-spacing: -.015em; color: var(--sub); animation: tmRise .8s var(--ease) .12s backwards; }
 .tm-lead > .tm-edit { align-self: flex-start; }
-.tm-nums { display: flex; flex-direction: column; margin: 0; min-width: 168px; animation: tmRise .8s var(--ease) .2s backwards; }
-.tm-nums div { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; padding: 10px 0; border-top: 1px solid var(--line); }
-.tm-nums div:last-child { border-bottom: 1px solid var(--line); }
-.tm-nums dt { font-size: 12px; font-weight: 600; color: var(--faint); }
-.tm-nums dd { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--ink); }
 
 /* ② 사람 판 */
 .tm-ph { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
@@ -64,58 +58,12 @@
 .tm-now > span { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: rgba(255, 255, 255, .7); }
 .tm-now a { display: block; min-width: 0; font-size: 14px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-now a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.tm-pf { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .22); font-size: 12px; color: rgba(255, 255, 255, .75); }
-.tm-pf > span { display: inline-flex; align-items: flex-end; gap: 6px; }
-.tm-pf b { font-size: 26px; font-weight: 800; letter-spacing: -.03em; line-height: .9; color: #fff; }
-.tm-pf .bars { display: inline-flex; align-items: flex-end; gap: 2px; width: 72px; height: 24px; }
-.tm-pf .bars i { flex: 1; border-radius: 2px 2px 0 0; background: rgba(255, 255, 255, .8); }
-.tm-go { margin-left: auto; font-size: 13px; font-weight: 700; color: #fff; }
+.tm-go { align-self: flex-start; margin-top: 12px; font-size: 13px; font-weight: 700; color: #fff; }
 .tm-go:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tm-cedit { position: absolute; top: 18px; right: 18px; border: 0; padding: 6px 12px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 650; color: #fff; background: rgba(8, 12, 24, .3); backdrop-filter: blur(6px); cursor: pointer; opacity: 0; transition: opacity .2s; }
 .tm-pan.on:hover .tm-cedit, .tm-cedit:focus-visible, .tm-cedit.ask { opacity: 1; }
 .tm-editbox { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
 
-/* ③ 함께 — 별자리 · 쌓인 길 */
-.tm-ties { display: grid; grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); align-items: center; gap: 24px 56px; padding-top: 32px; border-top: 1px solid var(--line); }
-.tm-tside { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-
-.tm-grow { margin: 6px 0 0; }
-.tm-grow figcaption { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; font-size: 12px; color: var(--faint); }
-.tm-grow figcaption b { font-weight: 600; }
-.tm-grow figcaption span { font-weight: 700; color: var(--accent); }
-.tm-grow svg { display: block; width: 100%; height: auto; overflow: visible; }
-.tm-base { stroke: var(--line); stroke-width: 1; }
-.tm-curve { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: tmDraw 1.4s var(--ease) .2s backwards; }
-.tm-area { animation: tmFade 1s ease .6s backwards; }
-.tm-wk rect { fill: transparent; }
-.tm-wk circle { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; opacity: 0; transition: opacity .15s; }
-.tm-wk circle.now { fill: var(--accent); opacity: 1; }
-.tm-wk:hover circle { opacity: 1; }
-.tm-wk:hover rect { fill: color-mix(in oklch, var(--accent) 6%, transparent); }
-.tm-axl { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 11px; color: var(--faint); }
-.tm-axl em { font-style: normal; }
-
-/* ② 별자리 */
-.tm-sky { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
-.tm-sky svg { width: 100%; max-width: 460px; height: auto; overflow: visible; }
-.tm-sky figcaption { font-size: 11px; color: var(--faint); }
-.tm-orbit { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 5; }
-.tm-orbit.in { stroke-dasharray: none; fill: color-mix(in oklch, var(--accent) 7%, var(--bg, var(--surface))); stroke: color-mix(in oklch, var(--accent) 22%, transparent); }
-.tm-link { fill: none; stroke: var(--lc, color-mix(in oklch, var(--accent) 60%, var(--faint))); stroke-linecap: round; opacity: .38; stroke-dasharray: 1; stroke-dashoffset: 0; transition: opacity .2s, stroke .2s; animation: tmDraw 1s var(--ease) var(--d, .3s) backwards; }
-.tm-link.on { opacity: .95; }
-.tm-link.dim { opacity: .08; }
-.tm-core { font-size: 44px; font-weight: 800; letter-spacing: -.03em; fill: var(--ink); }
-.tm-core.z { fill: var(--faint); opacity: .6; }
-.tm-core-l { font-size: 12px; fill: var(--faint); }
-.tm-node { cursor: pointer; outline: none; transition: opacity .2s; }
-.tm-node.dim { opacity: .3; }
-.tm-dot { animation: tmPop .55s cubic-bezier(.3, 1.4, .5, 1) var(--d, .1s) backwards; }
-.tm-node .halo { fill: var(--pc); opacity: .14; transition: opacity .2s; }
-.tm-node .body { fill: var(--pc); stroke: var(--surface); stroke-width: 3; }
-.tm-node .ini { font-size: 14px; font-weight: 700; fill: #fff; pointer-events: none; }
-.tm-node .nm { font-size: 13px; font-weight: 650; fill: var(--sub); }
-.tm-node.hot .halo, .tm-node:focus-visible .halo { opacity: .32; }
-.tm-node.hot .nm, .tm-node:focus-visible .nm { fill: var(--ink); }
 
 /* 사람 정하기 — 왼쪽 순서 목록(선으로 나눔), 오른쪽 붙여넣기 */
 .tm-setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 28px; padding: 4px 0 26px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
@@ -168,15 +116,6 @@
 .tm-skel { height: 320px; border-radius: 12px; background: var(--panel2); opacity: .5; }
 
 @keyframes tmRise { from { opacity: 0; transform: translateY(12px); } }
-@keyframes tmDraw { from { stroke-dashoffset: 1; } }
-@keyframes tmFade { from { opacity: 0; } }
-@keyframes tmPop { from { opacity: 0; transform: scale(.3); } }
 @media (prefers-reduced-motion: reduce) {
   .tm-page *, .tm-page *::before { animation: none !important; transition: none !important; }
-}
-@media (max-width: 1100px) {
-  .tm-cover { grid-template-columns: minmax(0, 1fr); }
-  .tm-nums { flex-direction: row; gap: 0 28px; }
-  .tm-nums div { flex-direction: column-reverse; align-items: flex-start; gap: 4px; border: 0 !important; padding: 0; }
-  .tm-ties { grid-template-columns: minmax(0, 1fr); }
 }

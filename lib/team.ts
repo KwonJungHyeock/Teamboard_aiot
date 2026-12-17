@@ -3,7 +3,7 @@
 //   team_intro    — { slogan, line }            팀장 · 관리자만 고친다
 //   team_profiles — { [actorId]: TeamProfile }  본인 또는 팀장 · 관리자. 한 사람 몫만 합쳐 쓴다(동시에 고쳐도 남의 칸을 덮지 않는다)
 //   team_layout   — { order: actorId[], hidden: actorId[] }  팀장 · 관리자. 보일 사람 · 순서(「사람 정하기」 — 붙여넣기로 한 번에)
-//   숨긴 사람은 카드 · 별자리 · 숫자 어디에도 세지 않는다.
+//   숨긴 사람은 팀 소개에 보이지 않는다.
 // Claude 를 거친 세션은 읽기만 한다.
 import { query, queryOne } from "@/lib/db";
 import { viaClaude } from "@/lib/claude-guard";
@@ -17,27 +17,16 @@ export interface TeamProfile { rank: string; title: string; part: string; scope:
 export interface TeamIntro { slogan: string; line: string }
 export interface TeamMember {
   id: number; name: string; role: string | null; profile: TeamProfile;
-  /** 지금 맡은 팀 업무(시작 전 · 진행 · 검토) · 최근 7일 완료 */
-  open: number; done7: number;
-  /** 주마다 푼 문제(완료, 주담당 기준) — 12주 */
-  weeks: number[];
   /** 지금 맡은 팀 업무 둘 — 진행 · 검토 먼저, 그다음 기한 가까운 순(2026-12-17). 누구에게 물을지 보이게 */
   now: { id: number; title: string; status: string }[];
 }
 export interface TeamView {
   intro: TeamIntro; members: TeamMember[]; canLead: boolean; meId: number; readOnly: boolean;
-  /** 팀이 푼 문제(완료한 팀 업무) — 12주, 옛 주 → 이번 주 */
-  weeks: number[];
-  /** 같은 업무를 함께 한 두 사람(주담당 + 함께하는 사람, 최근 180일) */
-  links: { a: number; b: number; n: number }[];
-  /** 둘 이상이 함께 한 업무 수(최근 180일) */
-  shared: number;
   /** 팀장 · 관리자에게만 — 숨긴 사람(「사람 정하기」에서 다시 보이게) */
   hidden: { id: number; name: string }[];
 }
 /** 슬로건을 아직 안 정했을 때 — `*낱말*` 은 강조 */
 export const DEFAULT_INTRO: TeamIntro = { slogan: "Come *grow* with us", line: "문제를 푸는 만큼, 함께 자랍니다" };
-const WEEKS = 12;
 
 const INTRO = "team_intro";
 const LAYOUT = "team_layout";
@@ -64,12 +53,8 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
   const [intro, prof, all, lay] = await Promise.all([
     queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [INTRO]),
     queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [PROFILES]),
-    query<{ id: number; name: string; role: string | null; open: number; done7: number }>(
-      `SELECT a.id, a.display_name AS name, ac.role,
-              (SELECT count(*)::int FROM task t WHERE t.assignee_id = a.id AND t.is_active AND t.visibility = 'team'
-                 AND t.parent_task_id IS NULL AND t.status IN ('todo','doing','review')) AS open,
-              (SELECT count(*)::int FROM task t WHERE t.assignee_id = a.id AND t.is_active AND t.visibility = 'team'
-                 AND t.parent_task_id IS NULL AND t.status = 'done' AND t.completed_at >= now() - interval '7 days') AS done7
+    query<{ id: number; name: string; role: string | null }>(
+      `SELECT a.id, a.display_name AS name, ac.role
          FROM actor a LEFT JOIN account ac ON ac.actor_id = a.id
         WHERE a.type = 'human' AND a.is_active AND (ac.role IS NULL OR ac.role <> 'viewer')
         ORDER BY CASE ac.role WHEN 'lead' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, a.id`),
@@ -80,33 +65,9 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
   const rank = (id: number) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
   const people = all.filter((p) => !hiddenIds.has(p.id)).sort((a, b) => rank(a.id) - rank(b.id));
   const visible = people.map((p) => p.id);
-  // 팀 업무만(공개 · 살아 있음 · 위 업무). 주는 KST 월요일부터
+  // 지금 맡은 팀 업무(공개 · 살아 있음 · 위 업무) 둘
   const TEAM = `t.is_active AND t.visibility = 'team' AND t.parent_task_id IS NULL`;
-  const [done, pairs, shared, nowRows] = await Promise.all([
-    query<{ id: number | null; ago: number; n: number }>(
-      `WITH w AS (SELECT date_trunc('week', now() AT TIME ZONE 'Asia/Seoul')::date AS ws)
-       SELECT t.assignee_id AS id, ((w.ws - date_trunc('week', t.completed_at AT TIME ZONE 'Asia/Seoul')::date) / 7)::int AS ago, count(*)::int AS n
-         FROM task t, w
-        WHERE ${TEAM} AND t.status = 'done' AND t.completed_at IS NOT NULL
-          AND (t.completed_at AT TIME ZONE 'Asia/Seoul')::date >= w.ws - ${(WEEKS - 1) * 7}
-        GROUP BY 1, 2`),
-    query<{ a: number; b: number; n: number }>(
-      `WITH p AS (
-         SELECT t.id AS tid, t.assignee_id AS aid FROM task t
-          WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.assignee_id IS NOT NULL AND t.created_at >= now() - interval '180 days'
-         UNION
-         SELECT t.id, m.actor_id FROM task t JOIN task_member m ON m.task_id = t.id AND m.is_active
-          WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.created_at >= now() - interval '180 days')
-       SELECT x.aid AS a, y.aid AS b, count(*)::int AS n FROM p x JOIN p y ON x.tid = y.tid AND x.aid < y.aid GROUP BY 1, 2`),
-    // 보이는 사람이 둘 이상 붙은 업무
-    queryOne<{ n: number }>(
-      `WITH p AS (
-         SELECT t.id AS tid, t.assignee_id AS aid FROM task t
-          WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.assignee_id = ANY($1::int[]) AND t.created_at >= now() - interval '180 days'
-         UNION
-         SELECT t.id, m.actor_id FROM task t JOIN task_member m ON m.task_id = t.id AND m.is_active AND m.actor_id = ANY($1::int[])
-          WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.created_at >= now() - interval '180 days')
-       SELECT count(*)::int AS n FROM (SELECT tid FROM p GROUP BY tid HAVING count(*) >= 2) x`, [visible]),
+  const nowRows = await
     query<{ aid: number; id: number; title: string; status: string }>(
       `SELECT x.aid, x.id, x.title, x.status FROM (
          SELECT t.assignee_id AS aid, t.id, t.title, t.status,
@@ -114,29 +75,15 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
                   ORDER BY CASE t.status WHEN 'doing' THEN 0 WHEN 'review' THEN 1 ELSE 2 END, t.due_date NULLS LAST, t.id DESC) AS k
            FROM task t
           WHERE ${TEAM} AND t.status IN ('todo','doing','review') AND t.assignee_id = ANY($1::int[])) x
-        WHERE x.k <= 2 ORDER BY x.aid, x.k`, [visible]),
-  ]);
+        WHERE x.k <= 2 ORDER BY x.aid, x.k`, [visible]);
   const nowOf = new Map<number, TeamMember["now"]>();
   for (const r of nowRows) { const xs = nowOf.get(r.aid) ?? []; xs.push({ id: r.id, title: r.title, status: r.status }); nowOf.set(r.aid, xs); }
-  const ids = new Set(people.map((p) => p.id));
-  const teamWeeks = Array<number>(WEEKS).fill(0);
-  const byPerson = new Map<number, number[]>();
-  for (const r of done) {
-    if (r.ago < 0 || r.ago >= WEEKS) continue;
-    if (r.id === null || !ids.has(r.id)) continue;
-    teamWeeks[WEEKS - 1 - r.ago] += r.n;
-    const xs = byPerson.get(r.id) ?? Array<number>(WEEKS).fill(0);
-    xs[WEEKS - 1 - r.ago] += r.n; byPerson.set(r.id, xs);
-  }
   const iv = intro?.value ?? {};
   const pv = prof?.value ?? {};
   const slogan = str(iv.slogan, 60);
   return {
     intro: slogan ? { slogan, line: str(iv.line, 80) } : DEFAULT_INTRO,
-    weeks: teamWeeks,
-    links: pairs.filter((x) => ids.has(x.a) && ids.has(x.b)),
-    shared: shared?.n ?? 0,
-    members: people.map((p) => ({ ...p, weeks: byPerson.get(p.id) ?? Array<number>(WEEKS).fill(0), now: nowOf.get(p.id) ?? [], profile: pv[String(p.id)] ? cleanProfile(pv[String(p.id)]) : EMPTY })),
+    members: people.map((p) => ({ ...p, now: nowOf.get(p.id) ?? [], profile: pv[String(p.id)] ? cleanProfile(pv[String(p.id)]) : EMPTY })),
     canLead: isLeadUser(s) && !viaClaude(s),
     meId: s.id,
     readOnly: viaClaude(s),
