@@ -161,8 +161,12 @@ export default function Monitor() {
   return (
     <>
       <div className="mon-head">
-        <h1 className="ed-h1">팀원별 현황</h1>
-        <span className="mon-sub">지남 · 이번 주 · 진행 — 주담당과 함께하는 업무를 같이 셉니다</span>
+        <h1 className="ed-h1" title="지남 · 이번 주 · 진행 — 주담당과 함께하는 업무를 같이 셉니다">팀원</h1>
+        <div className="mon-links">
+          <button type="button" className="ed-btn sm" onClick={() => void openBrief()}>주간 브리핑</button>
+          {meta && <Link href="/v3/people/me" className="ed-btn sm">내 성과 카드</Link>}
+          {meta?.me.lead && <Link href="/v3/people/team" className="ed-btn sm">팀 전체 성과</Link>}
+        </div>
       </div>
 
       <section className="mon-week q q1">
@@ -182,7 +186,6 @@ export default function Monitor() {
         <section className="mon-team q q3">
           <div className="mon-sh team">
             <h2>팀</h2>
-            <button type="button" className="mon-brief" onClick={() => void openBrief()}>주간 브리핑</button>
             <div className="mon-goals">
               {(mon?.goals ?? []).map((g) => (
                 <div key={g.id} title={g.title} className="mon-g">{LEVEL[g.level]}

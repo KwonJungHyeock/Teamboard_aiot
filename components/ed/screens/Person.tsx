@@ -78,7 +78,7 @@ export default function Person({ personId, meId }: { personId: number; meId: num
         <div className="pc-who">
           <span className="pc-av">{card.person.name.slice(0, 1)}</span>
           <div>
-            <div className="pc-crumb">{canLead ? <Link href="/v3/control">팀원별 현황</Link> : "내 성과"} /</div>
+            <div className="pc-crumb">{canLead ? <Link href="/v3/control">팀원</Link> : "내 성과"} /</div>
             <h1 className="ed-h1">{card.person.name}<small>{ROLE[card.person.role ?? ""] ?? ""}</small></h1>
           </div>
           {canLead && meta && (

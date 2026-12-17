@@ -785,7 +785,7 @@ function DayLine({ meId, onToast }: { meId: number | undefined; onToast: (t: str
   return (
     <div className="cal-dl">
       <input ref={ref} value={line} onChange={(e) => setLine(e.target.value)} placeholder="오늘 한 줄 · Enter" aria-label="오늘 한 줄"
-             title="팀원별 현황에 보입니다"
+             title="팀원 화면에 보입니다"
              onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void save({ line }); (e.target as HTMLInputElement).blur(); } }}
              onBlur={() => { if (line !== saved.line) void save({ line }); }} />
       <div className="st" role="group" aria-label="오늘 상태">

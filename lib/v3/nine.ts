@@ -30,38 +30,35 @@ export const MENU: MenuItem[] = [
       tab("팀 소개", "about"),
     ],
   },
+  // 업무 — 나 · 팀 전체 · 사람 · 목표 (2026-12-17 메뉴 정리: 업무 요청은 내 업무 안으로, 팀원별 현황 + 성과 카드는 「팀원」 하나로, 목표는 보고에서 옮김)
   {
     label: "업무", href: p("my"), match: [],
     tabs: [
-      tab("내 업무", "my"),
-      tab("업무 요청", "requests", { count: "requests" }),
+      tab("내 업무", "my", { match: [p("my"), p("requests")], count: "requests" }),
       tab("전체 업무", "tasks"),
-      tab("팀원별 현황", "control"),
-      tab("성과 카드", "people/me", { match: [p("people")] }),
+      tab("팀원", "control", { match: [p("control"), p("people")] }),
+      tab("목표", "goals"),
     ],
   },
   { label: "회의", href: p("room"), match: [p("room")] },
   {
     label: "보고", href: p("log"), match: [],
+    // 팀장의 「팀원 보고 확인」은 팀 보고 안에 있다(2026-12-17)
     tabs: [
       tab("업무일지", "log"),
-      tab("내 월간 보고", "report"),
+      tab("월간 보고", "report"),
       tab("팀 보고", "reports"),
-      tab("목표", "goals"),
     ],
   },
   // 문서 — 노션처럼 쓰는 페이지 · 데이터베이스 표(2026-12-15)
   { label: "문서", href: p("docs"), match: [p("docs")] },
-  // 고객 — 요약 · ①유입 · ②수업 · ③콘텐츠 · ④비용·매출 · 회원 · 고객상담 (2026-12-16 분석 순서 확정)
+  // 고객 — 요약 · 분석(①유입 · ②수업 · ③콘텐츠 · ④비용·매출) · 회원 · 고객상담
   {
     label: "고객", href: p("pulse"), match: [],
     tabs: [
       tab("요약", "pulse"),
-      tab("유입", "an/in", { match: [p("an/in")] }),
-      tab("수업", "an/run", { match: [p("an/run")] }),
-      tab("콘텐츠", "an/content", { match: [p("an/content")] }),
-      // 비용 · 매출 첫 화면은 분석 구간 ④, 자세한 비용(insights) · 가격 분석(unit)은 거기서 들어간다
-      tab("비용 · 매출", "an/money", { match: [p("an/money"), p("insights")] }),
+      // 분석 — 유입 · 수업 · 콘텐츠 · 비용·매출 네 구간은 화면 맨 위 단계 줄로 옮긴다(2026-12-17 탭 넷 → 하나). 자세한 비용(insights)도 여기
+      tab("분석", "an/in", { match: [p("an"), p("insights")] }),
       tab("회원", "platform"),
       tab("고객상담", "consult"),
     ],

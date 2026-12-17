@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ago, catColor, diffDays, initial, md, todayKst, wd } from "@/lib/ed/core";
 import { useToast } from "../ui";
 import { printDocs } from "../report/print";
+import { ReportsSwitch } from "./TeamReports";
 
 interface Report {
   id: number; actorId: number; name: string; month: string; body: string; status: "draft" | "submitted";
@@ -29,13 +30,13 @@ const kstMd = (s: string) => md(new Date(Date.parse(iso(s)) + 9 * 3600 * 1000).t
 const lineOf = (s: Src) => `- ${s.text}${s.done ? " (완료)" : ""}`;
 const mdK = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일(${wd(d)})`;
 
-export default function ReportView({ lead, initMonth, initTab }: { lead: boolean; initMonth: string; initTab: "mine" | "team" }) {
+export default function ReportView({ lead, initMonth, initTab, fixed = false }: { lead: boolean; initMonth: string; initTab: "mine" | "team"; fixed?: boolean }) {
   const today = todayKst();
   const [month, setMonth] = useState(initMonth.startsWith("W") ? initMonth.slice(1, 8) : initMonth);
   const period = month;
   const periodRef = useRef(period);
   periodRef.current = period;
-  const [tab, setTab] = useState<"mine" | "team">(initTab);
+  const tab = initTab;
   const [mine, setMine] = useState<Report | null>(null);
   const [due, setDue] = useState<Due | null>(null);
   const [body, setBody] = useState("");
@@ -253,19 +254,15 @@ export default function ReportView({ lead, initMonth, initTab }: { lead: boolean
     <div className="rep-page">
       <div className="rep-head">
         <div className="l">
-          <h1 className="ed-h1">{tab === "team" ? "팀원 보고 확인" : `내 ${unitWord} 보고`}</h1>
+          <h1 className="ed-h1">{tab === "team" ? "팀 보고" : `내 ${unitWord} 보고`}</h1>
           <div className="log-mon rep-mon">
             <button type="button" onClick={() => move(-1)} aria-label="이전 달">‹</button>
             <span className="tn">{perLabel}</span>
             <button type="button" onClick={() => move(1)} aria-label="다음 달">›</button>
           </div>
         </div>
-        {lead && (
-          <div className="ed-seg rep-tabs">
-            <button type="button" className={tab === "mine" ? "on" : undefined} onClick={() => setTab("mine")}>내 {unitWord} 보고</button>
-            <button type="button" className={tab === "team" ? "on" : undefined} onClick={() => setTab("team")}>팀원 보고 확인{waiting > 0 && <small className="tn">{waiting}</small>}</button>
-          </div>
-        )}
+        {/* 팀원 보고 확인은 「팀 보고 › 팀원 월간 보고」로 옮겼다(2026-12-17) — 여기서는 내 보고만 */}
+        {fixed && lead && <ReportsSwitch on="members" waiting={waiting} />}
       </div>
 
       {tab === "mine" ? (

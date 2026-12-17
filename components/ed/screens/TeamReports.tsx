@@ -13,7 +13,20 @@ const KIND_WORD: Record<Kind, string> = { month: "월간", quarter: "분기", ye
 interface Row { id: number; kind: Kind; start: string; label: string; title: string; status: "draft" | "final"; pdf: boolean; items: number; updatedAt: string;
   counts: { total: number; done: number; doing: number; todo: number } | null }
 
-export default function TeamReports() {
+/** 팀 보고 안의 두 갈래(팀장) — 팀 보고서 · 팀원 월간 보고(예전 「내 월간 보고 › 팀원 보고 확인」, 2026-12-17 옮김) */
+export function ReportsSwitch({ on, waiting = 0 }: { on: "reports" | "members"; waiting?: number }) {
+  const router = useRouter();
+  return (
+    <div className="ed-seg rep-sw" role="tablist">
+      <button type="button" role="tab" aria-selected={on === "reports"} className={on === "reports" ? "on" : undefined} onClick={() => router.push("/v3/reports")}>팀 보고서</button>
+      <button type="button" role="tab" aria-selected={on === "members"} className={on === "members" ? "on" : undefined} onClick={() => router.push("/v3/reports?v=members")}>
+        팀원 월간 보고{waiting > 0 && <small className="tn"> {waiting}</small>}
+      </button>
+    </div>
+  );
+}
+
+export default function TeamReports({ lead = false }: { lead?: boolean }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>("month");
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -46,6 +59,7 @@ export default function TeamReports() {
     <div className="ed-page trp">
       <div className="trp-top">
         <h1 className="ed-h1">팀 보고</h1>
+        {lead && <ReportsSwitch on="reports" />}
         <Seg value={kind} onChange={setK} options={[{ v: "month", label: "월간" }, { v: "quarter", label: "분기" }, { v: "year", label: "연간" }]} />
       </div>
       {canEdit && (

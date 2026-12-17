@@ -110,7 +110,7 @@ function noteTarget(n: Note, lead: boolean): { task: number } | { href: string }
   if (n.refType === "task" && n.refId) return { task: n.refId };
   if (n.refType === "monthly_report" && n.refId) return { href: `${V3_BASE}/report?r=${n.refId}` };
   // 보고서 번호가 없는 월간 보고 알림 — 팀장에게 가는 마감 요약, 아직 안 낸 팀원에게 가는 독촉
-  if (n.refType === "monthly_report") return { href: lead ? `${V3_BASE}/report?tab=team` : `${V3_BASE}/report` };
+  if (n.refType === "monthly_report") return { href: lead ? `${V3_BASE}/reports?v=members` : `${V3_BASE}/report` };
   if (n.refType === "person" && n.refId) return { href: `${V3_BASE}/people/${n.refId}` };
   if (n.refType === "worklog") return { href: `${V3_BASE}/log` };
   if (n.refType === "stats") return { href: `${V3_BASE}/people/team` };
@@ -376,11 +376,11 @@ function SearchPalette({ onClose, onNew }: { onClose: () => void; onNew: () => v
 /* ══ 처음 안내 · 도움말 ════════════════════════════════════════════ */
 const GUIDE: { t: string; d: string }[] = [
   { t: "홈", d: "이번 달 일정과 내 업무 요약. 로그인하면 여기서 시작합니다." },
-  { t: "업무", d: "내 업무 · 업무 요청 · 전체 업무 · 팀원별 현황. 맨 위 한 줄 입력창에서 바로 등록합니다." },
+  { t: "업무", d: "내 업무(받은 · 보낸 요청 포함) · 전체 업무 · 팀원 · 목표. 맨 위 한 줄 입력창에서 바로 등록합니다." },
   { t: "회의", d: "회의를 열고, 함께 회의록과 결정 · 할 일을 남깁니다." },
-  { t: "보고", d: "업무일지 · 내 월간 보고 · 팀 보고 · 목표를 한곳에서 씁니다." },
+  { t: "보고", d: "업무일지 · 월간 보고 · 팀 보고를 한곳에서 씁니다." },
   { t: "문서", d: "팀 문서와 표. 「나만」으로 두면 나만 봅니다." },
-  { t: "고객", d: "플랫폼 현황과 고객상담 기록." },
+  { t: "고객", d: "요약 · 분석(유입 → 수업 → 콘텐츠 → 비용) · 회원 · 고객상담." },
   { t: "새 업무 · 검색 · 알림", d: "오른쪽 위 「+ 업무」나 N 키로 어디서든 업무를 적고, 검색(⌘K · Ctrl+K)으로 찾거나 바로가기를 고릅니다. 종 모양은 알림." },
 ];
 function Guide({ onClose }: { onClose: () => void }) {

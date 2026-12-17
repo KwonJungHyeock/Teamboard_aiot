@@ -8,6 +8,7 @@
 // 체크리스트 = 하위 업무. 진척 막대는 하위 업무 완료 비율(없으면 진행 15% · 검토 90% 자리 표시).
 // 빠른 버튼(시작 · 완료 · 오늘로 · 검토 요청)은 마우스를 올리면 보이고, 터치 화면에서는 늘 보인다(2026-12 점검).
 // 완료 · 삭제 뒤에는 「되돌리기」(원래 상태로). 키보드 N = 새 업무 칸.
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { addDays, catColor, diffDays, dMinus, isOnTask, isOver, md, mdw, mondayOf, priorityRank, RECUR_LABEL, todayKst, weekday, wd, type EdTask } from "@/lib/ed/core";
@@ -418,7 +419,11 @@ export default function MyTasks() {
             ))}
           </div>
         </div>
-        <button type="button" className={`my-done${showDone ? " on" : ""}`} aria-pressed={showDone} onClick={() => setShowDone((v) => !v)}>완료 {done.length}</button>
+        <div className="my-hr">
+          {/* 업무 요청 — 탭에서 빠지고 여기로(2026-12-17). 받은 대기 요청은 알림판에도 뜬다 */}
+          <Link href="/v3/requests" className="my-done" title="받은 · 보낸 업무 요청">업무 요청{reqs.length > 0 && <b className="tn"> {reqs.length}</b>}</Link>
+          <button type="button" className={`my-done${showDone ? " on" : ""}`} aria-pressed={showDone} onClick={() => setShowDone((v) => !v)}>완료 {done.length}</button>
+        </div>
       </div>
       <Composer hotkey onAdded={(id) => void onAdded(id)} />
       {ready && !tiles.length && !todo.length && !alerts.length && !showReqs.length ? (
