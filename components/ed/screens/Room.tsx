@@ -8,7 +8,7 @@
 //     회의록 — 함께 쓰는 회의록 · 내 메모(0045).   영상 — Jitsi(누를 때만 싣는다).
 //   오른쪽 패널 [채팅 | 정리]
 //     채팅  — 메시지 · 파일. 말풍선에서 바로 「결정」 · 「할 일」로. 링크는 자료에도 모인다.
-//     정리  — 안건(지금 안건 · 다음) · 결정 · 할 일(@담당 → 바로 업무).
+//     정리  — 안건(지금 안건 · 다음) · 결정 · 할 일(적고 Enter → 담당 · 기한 고르는 창 → 업무).
 //   마치기 — 「회의 끝내기」 하나로: 담을 것(회의록 · 결정·할 일 · 자료 · 채팅 · 내 메모) · PDF/Word/텍스트 고르고 저장 + 종료.
 //            끝난 뒤에도 「회의 기록 저장」으로 다시 받는다(저장 단추는 이것 하나 — 2026-12 점검).
 //            끝내면 「문서 › 회의록」에 페이지가 생긴다(서버).
@@ -216,22 +216,13 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const host_ = m.startedById === me.id || lead;
 
   /** 「@이름」 → 사람. 이름이 같거나, 앞부분이 맞는 사람이 딱 한 명일 때만(아니면 고르게 한다) */
-  const whoOf = (t: string): number | "" => {
-    const w = t.match(/@(\S+)/);
-    if (!w) return "";
-    const same = people.filter((p) => p.name === w[1]);
-    if (same.length === 1) return same[0].id;
-    const pre = people.filter((p) => p.name.startsWith(w[1]));
-    return pre.length === 1 ? pre[0].id : "";
-  };
   /** 안건 · 결정 올리기 · 할 일은 「업무로 등록」 창을 연다(채팅 말풍선에서 바로 바꿀 때도) */
   const addPlan = async (kind: "agenda" | "decision" | "action", raw: string) => {
     const t = raw.trim();
     if (!t || ended) return false;
     if (kind === "action") {
-      const body = t.replace(/@\S+/, "").replace(/\s+/g, " ").trim();
-      if (!body) return false;
-      setTodo({ body, who: whoOf(t), due: addDays(todayKst(), 7), raw });
+      // @담당 기호는 2026-12-17 걷어냄(한 줄 등록창과 같게) — 담당은 창에서 고른다
+      setTodo({ body: t.replace(/\s+/g, " "), who: "", due: addDays(todayKst(), 7), raw });
       return false;   // 창에서 「등록」을 눌러야 올라간다
     }
     const r = await send(`/api/meetings/${m.id}`, { kind, body: t });
@@ -694,7 +685,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
                     {!ended && (it.createdById === me.id || host_) && <button type="button" className="rm" onClick={() => void act(it.id, "remove")} aria-label="내리기">✕</button>}
                   </div>
                 ))}
-                {!ended && <PlanIn value={plan.action} ph="+ 할 일 @담당 · Enter (담당 · 기한 고르고 업무로)" onChange={(v) => setPlan((p) => ({ ...p, action: v }))} onEnter={() => void submitPlan("action")} />}
+                {!ended && <PlanIn value={plan.action} ph="+ 할 일 · Enter (담당 · 기한 고르고 업무로)" onChange={(v) => setPlan((p) => ({ ...p, action: v }))} onEnter={() => void submitPlan("action")} />}
               </div>
             </div>
           )}
@@ -718,7 +709,6 @@ export default function Room({ initial: init, me, lead, domain, people }: {
               <label className="am-f"><span>기한</span>
                 <input type="date" className="ed-input" value={todo.due} min={todayKst()} onChange={(e) => setTodo({ ...todo, due: e.target.value })} /></label>
             </div>
-            {/@\S+/.test(todo.raw) && todo.who === "" && <div className="ed-err">「{todo.raw.match(/@(\S+)/)?.[1]}」와 맞는 사람이 없거나 여럿입니다. 담당을 골라 주세요.</div>}
             <small className="rm-hint">업무 설명에 이 회의 이름 · 날짜 · 링크가 붙습니다</small>
           </div>
           <div className="am-foot"><span style={{ flex: 1 }} />
