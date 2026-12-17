@@ -4,7 +4,8 @@
 //   ① 표지 — 슬로건(`*낱말*` 강조) · 보조 한 줄, 오른쪽에 팀 구성(파트 → 사람).
 //   ② 사람 판 — 사람마다 세로 판 하나(색 = 그 사람 색, 큰 성 글자가 배경). 올리거나 누르면 그 판이 넓게 펼쳐지고
 //      파트 · 이름 · 직급·직책 · 업무 범위 · 지금 맡은 업무가 순서대로 올라온다. 접힌 판은 세로 이름만.
-//   ③ 업무 현황 — 진행 · 검토 · 시작 전 · 이번 주 마감 · 늦음 · 이번 달 끝냄(숫자 한 줄) / 카테고리별 막대 / 이번 주 마감 / 최근 끝낸 일.
+//   ③ 업무 현황 — 진행 · 검토 · 시작 전 · 이번 주 마감 · 늦음 · 이번 달 끝냄(숫자 한 줄, 누르면 그 조건의 업무) / 카테고리별 막대 / 이번 주 마감 / 최근 끝낸 일.
+//      늦은 일이 있으면 「늦은 일 정리 →」(지남 칸 — 기한을 다시 잡거나 보류). 1440×900 첫 화면에 업무 현황 숫자까지 보이게 표지 · 판을 줄였다.
 //   ④ 팀 한눈에 — 우리가 맡은 일 · 일하는 방식(팀장이 「슬로건 고치기」에서) · 이번 팀 목표 · 다가오는 팀 일정.
 //   2026-12-17 대표: 함께 일한 그래프 · 업무 숫자는 뺐다 / 사람 판은 작게, 팀 전반 정보를 한 화면에.
 //   색 띠 · 카드 줄 · 상자 안 상자 없음. 무한 반복 움직임 없음.
@@ -94,10 +95,9 @@ export default function TeamScreen() {
 
       {/* ② 사람 — 세로로 긴 판이 나란히. 올리거나 누르면 그 사람 판이 펼쳐진다 */}
       <section className="tm-people" aria-label="팀원">
-        <div className="tm-ph">
-          <h2 className="tm-h2">사람</h2>
-          {v.canLead && !setup && <button type="button" className="tm-edit" onClick={() => setSetup(true)} title="보일 사람 · 순서 · 소개를 한 번에">사람 정하기</button>}
-        </div>
+        {v.canLead && !setup && (
+          <div className="tm-ph"><button type="button" className="tm-edit" onClick={() => setSetup(true)} title="보일 사람 · 순서 · 소개를 한 번에">사람 정하기</button></div>
+        )}
         {setup && <Setup v={v} initial={fill ?? undefined} onClose={() => { setSetup(false); setFill(null); }} onSaved={() => { setSetup(false); setFill(null); void load(); showToast("사람 · 순서 · 소개를 정했습니다"); }} />}
         <ul className="tm-acc" style={{ ["--n" as string]: v.members.length }}>
           {v.members.map((m, i) => (
@@ -186,15 +186,19 @@ function WorkNow({ w, colorOf }: { w: Work; colorOf: (id: number) => string }) {
     <section className="tm-work" aria-label="업무 현황">
       <div className="tm-wh">
         <h2 className="tm-h2">업무 현황</h2>
-        <dl className="tm-wnums">
-          <div><dt>진행</dt><dd className="tn">{w.doing}</dd></div>
-          <div><dt>검토</dt><dd className="tn">{w.review}</dd></div>
-          <div><dt>시작 전</dt><dd className="tn">{w.todo}</dd></div>
-          <div><dt>이번 주 마감</dt><dd className="tn">{w.dueWeek}</dd></div>
-          <div className={w.late ? "late" : ""} title="기한이 지난 남은 업무(보류 빼고)"><dt>늦음</dt><dd className="tn">{w.late}</dd></div>
-          <div><dt>이번 달 끝냄</dt><dd className="tn">{w.doneMonth}</dd></div>
-        </dl>
-        <Link href="/v3/tasks" className="tm-more">전체 업무 →</Link>
+        {/* 숫자를 누르면 그 조건으로 거른 전체 업무(팀 공개만) — 「이번 주 마감」은 거르기가 없어 달력으로 */}
+        <div className="tm-wnums">
+          <Link href="/v3/tasks?f=doing&vis=team" title="진행 · 검토 업무 보기"><b className="tn">{w.doing}</b>진행</Link>
+          <Link href="/v3/tasks?f=doing&vis=team" title="진행 · 검토 업무 보기"><b className="tn">{w.review}</b>검토</Link>
+          <Link href="/v3/tasks?f=todo&vis=team" title="시작 전 업무 보기"><b className="tn">{w.todo}</b>시작 전</Link>
+          <Link href="/v3/calendar" title="이번 주 달력 보기"><b className="tn">{w.dueWeek}</b>이번 주 마감</Link>
+          <Link href="/v3/tasks?f=over&vis=team" className={w.late ? "late" : ""} title="기한이 지난 남은 업무(보류 빼고) 보기"><b className="tn">{w.late}</b>늦음</Link>
+          <Link href="/v3/tasks?f=done&vis=team" title="끝낸 업무 보기"><b className="tn">{w.doneMonth}</b>이번 달 끝냄</Link>
+        </div>
+        <span className="tm-wgo">
+          {w.late > 0 && <Link href="/v3/tasks?f=over&vis=team" className="tm-fix" title="기한을 다시 잡거나 보류로 돌린다">늦은 일 정리 →</Link>}
+          <Link href="/v3/tasks" className="tm-more">전체 업무 →</Link>
+        </span>
       </div>
       <div className="tm-wgrid">
         <div className="tm-col">
