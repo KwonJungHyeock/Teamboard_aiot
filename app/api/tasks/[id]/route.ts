@@ -111,6 +111,13 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     }
     if (typeof payload.description === "string") set("description", payload.description.slice(0, 4000));
     if ((PRIORITIES as readonly string[]).includes(payload.priority)) set("priority", payload.priority);
+    // 프로젝트는 화면에서 사라졌다(고를 곳이 없다). 예전 업무에 남은 프로젝트가 카테고리 바꾸기 ·
+    // 「나만」으로 바꾸기를 막지 않게, 그때는 조용히 뗀다(2026-12-17). 업무 자체는 그대로다.
+    if (payload.projectId === undefined && task.project_id !== null && !task.parent_task_id) {
+      const areaMoves = !!payload.areaId && Number(payload.areaId) !== task.area_id;
+      const goesPrivate = payload.visibility === "private" && task.visibility !== "private";
+      if (areaMoves || goesPrivate) payload.projectId = null;
+    }
     if (payload.projectId !== undefined) set("project_id", payload.projectId ? Number(payload.projectId) : null);
     // 활동 로그(파트 5) — 의미 있는 변경(담당·진행률·목표·상태)만 기록.
     const extraLogs: string[] = [];
