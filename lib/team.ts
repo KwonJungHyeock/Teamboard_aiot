@@ -21,6 +21,8 @@ export interface TeamMember {
   open: number; done7: number;
   /** 주마다 푼 문제(완료, 주담당 기준) — 12주 */
   weeks: number[];
+  /** 지금 맡은 팀 업무 둘 — 진행 · 검토 먼저, 그다음 기한 가까운 순(2026-12-17). 누구에게 물을지 보이게 */
+  now: { id: number; title: string; status: string }[];
 }
 export interface TeamView {
   intro: TeamIntro; members: TeamMember[]; canLead: boolean; meId: number; readOnly: boolean;
@@ -80,7 +82,7 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
   const visible = people.map((p) => p.id);
   // 팀 업무만(공개 · 살아 있음 · 위 업무). 주는 KST 월요일부터
   const TEAM = `t.is_active AND t.visibility = 'team' AND t.parent_task_id IS NULL`;
-  const [done, pairs, shared] = await Promise.all([
+  const [done, pairs, shared, nowRows] = await Promise.all([
     query<{ id: number | null; ago: number; n: number }>(
       `WITH w AS (SELECT date_trunc('week', now() AT TIME ZONE 'Asia/Seoul')::date AS ws)
        SELECT t.assignee_id AS id, ((w.ws - date_trunc('week', t.completed_at AT TIME ZONE 'Asia/Seoul')::date) / 7)::int AS ago, count(*)::int AS n
@@ -105,7 +107,17 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
          SELECT t.id, m.actor_id FROM task t JOIN task_member m ON m.task_id = t.id AND m.is_active AND m.actor_id = ANY($1::int[])
           WHERE ${TEAM} AND t.status NOT IN ('dropped','proposed') AND t.created_at >= now() - interval '180 days')
        SELECT count(*)::int AS n FROM (SELECT tid FROM p GROUP BY tid HAVING count(*) >= 2) x`, [visible]),
+    query<{ aid: number; id: number; title: string; status: string }>(
+      `SELECT x.aid, x.id, x.title, x.status FROM (
+         SELECT t.assignee_id AS aid, t.id, t.title, t.status,
+                row_number() OVER (PARTITION BY t.assignee_id
+                  ORDER BY CASE t.status WHEN 'doing' THEN 0 WHEN 'review' THEN 1 ELSE 2 END, t.due_date NULLS LAST, t.id DESC) AS k
+           FROM task t
+          WHERE ${TEAM} AND t.status IN ('todo','doing','review') AND t.assignee_id = ANY($1::int[])) x
+        WHERE x.k <= 2 ORDER BY x.aid, x.k`, [visible]),
   ]);
+  const nowOf = new Map<number, TeamMember["now"]>();
+  for (const r of nowRows) { const xs = nowOf.get(r.aid) ?? []; xs.push({ id: r.id, title: r.title, status: r.status }); nowOf.set(r.aid, xs); }
   const ids = new Set(people.map((p) => p.id));
   const teamWeeks = Array<number>(WEEKS).fill(0);
   const byPerson = new Map<number, number[]>();
@@ -124,7 +136,7 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
     weeks: teamWeeks,
     links: pairs.filter((x) => ids.has(x.a) && ids.has(x.b)),
     shared: shared?.n ?? 0,
-    members: people.map((p) => ({ ...p, weeks: byPerson.get(p.id) ?? Array<number>(WEEKS).fill(0), profile: pv[String(p.id)] ? cleanProfile(pv[String(p.id)]) : EMPTY })),
+    members: people.map((p) => ({ ...p, weeks: byPerson.get(p.id) ?? Array<number>(WEEKS).fill(0), now: nowOf.get(p.id) ?? [], profile: pv[String(p.id)] ? cleanProfile(pv[String(p.id)]) : EMPTY })),
     canLead: isLeadUser(s) && !viaClaude(s),
     meId: s.id,
     readOnly: viaClaude(s),
