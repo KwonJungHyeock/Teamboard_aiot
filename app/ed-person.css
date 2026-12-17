@@ -14,8 +14,9 @@
 .pc-mv button:hover:not(:disabled) { background: var(--surface); }
 .pc-mv button:disabled { opacity: .3; cursor: default; }
 .pc-mv span { padding: 0 10px; font-size: 14px; font-weight: 700; white-space: nowrap; }
-.pc-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-.pc-tile { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--elev1); min-width: 0; }
+.pc-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 24px; padding: 4px 0 18px; border-bottom: 1px solid var(--line); }
+/* 숫자는 상자 없이 — 여백과 아래 얇은 선으로 묶는다 (2026-12-17) */
+.pc-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .pc-tile span { font-size: 12px; font-weight: 700; color: var(--sub); }
 .pc-tile b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
 .pc-tile small { font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -54,6 +55,8 @@
 
 /* 정리 필요함 */
 .td-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.td.td-in { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; scrollbar-width: thin; }
+.td-ttl { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .td-head p { margin: 4px 0 0; font-size: 13px; color: var(--faint); }
 .td-sec { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 12px; border-radius: 20px; background: var(--surface); box-shadow: var(--elev1); }
 .td-sec h2 { display: flex; align-items: baseline; gap: 8px; margin: 10px 6px 6px; font-size: 14px; font-weight: 800; }

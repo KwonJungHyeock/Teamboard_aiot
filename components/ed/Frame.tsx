@@ -111,7 +111,7 @@ function noteTarget(n: Note, lead: boolean): { task: number } | { href: string }
   if (n.refType === "monthly_report") return { href: lead ? `${V3_BASE}/report?tab=team` : `${V3_BASE}/report` };
   if (n.refType === "person" && n.refId) return { href: `${V3_BASE}/people/${n.refId}` };
   if (n.refType === "worklog") return { href: `${V3_BASE}/log` };
-  if (n.refType === "stats") return { href: `${V3_BASE}/stats` };
+  if (n.refType === "stats") return { href: `${V3_BASE}/people/team` };
   if (n.refType === "request") return { href: `${V3_BASE}/requests` };
   if (n.refType === "meeting" && n.refId) return { href: `${V3_BASE}/room/${n.refId}` };
   if (n.refType === "doc" && n.refId) return { href: `${V3_BASE}/docs/${n.refId}` };
@@ -483,7 +483,7 @@ function useEdgeFade(path: string): [React.RefObject<HTMLElement>, string, () =>
 export default function Frame({ user, agent = false, children }: { user: FrameUser; agent?: boolean; children: React.ReactNode }) {
   const path = usePathname() ?? "";
   // 긴 문서형 화면은 페이지 전체가 스크롤된다
-  const scroll = [`${V3_BASE}/stats`, `${V3_BASE}/people`, `${V3_BASE}/tidy`, `${V3_BASE}/requests`, `${V3_BASE}/consult`, `${V3_BASE}/about`].some((p) => path.startsWith(p));
+  const scroll = [`${V3_BASE}/people`, `${V3_BASE}/requests`, `${V3_BASE}/consult`, `${V3_BASE}/about`].some((p) => path.startsWith(p));
   const reqN = useRequestCount(path);
   useSessionKeeper();
   // 하위 탭 줄 — 업무 · 보고 · 고객 묶음 안에서 화면을 옮긴다

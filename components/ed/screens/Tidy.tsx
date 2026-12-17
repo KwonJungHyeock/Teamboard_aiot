@@ -1,6 +1,6 @@
 "use client";
 
-// 정리 필요함 (2026-11 모니터링 · 팀장) — 통계 · 보고 숫자를 틀어지게 하는 업무를 한 화면에서 바로 고친다.
+// 정리 필요 (2026-11 모니터링 · 팀장 · 2026-12-17 전체 업무 안 `?fix=1` 로 합침) — 통계 · 보고 숫자를 틀어지게 하는 업무를 한 화면에서 바로 고친다.
 //   · 담당 없음 → 담당 고르기          · 기한 없음 → 달력
 //   · 카테고리 「기타」 → 고르거나 적기  · 목표 미연결 → 목표 고르기 · 「상시 업무」로 두기
 //   · 검토에 오래 머묾(5일+) → 완료 · 진행으로
@@ -17,7 +17,7 @@ import { emitChanged, useToast } from "../ui";
 const STALE_DAYS = 5;
 const PAGE = 50;
 
-export default function Tidy() {
+export default function Tidy({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const meta = useMeta();
   const { tasks, setTasks } = useTasks();
@@ -126,11 +126,12 @@ export default function Tidy() {
   };
 
   return (
-    <div className="ed-page td">
+    <div className={embedded ? "td td-in" : "ed-page td"}>
       <div className="td-head">
         <div>
-          <h1 className="ed-h1">정리 필요함</h1>
-          <p>통계 · 보고 숫자를 틀어지게 하는 업무입니다. 이 자리에서 바로 고치면 목록에서 빠집니다.</p>
+          {embedded ? <h2 className="td-ttl" title="통계 · 보고 숫자를 틀어지게 하는 업무입니다. 이 자리에서 바로 고치면 목록에서 빠집니다.">정리 필요</h2>
+            : <h1 className="ed-h1">정리 필요함</h1>}
+          {!embedded && <p>통계 · 보고 숫자를 틀어지게 하는 업무입니다. 이 자리에서 바로 고치면 목록에서 빠집니다.</p>}
         </div>
         {tasks && <span className="ed-badge">{total ? `${total}건` : "깨끗함"}</span>}
       </div>
@@ -141,18 +142,18 @@ export default function Tidy() {
           const shown = more[g.key] ? g.rows : g.rows.slice(0, PAGE);
           return (
             <section key={g.key} className="td-sec">
-              <h2>
+              <h2 title={g.hint}>
                 <label className="td-all" title="이 묶음 모두 고르기">
                   <input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = sel.length > 0 && !all; }}
                          onChange={() => setPicked((p) => ({ ...p, [g.key]: all ? [] : g.rows.map((t) => t.id) }))} aria-label={`${g.title} 모두 고르기`} />
                 </label>
-                {g.title}<span className="tn">{g.rows.length}</span><small>{g.hint}</small>
+                {g.title}<span className="tn">{g.rows.length}</span>
               </h2>
               {bulkFix(g.key, g.rows)}
               {shown.map((t) => (
                 <div key={t.id} className={`td-row${sel.includes(t.id) ? " on" : ""}`}>
                   <label className="td-ck"><input type="checkbox" checked={sel.includes(t.id)} onChange={() => flip(g.key, t.id)} aria-label={`${t.title} 고르기`} /></label>
-                  <button type="button" className="tt" onClick={() => router.push(`?task=${t.id}`, { scroll: false })}>{t.title}</button>
+                  <button type="button" className="tt" data-user-text onClick={() => router.push(`?task=${t.id}`, { scroll: false })}>{t.title}</button>
                   <span className="who">{t.assigneeName ?? "담당 없음"} · {t.areaName}</span>
                   <div className="fx">{fix(g.key, t)}</div>
                 </div>

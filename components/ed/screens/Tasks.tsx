@@ -15,6 +15,7 @@ import { addDays, diffDays, lookOf, mdw, priorityRank, PRIORITY_OPTS, RECUR_LABE
 import { edFilterEntries, FILTER_KEYS, laneOf, matchEdFilter, parseEdFilter, type Lane } from "@/lib/task-filter";
 import { PriBadge } from "../Pri";
 import Composer from "../Composer";
+import Tidy from "./Tidy";
 import { DateIn } from "../AddModal";
 import { DONE_DAYS, deleteTask, patchTask, restoreTask, useMeta, useTasks } from "../data";
 import { emitChanged, Seg, useTaskKeys, useToast } from "../ui";
@@ -55,6 +56,8 @@ export default function Tasks() {
   };
   const setParam = (k: string, v: string | null) => setParams({ [k]: v });
   const setFilter = (v: Filter) => setParam("f", v === "all" ? null : v);
+  // 정리 필요(팀장) — 옛 「정리 필요」 탭을 여기로 합쳤다(2026-12-17). `?fix=1` 이면 목록 대신 고치는 화면
+  const fixMode = sp.get("fix") === "1" && !!meta?.me.lead;
   const areaName = area ? meta?.areas.find((a) => a.id === area)?.name ?? null : null;
   const whoName = who ? meta?.people.find((p) => p.id === who)?.name ?? null : null;
   // 검색 — 치는 동안은 칸에만, 잠깐 멈추면 주소에
@@ -166,8 +169,13 @@ export default function Tasks() {
     <div className="tsk">
       <div className="tsk-head">
         <h1 className="ed-h1">전체 업무</h1>
-        <a className="tsk-csv" href={csvHref} download>CSV 내보내기</a>
+        <span className="tsk-hr">
+          {meta?.me.lead && <button type="button" className={`tsk-fix${fixMode ? " on" : ""}`} aria-pressed={fixMode} title="담당 · 기한 · 카테고리 · 목표가 빠진 업무를 바로 고친다"
+                                    onClick={() => setParam("fix", fixMode ? null : "1")}>정리 필요</button>}
+          {!fixMode && <a className="tsk-csv" href={csvHref} download>CSV 내보내기</a>}
+        </span>
       </div>
+      {fixMode ? <Tidy embedded /> : <>
       <Composer hotkey />
       <div className="tsk-bar">
         <Seg value={narrow ? mobileLane : filter} onChange={(v) => setFilter(v as Filter)} className="tsk-seg"
@@ -263,6 +271,7 @@ export default function Tasks() {
           <button type="button" onClick={() => setSel([])}>해제</button>
         </div>
       )}
+      </>}
       {toast}
     </div>
   );

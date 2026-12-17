@@ -75,12 +75,12 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
     <>
       <div className="pf-head">
         <H className="ed-h1">가격 분석</H>
-        <span className="pf-when">활성 회원 {nowActive}명 기준(30일 안에 들어온 회원 · 내부 계정 제외) · 한 달</span>
+        <span className="pf-when" title="30일 안에 들어온 회원 · 내부 계정 제외">활성 회원 {nowActive}명 · 한 달</span>
         <em className="cx-chip mid pu-adm">관리자용</em>
         <span className="pf-sp" />
         <Glossary />
       </div>
-      {!pr.length && <div className="pf-stale">가격표가 없어 가격 분석이 비어 있습니다. 「비용 · 매출 분석 → 설정」에서 요청서 엑셀을 올려 주세요.</div>}
+      {!pr.length && <div className="pf-stale" title="「비용 · 매출 분석 → 설정」에서 요청서 엑셀을 올려 주세요">가격표가 없어 비어 있습니다</div>}
 
       <div className="in-gauges">
         {[1, 6, 12].map((m) => { const r = one(m); const ratio = r && r.net > 0 ? M.total / r.net : null; return (
@@ -93,11 +93,11 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
       </div>
 
       <div className="in-kpis">
-        <div className="in-kpi"><span><Term term="회원 1명당 월 비용" plain="한 달 서버 · 운영비를 30일 안에 들어온 회원 수로 나눈 값" src="계산" /></span><b><Num v={won(M.total)} /></b><small>고정 {won(M.fixed)} + 변동 {won(M.variable)}</small></div>
+        <div className="in-kpi"><span><Term term="회원 1명당 월 비용" plain="한 달 서버 · 운영비를 30일 안에 들어온 회원 수로 나눈 값" src="계산" /></span><b><Num v={won(M.total)} /></b><small title={`고정 ${won(M.fixed)} + 변동 ${won(M.variable)}`}>변동 {won(M.variable)}</small></div>
         <div className="in-kpi"><span><Term term="1명당 페이지뷰" plain="플랫폼 화면(Vercel) 30일 페이지뷰 ÷ 활성 회원" src="Vercel" /></span><b><Num v={M.pageviews.toFixed(1)} /></b><small>방문 {M.visits.toFixed(1)}회</small></div>
         <div className="in-kpi"><span><Term term="1명당 수업" plain="최근 30일 수업 수 ÷ 활성 회원" src="AWS DB" /></span><b><Num v={`${M.sessions.toFixed(1)}회`} /></b><small>수업 1회당 {won(M.perSession)}</small></div>
         <div className="in-kpi"><span><Term term="수업한 교사 1명당 시간" plain="최근 30일 수업 시간(한 수업 3시간까지) ÷ 수업을 연 회원" src="AWS DB" /></span><b><Num v={`${Math.round(M.lessonMinPerTeacher)}분`} /></b><small>30일</small></div>
-        <div className="in-kpi"><span><Term term="1명당 콘텐츠 소비 원가" plain="키트별 원가(연결된 프로젝트 비용 + 수업 수 비율로 나눈 공통비) 합 ÷ 활성 회원" src="계산" /></span><b><Num v={won(M.contentCost)} /></b><small>콘텐츠 원가 기준</small></div>
+        <div className="in-kpi"><span><Term term="1명당 콘텐츠 원가" plain="키트별 원가(연결된 프로젝트 비용 + 수업 수 비율로 나눈 공통비) 합 ÷ 활성 회원" src="계산" /></span><b><Num v={won(M.contentCost)} /></b><small>콘텐츠 원가 기준</small></div>
         <div className="in-kpi"><span><Term term="나가는 데이터 1명당" plain="서버가 밖으로 보낸 양(EC2) ÷ 활성 회원 — 수집 2차에서 들어옵니다" src="수집 2차" /></span><b>—</b><small>수집 2차 후 표시</small></div>
       </div>
 
@@ -144,7 +144,7 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
 
         {chosen && sc && (
           <section className="pf-card wide">
-            <h2 title="조절하면 바로 다시 계산">회원이 이만큼이면?</h2>
+            <h2 title={`조절하면 바로 다시 계산 · 가정: 변동비는 활성 회원 수에 비례, 활성 ${U.cap.activeLimit.toLocaleString()}명마다 서버 증설 월 $${U.cap.stepUSD}(설정에서 바꿈). 실제 서버 지표(CPU · 메모리)가 수집 2차로 들어오면 증설 시점을 실측으로 바꿉니다.`}>회원이 이만큼이면?</h2>
             <div className="in-sim">
               <label><span>활성 회원 <b>{A.toLocaleString()}명</b></span>
                 <input type="range" min={1} max={Math.max(2000, nowActive * 20)} value={A} onChange={(e) => setAct(Number(e.target.value))} aria-label="활성 회원 수" /></label>
@@ -167,7 +167,6 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
                      { name: "매출", values: steps.map((n) => scenario(U, n, paid / 100, chosen.monthly).revenue), area: true },
                      { name: "비용", values: steps.map((n) => costAt(n, U.base, U.cap)), color: 2 },
                    ]} height={200} />
-            <p className="pf-note">가정: 변동비는 활성 회원 수에 비례, 활성 {U.cap.activeLimit.toLocaleString()}명마다 서버 증설 월 ${U.cap.stepUSD}(설정에서 바꿈). 실제 서버 지표(CPU · 메모리)가 수집 2차로 들어오면 증설 시점을 실측으로 바꿉니다.</p>
           </section>
         )}
       </div>

@@ -83,6 +83,7 @@ export default function Person({ personId, meId }: { personId: number; meId: num
           </div>
           {canLead && meta && (
             <select className="ed-input pc-pick" value={personId} aria-label="사람 바꾸기" onChange={(e) => router.push(`/v3/people/${e.target.value}`)}>
+              <option value="team">팀 전체</option>
               {meta.people.map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `나 · ${p.name}` : p.name}</option>)}
             </select>
           )}
@@ -118,7 +119,7 @@ export default function Person({ personId, meId }: { personId: number; meId: num
       </div>
 
       <div className="pc-cols">
-        <section className="pc-sec">
+        <section className="pc-sec" data-user-text>
           <h2>열린 업무 <span className="tn">{card.open.length}</span></h2>
           {card.open.length ? card.open.map((t) => (
             <button key={t.id} type="button" className={`pc-row${t.over ? " over" : ""}`} onClick={() => open(t.id)}>
@@ -135,7 +136,7 @@ export default function Person({ personId, meId }: { personId: number; meId: num
             </button>
           )) : <div className="pc-empty">이 기간 완료 없음</div>}
         </section>
-        <section className="pc-sec">
+        <section className="pc-sec" data-user-text>
           <h2>업무일지 <span className="tn">{card.logs.length}</span>
             {canLead && personId !== meId && <Link className="pc-more" href={`/v3/log?owner=${personId}`}>전체 보기 →</Link>}</h2>
           {card.logs.length ? card.logs.slice(0, 14).map((l) => (

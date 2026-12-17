@@ -38,7 +38,6 @@ export const MENU: MenuItem[] = [
       tab("전체 업무", "tasks"),
       tab("팀원별 현황", "control"),
       tab("성과 카드", "people/me", { match: [p("people")] }),
-      tab("정리 필요", "tidy", { lead: true }),
     ],
   },
   { label: "회의", href: p("room"), match: [p("room")] },
@@ -49,7 +48,6 @@ export const MENU: MenuItem[] = [
       tab("내 월간 보고", "report"),
       tab("팀 보고", "reports"),
       tab("목표", "goals"),
-      tab("성과 분석", "stats", { lead: true }),
     ],
   },
   // 문서 — 노션처럼 쓰는 페이지 · 데이터베이스 표(2026-12-15)

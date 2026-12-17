@@ -1,12 +1,15 @@
 "use client";
 
-// 성과 분석 (DESIGN.md 5.8 · stats.dc.html) — 분석 관제. 숫자는 `/api/ed/stats` 가 센다.
+// 성과 카드 › 팀 전체 (DESIGN.md 5.8 · stats.dc.html) — 팀장용 분석. 숫자는 `/api/ed/stats` 가 센다.
+// 2026-12-17 「성과 분석」 탭을 성과 카드에 합쳤다 — 주소는 /v3/people/team, 사람 고르기 칸에서 사람 카드와 오간다.
 // 색은 accent · accent 45% · faint · green · red 만. 지속 움직임은 「오늘」 점의 ping 하나.
 // 가장 큰 카드는 「고른 달 기한 업무 소진 추이」(2026-12 — 지난 가오픈 기준 카드를 바꿨다). 그래프는 마우스를 올리거나 눌러서(터치) 수치를 본다.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDays, md } from "@/lib/ed/core";
 import { api } from "../ui";
+import { useMeta } from "../data";
 import { downloadXlsx } from "@/lib/ed/xlsx";
 import type { StatsData } from "@/lib/ed/stats";
 
@@ -28,6 +31,8 @@ const shiftMonth = (m: string, n: number) => {
 interface Ai { expect: string; cause: string; suggest: string }
 
 export default function Stats({ initialMonth }: { initialMonth: string }) {
+  const meta = useMeta();
+  const router = useRouter();
   const [month, setMonth] = useState(initialMonth);
   const [data, setData] = useState<StatsData | null>(null);
   const [err, setErr] = useState("");
@@ -70,7 +75,13 @@ export default function Stats({ initialMonth }: { initialMonth: string }) {
   const head = (
     <div className="st-head">
       <div className="st-hl">
-        <h1 className="ed-h1">성과 분석</h1>
+        <h1 className="ed-h1">팀 전체</h1>
+        {meta && (
+          <select className="ed-input pc-pick" value="team" aria-label="사람 바꾸기" onChange={(e) => router.push(`/v3/people/${e.target.value}`)}>
+            <option value="team">팀 전체</option>
+            {meta.people.map((x) => <option key={x.id} value={x.id}>{x.id === meta.me.id ? `나 · ${x.name}` : x.name}</option>)}
+          </select>
+        )}
         <div className="st-mon">
           <button type="button" onClick={() => move(-1)} aria-label="이전 달">‹</button>
           <span className="tn">{title}</span>

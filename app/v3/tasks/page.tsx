@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getLiveSession } from "@/lib/auth";
 import Tasks from "@/components/ed/screens/Tasks";
 import "../../ed-tasks.css";
+import "../../ed-person.css"; // 정리 필요(Tidy) 모양 — ?fix=1
 
 export const dynamic = "force-dynamic";
 
