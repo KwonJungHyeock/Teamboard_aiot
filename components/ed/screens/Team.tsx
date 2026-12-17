@@ -4,12 +4,13 @@
 //   ① 표지 — 슬로건(`*낱말*` 강조) · 보조 한 줄, 오른쪽에 팀 구성(파트 → 사람).
 //   ② 사람 판 — 사람마다 세로 판 하나(색 = 그 사람 색, 큰 성 글자가 배경). 올리거나 누르면 그 판이 넓게 펼쳐지고
 //      파트 · 이름 · 직급·직책 · 업무 범위 · 지금 맡은 업무가 순서대로 올라온다. 접힌 판은 세로 이름만.
-//   ③ 팀 한눈에 — 우리가 맡은 일 · 일하는 방식(팀장이 「슬로건 고치기」에서) · 이번 팀 목표 · 다가오는 팀 일정.
+//   ③ 업무 현황 — 진행 · 검토 · 시작 전 · 이번 주 마감 · 늦음 · 이번 달 끝냄(숫자 한 줄) / 카테고리별 막대 / 이번 주 마감 / 최근 끝낸 일.
+//   ④ 팀 한눈에 — 우리가 맡은 일 · 일하는 방식(팀장이 「슬로건 고치기」에서) · 이번 팀 목표 · 다가오는 팀 일정.
 //   2026-12-17 대표: 함께 일한 그래프 · 업무 숫자는 뺐다 / 사람 판은 작게, 팀 전반 정보를 한 화면에.
 //   색 띠 · 카드 줄 · 상자 안 상자 없음. 무한 반복 움직임 없음.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { initial, personColors } from "@/lib/ed/core";
+import { addDays, initial, personColors, todayKst, wd } from "@/lib/ed/core";
 import { useMeta } from "../data";
 import { api, useToast } from "../ui";
 
@@ -19,7 +20,15 @@ interface View {
   intro: { slogan: string; line: string; does: string[]; ways: string[] }; members: Member[]; canLead: boolean; meId: number; readOnly: boolean;
   goals: { id: number; title: string; period: string; progress: number | null }[];
   events: { id: number; title: string; date: string; time: string }[];
+  work: Work;
   hidden: { id: number; name: string }[];
+}
+
+interface Work {
+  doing: number; review: number; todo: number; late: number; dueWeek: number; doneMonth: number;
+  areas: { id: number; name: string; todo: number; doing: number; review: number; doneMonth: number }[];
+  due: { id: number; title: string; due: string; who: number | null; whoName: string | null; status: string }[];
+  done: { id: number; title: string; at: string; who: number | null; whoName: string | null }[];
 }
 
 /** `*낱말*` → 강조 */
@@ -105,7 +114,10 @@ export default function TeamScreen() {
         )}
       </section>
 
-      {/* ③ 팀 한눈에 — 맡은 일 · 일하는 방식 · 이번 목표 · 다가오는 일정. 칸은 여백과 위 선으로만 */}
+      {/* ③ 업무 현황 — 팀 업무가 지금 어디에 몰려 있고, 이번 주 무엇이 끝나야 하는지 */}
+      <WorkNow w={v.work} colorOf={colorOf} />
+
+      {/* ④ 팀 한눈에 — 맡은 일 · 일하는 방식 · 이번 목표 · 다가오는 일정. 칸은 여백과 위 선으로만 */}
       <section className="tm-info" aria-label="팀 한눈에">
         {v.intro.does.length > 0 && (
           <div className="tm-col">
@@ -150,6 +162,98 @@ export default function TeamScreen() {
       </section>
       {toast}
     </div>
+  );
+}
+
+/** 업무 현황 — 숫자 한 줄(상자 없이) · 카테고리별 막대 · 이번 주 마감 · 최근 끝낸 일 */
+function WorkNow({ w, colorOf }: { w: Work; colorOf: (id: number) => string }) {
+  const today = todayKst();
+  const max = Math.max(1, ...w.areas.map((a) => a.todo + a.doing + a.review));
+  const open = w.doing + w.review + w.todo;
+  const dueLabel = (d: string) => {
+    if (d < today) { const n = Math.round((Date.parse(today) - Date.parse(d)) / 864e5); return { t: `${n}일 지남`, late: true }; }
+    if (d === today) return { t: "오늘", late: false };
+    if (d === addDays(today, 1)) return { t: "내일", late: false };
+    return { t: `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))} ${wd(d)}`, late: false };
+  };
+  const ago = (d: string) => {
+    const n = Math.round((Date.parse(today) - Date.parse(d)) / 864e5);
+    return n <= 0 ? "오늘" : n === 1 ? "어제" : `${n}일 전`;
+  };
+  const Who = ({ id, name }: { id: number | null; name: string | null }) =>
+    name ? <span className="w" style={{ ["--pc" as string]: id ? colorOf(id) : "var(--faint)" }}>{name}</span> : <span className="w none">담당 없음</span>;
+  return (
+    <section className="tm-work" aria-label="업무 현황">
+      <div className="tm-wh">
+        <h2 className="tm-h2">업무 현황</h2>
+        <dl className="tm-wnums">
+          <div><dt>진행</dt><dd className="tn">{w.doing}</dd></div>
+          <div><dt>검토</dt><dd className="tn">{w.review}</dd></div>
+          <div><dt>시작 전</dt><dd className="tn">{w.todo}</dd></div>
+          <div><dt>이번 주 마감</dt><dd className="tn">{w.dueWeek}</dd></div>
+          <div className={w.late ? "late" : ""} title="기한이 지난 남은 업무(보류 빼고)"><dt>늦음</dt><dd className="tn">{w.late}</dd></div>
+          <div><dt>이번 달 끝냄</dt><dd className="tn">{w.doneMonth}</dd></div>
+        </dl>
+        <Link href="/v3/tasks" className="tm-more">전체 업무 →</Link>
+      </div>
+      <div className="tm-wgrid">
+        <div className="tm-col">
+          <h3 className="tm-h2">카테고리별
+            <span className="tm-key" aria-hidden><i className="k-doing" />진행<i className="k-review" />검토<i className="k-todo" />시작 전</span>
+          </h3>
+          {w.areas.length ? (
+            <ul className="tm-areas">
+              {w.areas.map((a) => {
+                const n = a.todo + a.doing + a.review;
+                return (
+                  <li key={a.id}>
+                    <Link href={`/v3/tasks?area=${a.id}`} title={`${a.name} · 진행 ${a.doing} · 검토 ${a.review} · 시작 전 ${a.todo} · 이번 달 끝냄 ${a.doneMonth}`}>
+                      <span className="n">{a.name}</span>
+                      <span className="bar" aria-hidden>
+                        <span style={{ width: `${(n / max) * 100}%` }}>
+                          {a.doing > 0 && <i className="k-doing" style={{ flexGrow: a.doing }} />}
+                          {a.review > 0 && <i className="k-review" style={{ flexGrow: a.review }} />}
+                          {a.todo > 0 && <i className="k-todo" style={{ flexGrow: a.todo }} />}
+                        </span>
+                      </span>
+                      <span className="c tn">{n}{a.doneMonth > 0 && <em> · 끝냄 {a.doneMonth}</em>}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="tm-none">{open ? "카테고리 없음" : "남은 팀 업무 없음"}</p>}
+        </div>
+        <div className="tm-col">
+          <h3 className="tm-h2">이번 주 마감 <b className="tn">{w.dueWeek}</b></h3>
+          {w.due.length ? (
+            <ul className="tm-tl" data-user-text>
+              {w.due.map((t) => { const l = dueLabel(t.due); return (
+                <li key={t.id}>
+                  <span className={`d tn${l.late ? " late" : ""}`}>{l.t}</span>
+                  <Link href={`/v3/about?task=${t.id}`} scroll={false} className="t" title={t.title}>{t.title}</Link>
+                  <Who id={t.who} name={t.whoName} />
+                </li>
+              ); })}
+            </ul>
+          ) : <p className="tm-none">이번 주 마감 없음</p>}
+        </div>
+        <div className="tm-col">
+          <h3 className="tm-h2">최근 끝낸 일</h3>
+          {w.done.length ? (
+            <ul className="tm-tl" data-user-text>
+              {w.done.map((t) => (
+                <li key={t.id}>
+                  <span className="d tn">{ago(t.at)}</span>
+                  <Link href={`/v3/about?task=${t.id}`} scroll={false} className="t" title={t.title}>{t.title}</Link>
+                  <Who id={t.who} name={t.whoName} />
+                </li>
+              ))}
+            </ul>
+          ) : <p className="tm-none">끝낸 팀 업무 없음</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 

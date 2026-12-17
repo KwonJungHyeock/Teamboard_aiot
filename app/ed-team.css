@@ -1,7 +1,8 @@
 /* 팀 소개 v3 (2026-12-17 — 표지 · 사람 판 · 팀 한눈에). 상자 · 색 띠 · 카드 줄 없음 (CLAUDE.md 화면 디자인)
    ① 표지: 슬로건 + 오른쪽 팀 구성(파트 → 사람, 얇은 선으로만)
    ② 사람 판: 판이 나란히, 하나가 펼쳐진다(flex-grow). 판 자체가 그림 — 사진 또는 사람 색 + 큰 이니셜
-   ③ 팀 한눈에: 맡은 일 · 일하는 방식 · 목표 · 일정 — 칸은 여백, 묶음은 위 선 하나
+   ③ 업무 현황: 숫자 한 줄(상자 없이) · 카테고리별 쌓은 막대(진행 · 검토 · 시작 전, 한 색의 짙고 옅음) · 마감 · 끝낸 일
+   ④ 팀 한눈에: 맡은 일 · 일하는 방식 · 목표 · 일정 — 칸은 여백, 묶음은 위 선 하나
    움직임: 판 펼치기 · 글 떠오르기 — 모두 한 번(backwards), 무한 반복 없음 */
 .tm-page { max-width: none; gap: 44px; overflow: visible; }
 .tm-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -73,7 +74,44 @@
 .tm-pan.on:hover .tm-cedit, .tm-cedit:focus-visible, .tm-cedit.ask { opacity: 1; }
 .tm-editbox { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
 
-/* ③ 팀 한눈에 */
+/* ③ 업무 현황 */
+.tm-work { display: flex; flex-direction: column; gap: 26px; padding-top: 28px; border-top: 1px solid var(--line); animation: tmRise .7s var(--ease) .3s backwards; }
+.tm-wh { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px 40px; }
+.tm-wh > .tm-h2 { align-self: flex-start; }
+.tm-wnums { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 0; }
+.tm-wnums div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.tm-wnums dt { font-size: 12px; font-weight: 600; color: var(--faint); }
+.tm-wnums dd { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.035em; line-height: 1; color: var(--ink); }
+.tm-wnums .late dd { color: var(--red); }
+.tm-wh > .tm-more { align-self: flex-start; }
+.tm-wgrid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 28px 48px; }
+.k-doing { background: var(--accent); }
+.k-review { background: color-mix(in oklch, var(--accent) 50%, transparent); }
+.k-todo { background: color-mix(in oklch, var(--ink) 16%, transparent); }
+.tm-key { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--faint); }
+.tm-key i { width: 8px; height: 8px; border-radius: 2px; margin-left: 6px; }
+.tm-areas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.tm-areas a { display: grid; grid-template-columns: 112px minmax(0, 1fr) 92px; gap: 12px; align-items: center; padding: 7px 0; }
+.tm-areas .n { font-size: 13.5px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-areas a:hover .n { color: var(--accent); }
+.tm-areas .bar { display: block; height: 10px; }
+.tm-areas .bar > span { display: flex; gap: 2px; height: 100%; min-width: 4px; }
+.tm-areas .bar i { min-width: 3px; border-radius: 3px; }
+.tm-areas .c { font-size: 13px; font-weight: 750; color: var(--ink); text-align: right; white-space: nowrap; }
+.tm-areas .c em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--faint); }
+.tm-tl { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.tm-tl li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
+.tm-tl li:first-child { border-top: 0; padding-top: 0; }
+.tm-tl .d { font-size: 12px; font-weight: 700; color: var(--faint); white-space: nowrap; }
+.tm-tl .d.late { color: var(--red); }
+.tm-tl .t { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-tl .t:hover { color: var(--accent); }
+.tm-tl .w { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+.tm-tl .w::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pc); }
+.tm-tl .w.none { color: var(--faint); }
+.tm-tl .w.none::before { display: none; }
+
+/* ④ 팀 한눈에 */
 .tm-info { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 48px; padding-top: 28px; border-top: 1px solid var(--line); animation: tmRise .7s var(--ease) .35s backwards; }
 .tm-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .tm-more { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: 0; }
@@ -157,6 +195,8 @@
 }
 @media (max-width: 1280px) {
   .tm-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tm-wgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tm-wgrid > :first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 1100px) {
   .tm-cover { grid-template-columns: minmax(0, 1fr); }

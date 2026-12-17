@@ -24,10 +24,22 @@ export interface TeamView {
   intro: TeamIntro; members: TeamMember[]; canLead: boolean; meId: number; readOnly: boolean;
   /** 지금 기간에 걸친 팀 목표(분기 → 월 → 연) — 진척은 목표 탭이 저장한 값 */
   goals: { id: number; title: string; period: string; progress: number | null }[];
+  /** 팀 업무 현황(공개 팀 업무 · 위 업무만) — 2026-12-17 대표: 플랫폼 업무 현황 · 팀 파악 */
+  work: TeamWork;
   /** 앞으로 2주 팀 일정 */
   events: { id: number; title: string; date: string; time: string }[];
   /** 팀장 · 관리자에게만 — 숨긴 사람(「사람 정하기」에서 다시 보이게) */
   hidden: { id: number; name: string }[];
+}
+export interface TeamWork {
+  /** 진행 · 검토 · 시작 전 · 기한 지남(보류 빼고) · 이번 주(일요일까지) 마감 · 이번 달 끝냄 */
+  doing: number; review: number; todo: number; late: number; dueWeek: number; doneMonth: number;
+  /** 카테고리마다 — 남은 일이 있거나 이번 달 끝낸 일이 있는 것만 */
+  areas: { id: number; name: string; todo: number; doing: number; review: number; doneMonth: number }[];
+  /** 이번 주 안 마감 + 2주 안에 지난 것(보류 빼고, 더 오래된 건 「늦음」 숫자에만) — 기한 순 */
+  due: { id: number; title: string; due: string; who: number | null; whoName: string | null; status: string }[];
+  /** 최근 끝낸 일 — at 은 끝낸 날(KST YYYY-MM-DD) */
+  done: { id: number; title: string; at: string; who: number | null; whoName: string | null }[];
 }
 /** 슬로건을 아직 안 정했을 때 — `*낱말*` 은 강조 */
 export const DEFAULT_INTRO: TeamIntro = {
@@ -76,7 +88,10 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
   const visible = people.map((p) => p.id);
   // 지금 맡은 팀 업무(공개 · 살아 있음 · 위 업무) 둘
   const TEAM = `t.is_active AND t.visibility = 'team' AND t.parent_task_id IS NULL`;
-  const [nowRows, goals, events] = await Promise.all([
+  const TODAY = `(now() AT TIME ZONE 'Asia/Seoul')::date`;
+  const SUNDAY = `(${TODAY} + (7 - EXTRACT(ISODOW FROM ${TODAY})::int))`;
+  const MONTH = `date_trunc('month', now() AT TIME ZONE 'Asia/Seoul')`;
+  const [nowRows, goals, events, sums, areas, due, done] = await Promise.all([
     query<{ aid: number; id: number; title: string; status: string }>(
       `SELECT x.aid, x.id, x.title, x.status FROM (
          SELECT t.assignee_id AS aid, t.id, t.title, t.status,
@@ -95,6 +110,30 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
          FROM event e
         WHERE e.is_active AND e.is_team AND e.end_at > now() AND e.start_at < now() + interval '14 days'
         ORDER BY e.start_at LIMIT 5`),
+    queryOne<Omit<TeamWork, "areas" | "due" | "done">>(
+      `SELECT count(*) FILTER (WHERE t.status = 'doing')::int AS doing, count(*) FILTER (WHERE t.status = 'review')::int AS review,
+              count(*) FILTER (WHERE t.status = 'todo')::int AS todo,
+              count(*) FILTER (WHERE t.status IN ('todo','doing','review') AND t.due_date < ${TODAY})::int AS late,
+              count(*) FILTER (WHERE t.status IN ('todo','doing','review') AND t.due_date BETWEEN ${TODAY} AND ${SUNDAY})::int AS "dueWeek",
+              count(*) FILTER (WHERE t.status = 'done' AND (t.completed_at AT TIME ZONE 'Asia/Seoul') >= ${MONTH})::int AS "doneMonth"
+         FROM task t WHERE ${TEAM}`),
+    query<TeamWork["areas"][number]>(
+      `SELECT a.id, a.name,
+              count(t.id) FILTER (WHERE t.status = 'todo')::int AS todo, count(t.id) FILTER (WHERE t.status = 'doing')::int AS doing,
+              count(t.id) FILTER (WHERE t.status = 'review')::int AS review,
+              count(t.id) FILTER (WHERE t.status = 'done' AND (t.completed_at AT TIME ZONE 'Asia/Seoul') >= ${MONTH})::int AS "doneMonth"
+         FROM area a LEFT JOIN task t ON t.area_id = a.id AND ${TEAM}
+        WHERE a.is_active GROUP BY a.id, a.name, a.sort_order ORDER BY a.sort_order, a.id`),
+    query<TeamWork["due"][number]>(
+      `SELECT t.id, t.title, t.due_date::text AS due, t.assignee_id AS who, a.display_name AS "whoName", t.status
+         FROM task t LEFT JOIN actor a ON a.id = t.assignee_id
+        WHERE ${TEAM} AND t.status IN ('todo','doing','review') AND t.due_date BETWEEN ${TODAY} - 14 AND ${SUNDAY}
+        ORDER BY t.due_date, t.id LIMIT 6`),
+    query<TeamWork["done"][number]>(
+      `SELECT t.id, t.title, to_char(t.completed_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS at, t.assignee_id AS who, a.display_name AS "whoName"
+         FROM task t LEFT JOIN actor a ON a.id = t.assignee_id
+        WHERE ${TEAM} AND t.status = 'done' AND t.completed_at IS NOT NULL
+        ORDER BY t.completed_at DESC LIMIT 5`),
   ]);
   const nowOf = new Map<number, TeamMember["now"]>();
   for (const r of nowRows) { const xs = nowOf.get(r.aid) ?? []; xs.push({ id: r.id, title: r.title, status: r.status }); nowOf.set(r.aid, xs); }
@@ -109,6 +148,10 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
     },
     goals: goals.map((g) => ({ id: g.id, title: g.title, period: g.period, progress: g.progress === null ? null : Math.round(Number(g.progress)) })),
     events,
+    work: {
+      doing: 0, review: 0, todo: 0, late: 0, dueWeek: 0, doneMonth: 0, ...(sums ?? {}),
+      areas: areas.filter((a) => a.todo + a.doing + a.review + a.doneMonth > 0), due, done,
+    },
     members: people.map((p) => ({ ...p, now: nowOf.get(p.id) ?? [], profile: pv[String(p.id)] ? cleanProfile(pv[String(p.id)]) : EMPTY })),
     canLead: isLeadUser(s) && !viaClaude(s),
     meId: s.id,
