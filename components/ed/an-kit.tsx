@@ -156,7 +156,7 @@ export function PeopleList({ title, people, now, max = 8, onContact }: { title: 
       <ul>
         {people.slice(0, max).map((p) => (
           <li key={p.id}>
-            <span className="who"><b>{p.name || "(이름 없음)"}</b><small>{p.school || p.email}</small></span>
+            <span className="who"><b>{p.name || `회원 #${p.id}`}</b><small>{p.school || p.email || "—"}</small></span>
             <span className="d" title="가입">가입 {ago(p.signedAt)}</span>
             <span className="d" title="마지막 접속">접속 {ago(p.lastLoginAt)}</span>
             {onContact && <button type="button" className="ed-btn sm" onClick={() => onContact(p)}>연락</button>}

@@ -11,7 +11,7 @@ import { shortKit } from "@/lib/platform-map";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  LOGIN_METHODS, PASS_STATE_LABEL, TIER_LABEL, classScore, classTier, inLast7, internalReason, isInternal, isPaid, levelLabel, passLive, passState,
+  LOGIN_METHODS, PASS_STATE_LABEL, TIER_LABEL, classScore, classTier, inLast7, internalReason, isInternal, isPaid, levelLabel, passLive, passState, pfLabel,
   sourceLabel, typeLabel, userScore, userTier,
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
@@ -257,7 +257,7 @@ function People({ v, now, init, onOpen }: { v: View; now: number; init: string; 
       if (tier && userTier(sc) !== tier) return false;
       if (!hit(u, f)) return false;
       if (type && u.accountType !== type) return false;
-      return !s || [u.name, u.school, u.email].some((x) => x.toLowerCase().includes(s));
+      return !s || [u.name, u.school, u.email, `#${u.id}`].some((x) => x.toLowerCase().includes(s));
     }).sort((a, b) => sort === "new" ? Date.parse(b.createdAt) - Date.parse(a.createdAt)
       : sort === "login" ? (Date.parse(b.lastLoginAt ?? "") || 0) - (Date.parse(a.lastLoginAt ?? "") || 0)
       : sort === "s14" ? b.s14 - a.s14 || b.sAll - a.sAll
@@ -282,7 +282,7 @@ function People({ v, now, init, onOpen }: { v: View; now: number; init: string; 
         <select className="ed-input pf-sel" value={sort} onChange={(e) => setSort(e.target.value as PSort)} aria-label="정렬">
           <option value="score">활성지수 높은 순</option><option value="new">최근 가입 순</option><option value="login">최근 접속 순</option><option value="s14">14일 수업 많은 순</option>
         </select>
-        <input className="ed-input pf-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 · 학교 · 이메일 찾기" aria-label="회원 찾기" />
+        <input className="ed-input pf-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="#번호 · 학교 찾기" aria-label="회원 찾기" />
       </div>
       <div className="pf-table">
         <div className="pf-tr hd ppl"><span>회원</span><span>학교 · 기관</span><span>가입</span><span>마지막 접속</span><span>이용권</span><span>수업 14일 · 전체</span><span>활성지수</span></div>
@@ -295,7 +295,7 @@ function People({ v, now, init, onOpen }: { v: View; now: number; init: string; 
           const cs = v.consults[u.id];
           return (
             <button key={u.id} type="button" className="pf-tr ppl row" onClick={() => onOpen(u.id)}>
-              <span className="who"><b>{u.name || "(이름 없음)"}</b><small>{typeLabel(u.accountType)}{levelLabel(u.schoolLevel) && ` · ${levelLabel(u.schoolLevel)}`}{cs && <em className="pf-cs">상담 {cs.length}</em>}{isInternal(u, v.internal) && <em className="pf-int">내부</em>}</small></span>
+              <span className="who"><b>{pfLabel(u)}</b><small>{typeLabel(u.accountType)}{levelLabel(u.schoolLevel) && ` · ${levelLabel(u.schoolLevel)}`}{cs && <em className="pf-cs">상담 {cs.length}</em>}{isInternal(u, v.internal) && <em className="pf-int">내부</em>}</small></span>
               <span className="sc">{u.school || "—"}</span>
               <span className="dt">{ymd(u.createdAt)}</span>
               <span className="dt">{ago(u.lastLoginAt, now)}</span>
@@ -325,7 +325,7 @@ function Passes({ v, now, init, onOpen }: { v: View; now: number; init: string; 
   const key = (x: (typeof all)[number]) => x.s === "soon" ? Date.parse(x.p.expiresAt!) : x.s === "before" ? Date.parse(x.p.activateBy!) : -(Date.parse(x.p.grantedAt ?? "") || 0);
   const shown = useMemo(() => {
     const w = q.trim().toLowerCase();
-    return all.filter((x) => sHit(x.s, f) && (!kit || x.p.kitId === kit) && (!w || [x.u!.name, x.u!.school, x.u!.email, x.p.plan].some((t) => t.toLowerCase().includes(w))))
+    return all.filter((x) => sHit(x.s, f) && (!kit || x.p.kitId === kit) && (!w || [x.u!.name, x.u!.school, x.u!.email, x.p.plan, `#${x.u!.id}`].some((t) => t.toLowerCase().includes(w))))
       .sort((a, b) => key(a) - key(b));
   }, [all, f, kit, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const cnt = (t: SFilter) => all.filter((x) => sHit(x.s, t)).length;
@@ -351,14 +351,14 @@ function Passes({ v, now, init, onOpen }: { v: View; now: number; init: string; 
           <option value={0}>모든 키트</option>
           {kits.map((k) => <option key={k} value={k}>{shortKit(kitName.get(k) ?? `키트 ${k}`)}</option>)}
         </select>
-        <input className="ed-input pf-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 · 학교 · 플랜 찾기" aria-label="이용권 찾기" />
+        <input className="ed-input pf-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="#번호 · 학교 · 플랜 찾기" aria-label="이용권 찾기" />
       </div>
       <div className="pf-table" data-user-text>
         <div className="pf-tr hd pas2"><span>회원</span><span>키트</span><span>플랜 · 받은 경로</span><span>받은 날</span><span>기한</span><span>상태</span></div>
         {shown.length === 0 && <div className="ed-empty pf-none">맞는 이용권이 없습니다</div>}
         {shown.slice(0, limit).map((x) => (
           <button key={x.p.id} type="button" className="pf-tr pas2 row" onClick={() => onOpen(x.p.userId)}>
-            <span className="who"><b>{x.u!.name || "(이름 없음)"}</b><small>{x.u!.school || typeLabel(x.u!.accountType)}</small></span>
+            <span className="who"><b>{pfLabel(x.u)}</b><small>{x.u!.school || typeLabel(x.u!.accountType)}</small></span>
             <span className="nm" title={kitLabel(kitName, x.p.kitId)}>{x.p.kitId ? shortKit(kitLabel(kitName, x.p.kitId)) : "키트 고르기 전"}</span>
             <span><small>{x.p.plan || "—"} · {sourceLabel(x.p.source)}</small></span>
             <span className="dt">{ymd(x.p.grantedAt)}</span>
@@ -516,15 +516,15 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
     catch (e) { window.alert(e instanceof Error ? e.message : "바꾸지 못했습니다"); }
   };
   return (
-    <Drawer onClose={onClose} label={`${u.name} 회원 정보`} width={480}>
+    <Drawer onClose={onClose} label={`${pfLabel(u)} 정보`} width={480}>
       <div className="pf-dr">
         <div className="pf-dr-h">
-          <div><h2>{u.name || "(이름 없음)"}</h2><small>{typeLabel(u.accountType)}{levelLabel(u.schoolLevel) && ` · ${levelLabel(u.schoolLevel)}`}{u.school && ` · ${u.school}`}</small></div>
+          <div><h2>{pfLabel(u)}</h2><small>{typeLabel(u.accountType)}{levelLabel(u.schoolLevel) && ` · ${levelLabel(u.schoolLevel)}`}{u.school && ` · ${u.school}`}</small></div>
           <TierChip t={userTier(sc)} score={sc} />
           <button type="button" className="ed-x" aria-label="닫기" onClick={onClose}>×</button>
         </div>
         <dl className="pf-dl">
-          <dt>이메일</dt><dd>{u.email || "—"}</dd>
+          {u.email ? <><dt>이메일</dt><dd>{u.email}</dd></> : <><dt>연락</dt><dd title="이름 · 이메일은 업무관리에 남기지 않습니다(국외 보관 줄이기). 플랫폼 관리 화면에서 회원 번호로 찾으세요.">플랫폼에서 #{u.id}</dd></>}
           <dt>가입</dt><dd>{ymd(u.createdAt)} ({ago(u.createdAt, now)})</dd>
           <dt>마지막 접속</dt><dd>{u.lastLoginAt ? `${ymd(u.lastLoginAt)} (${ago(u.lastLoginAt, now)})` : "없음"} · 30일 {u.logins30}번</dd>
           <dt>로그인</dt><dd>{u.loginMethods.map((m) => LOGIN_METHODS[m] ?? m).join(" · ") || "—"}</dd>
@@ -620,11 +620,13 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
   const byEmail = useMemo(() => {
     const m = new Map<string, PfUser[]>();
     for (const u of v.users) { const k = u.email.trim().toLowerCase(); if (k) m.set(k, [...(m.get(k) ?? []), u]); }
+    const byId = new Map(v.users.map((u) => [u.id, u]));
+    for (const [e, ids] of Object.entries(v.internal.emailIds ?? {})) if (!m.has(e)) m.set(e, ids.map((i) => byId.get(i)).filter((u): u is PfUser => !!u));
     return m;
   }, [v.users]);
   const byId = useMemo(() => new Map(v.users.map((u) => [u.id, u])), [v.users]);
   const fail = (e: unknown) => setMsg({ text: e instanceof Error ? e.message : "저장하지 못했습니다" });
-  const who = (u?: PfUser) => (u ? `${u.name || "(이름 없음)"} · ${u.school || typeLabel(u.accountType)}` : "");
+  const who = (u?: PfUser) => (u ? `${pfLabel(u)} · ${u.school || typeLabel(u.accountType)}` : "");
 
   const putEmails = async (next: string[]) => {
     await api("/api/ed/platform/internal", { method: "PUT", body: { emails: next } });
@@ -644,7 +646,7 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
     const t = q.trim().toLowerCase();
     if (t.length < 2 || /[\s,;@]/.test(t) || /^#?\d+$/.test(t)) return [];
     return v.users.filter((u) => !isInternal(u, { ...draft, domains: [], schools: [], names: [], prefixes: [] }) &&
-      (u.name.toLowerCase().includes(t) || u.email.toLowerCase().includes(t) || String(u.id) === t.replace(/^#/, ""))).slice(0, 6);
+      (u.name.toLowerCase().includes(t) || u.email.toLowerCase().includes(t) || (t.length >= 2 && u.school.toLowerCase().includes(t)) || String(u.id) === t.replace(/^#/, ""))).slice(0, 6);
   }, [q, v.users, em, ids]); // eslint-disable-line react-hooks/exhaustive-deps
   // 붙여 넣은 글 풀기 — 이메일 · 회원 번호는 한꺼번에, 그 밖은 「모양이 이상함」
   const parsed = useMemo(() => {
@@ -662,7 +664,7 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
     const { toks, newEm, newIds, dup, bad, bulk } = parsed;
     if (!bulk && sugg.length === 1) return addUser(sugg[0]);
     if (!newEm.length && !newIds.length) {
-      setMsg({ text: !toks.length ? "이메일이나 회원 번호를 적으세요." : dup ? "이미 목록에 있습니다." : "이메일 · 회원 번호 모양이 아닙니다. 이름은 적은 뒤 아래 목록에서 고르세요." });
+      setMsg({ text: !toks.length ? "이메일이나 회원 번호를 적으세요." : dup ? "이미 목록에 있습니다." : "이메일 · 회원 번호 모양이 아닙니다. 학교는 적은 뒤 아래 목록에서 고르세요." });
       return;
     }
     const n = newEm.length + newIds.length;
@@ -675,7 +677,7 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
   const addUser = (u: PfUser) => {
     const e = u.email.trim().toLowerCase();
     void run(async () => { if (e) await putEmails(Array.from(new Set([...em, e]))); else await putId(u.id, true); setQ(""); },
-      { text: `${u.name || e || `#${u.id}`} 을(를) 제외 계정에 넣었습니다.` });
+      { text: `${e || pfLabel(u)} 을(를) 제외 계정에 넣었습니다.` });
   };
   const removeEmail = (e: string) => {
     const before = em;
@@ -711,7 +713,7 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
           <textarea className="ed-input" value={q} onChange={(e) => setQ(e.target.value)} disabled={busy}
             rows={Math.min(8, Math.max(2, q.split("\n").length))}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); addFromText(); } }}
-            placeholder={"이메일 · 회원 번호를 붙여 넣으세요 — 여러 개 한 번에 (한 줄에 하나 또는 쉼표로)\n이름을 적으면 맞는 회원을 찾아 줍니다"} aria-label="제외할 계정" />
+            placeholder={"이메일 · 회원 번호를 붙여 넣으세요 — 여러 개 한 번에 (한 줄에 하나 또는 쉼표로)\n학교를 적으면 맞는 회원을 찾아 줍니다"} aria-label="제외할 계정" />
           <div className="pf-int-addbar">
             <small>
               {parsed.bulk
@@ -727,7 +729,7 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
           <div className="pf-int-prev" aria-label="넣을 것 미리 보기">
             {parsed.newEm.map((e) => {
               const us = byEmail.get(e) ?? [];
-              return <span key={e} className={us.length ? "on" : ""} title={us.length ? us.map((u) => who(u)).join(", ") : "플랫폼에 아직 없는 주소"}>{e}{us.length ? ` · ${us[0].name || "이름 없음"}` : ""}</span>;
+              return <span key={e} className={us.length ? "on" : ""} title={us.length ? us.map((u) => who(u)).join(", ") : "플랫폼에 아직 없는 주소"}>{e}{us.length ? ` · ${pfLabel(us[0])}` : ""}</span>;
             })}
             {parsed.newIds.map((id) => <span key={id} className={byId.has(id) ? "on" : ""}>#{id}{byId.get(id)?.name ? ` · ${byId.get(id)!.name}` : ""}</span>)}
             {parsed.bad.map((x) => <span key={x} className="bad" title="이메일 · 회원 번호가 아니라 넣지 않습니다">{x}</span>)}
@@ -737,7 +739,7 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
           <div className="pf-int-sugg" role="listbox" aria-label="찾은 계정">
             {sugg.map((u) => (
               <button key={u.id} type="button" className="pf-dr-row" disabled={busy} onClick={() => addUser(u)}>
-                <span><b>{u.name || "(이름 없음)"}</b><small>{u.email || "(이메일 없음)"} · #{u.id}</small></span><span className="r"><small>넣기 +</small></span>
+                <span><b>{pfLabel(u)}</b><small>{u.email || u.school || typeLabel(u.accountType)} · #{u.id}</small></span><span className="r"><small>넣기 +</small></span>
               </button>
             ))}
           </div>
@@ -777,13 +779,13 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
         <h3>규칙 <small>이 규칙과 제외 계정을 합쳐 내부 계정 {hit}명 (저장 전 미리 보기)</small></h3>
         {field("domains", "이메일 도메인 (쉼표로 여러 개)", "robodyne.co.kr")}
         {field("schools", "테스트 학교 · 기관 (이름에 이 글자가 들어가면)", "로보다인초등학교")}
-        {field("names", "직원 이름 (한글 · 영문 — 영문은 순서 · 철자가 조금 달라도 같은 사람)", "홍길동, Hong Gildong")}
-        {field("prefixes", "테스트 계정 앞글자 (이메일 앞부분 · 이름이 이렇게 시작하면)", "teacher")}
+        {field("names", "직원 이름 (다음 수집부터 반영)", "홍길동, Hong Gildong")}
+        {field("prefixes", "테스트 계정 앞글자 (다음 수집부터 반영)", "teacher")}
         <button type="button" className="ed-btn" onClick={() => void saveRules()}>규칙 저장</button>
         {!v.activityOk && <p className="st">가입 · 이용권 숫자는 바로 빠집니다. 하루 접속자 · 수업 숫자는 수집기를 새 판(사람별 활동 포함)으로 바꾼 뒤부터 빠집니다.</p>}
         {kept.length > 0 && <p className="st">규칙에 걸리지만 회원으로 둔 계정 {kept.length}명</p>}
         {kept.map((u) => (
-          <div key={u.id} className="pf-dr-row"><span><b>{u.name || "(이름 없음)"}</b><small>{u.school || typeLabel(u.accountType)}</small></span>
+          <div key={u.id} className="pf-dr-row"><span><b>{pfLabel(u)}</b><small>{u.school || typeLabel(u.accountType)}</small></span>
             <button type="button" className="ed-btn sm" onClick={() => void toggleKeep(u.id)}>다시 내부로</button></div>
         ))}
         <button type="button" className="ed-btn pri" onClick={onClose}>닫기</button>

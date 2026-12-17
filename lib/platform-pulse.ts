@@ -3,7 +3,7 @@
 //   숫자 기준은 lib/platform-calc.ts 의 compute() 와 같다(내부 계정 제외).
 import type { Calc, CalcInput } from "./platform-calc";
 import { DEFAULT_TARGETS, isSale } from "./platform-calc";
-import { inLast7, isInternal, isPaid, maskEmail, passLive, passState, seoulDate, typeLabel, type PfUser } from "./platform-words";
+import { inLast7, isInternal, isPaid, maskEmail, passLive, pfLabel, passState, seoulDate, typeLabel, type PfUser } from "./platform-words";
 
 const DAY = 86_400_000;
 const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}원`;
@@ -69,11 +69,11 @@ export function computePulse(x: CalcInput, C: Calc, cs: ContactStats | null) {
   const sub = (u: PfUser) => [typeLabel(u.accountType), u.school].filter(Boolean).join(" · ");
   const dd = (iso: string | null) => { if (!iso) return ""; const n = Math.ceil((Date.parse(iso) - now) / DAY); return n <= 0 ? "오늘" : `D-${n}`; };
   const acts: Act[] = [];
-  for (const q of passes.filter((q) => q.s === "soon")) { const u = byId.get(q.p.userId)!; if (fresh(u.id, "expiring")) acts.push({ pid: u.id, kind: "expiring", name: u.name, sub: sub(u), email: maskEmail(u.email), due: `만료 ${dd(q.p.expiresAt)}`, last: last.get(u.id) }); }
-  for (const q of passes.filter((q) => q.s === "before" && q.p.activateBy && Date.parse(q.p.activateBy) - now <= 7 * DAY)) { const u = byId.get(q.p.userId)!; if (fresh(u.id, "unstarted") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "unstarted", name: u.name, sub: sub(u), email: maskEmail(u.email), due: `시작 기한 ${dd(q.p.activateBy)}`, last: last.get(u.id) }); }
+  for (const q of passes.filter((q) => q.s === "soon")) { const u = byId.get(q.p.userId)!; if (fresh(u.id, "expiring")) acts.push({ pid: u.id, kind: "expiring", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: `만료 ${dd(q.p.expiresAt)}`, last: last.get(u.id) }); }
+  for (const q of passes.filter((q) => q.s === "before" && q.p.activateBy && Date.parse(q.p.activateBy) - now <= 7 * DAY)) { const u = byId.get(q.p.userId)!; if (fresh(u.id, "unstarted") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "unstarted", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: `시작 기한 ${dd(q.p.activateBy)}`, last: last.get(u.id) }); }
   const paidUsers = new Set(passes.filter((q) => passLive(q.s) && isPaid(q.p)).map((q) => q.p.userId));
-  for (const u of people.filter((u) => paidUsers.has(u.id) && (!u.lastLoginAt || now - Date.parse(u.lastLoginAt) > 30 * DAY))) if (fresh(u.id, "idle_paid")) acts.push({ pid: u.id, kind: "idle_paid", name: u.name, sub: sub(u), email: maskEmail(u.email), due: "30일+ 미접속", last: last.get(u.id) });
-  for (const u of people.filter((u) => now - Date.parse(u.createdAt) <= 3 * DAY)) if (fresh(u.id, "new") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "new", name: u.name, sub: sub(u), email: maskEmail(u.email), due: "가입 " + seoulDate(u.createdAt).slice(5).replace("-", "."), last: last.get(u.id) });
+  for (const u of people.filter((u) => paidUsers.has(u.id) && (!u.lastLoginAt || now - Date.parse(u.lastLoginAt) > 30 * DAY))) if (fresh(u.id, "idle_paid")) acts.push({ pid: u.id, kind: "idle_paid", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: "30일+ 미접속", last: last.get(u.id) });
+  for (const u of people.filter((u) => now - Date.parse(u.createdAt) <= 3 * DAY)) if (fresh(u.id, "new") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "new", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: "가입 " + seoulDate(u.createdAt).slice(5).replace("-", "."), last: last.get(u.id) });
 
   // 같은 회원이 같은 이유로 두 번 나오지 않게(만료 임박 이용권이 둘인 경우 등)
   const seenAct = new Set<string>();

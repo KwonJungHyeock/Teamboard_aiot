@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { compute, type CalcInput, type CostData, type Settings } from "@/lib/platform-calc";
 import { computePulse, type ContactStats } from "@/lib/platform-pulse";
-import { isInternal, passState, seoulDate, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser } from "@/lib/platform-words";
+import { isInternal, passState, pfLabel, seoulDate, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser } from "@/lib/platform-words";
 import { shortKit } from "@/lib/platform-map";
 import { api, useToast } from "../ui";
 import { Glossary } from "../platform-help";
@@ -109,7 +109,7 @@ export default function Pulse() {
     const vs = (mine: number, theirs: number | undefined, what: string, unit: string) => theirs === undefined
       ? { ok: true, text: `명단 ${n(mine)}${unit}` }
       : { ok: mine === theirs, text: `명단 ${n(mine)}${unit} · ${what} ${n(theirs)}${unit}` };
-    const who = (u: PfUser | undefined) => <span className="who"><b>{u?.name || "(이름 없음)"}</b><small>{u?.school || "—"}</small></span>;
+    const who = (u: PfUser | undefined) => <span className="who"><b>{pfLabel(u)}</b><small>{u?.school || "—"}</small></span>;
 
     const a7 = people.filter((u) => u.lastLoginAt && now - Date.parse(u.lastLoginAt) <= 7 * DAY)
       .sort((a, b) => Date.parse(b.lastLoginAt!) - Date.parse(a.lastLoginAt!));

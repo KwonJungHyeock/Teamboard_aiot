@@ -9,8 +9,9 @@ import { viaClaude } from "@/lib/claude-guard";
 import { isAdmin, type SessionUser } from "@/lib/types";
 import { REGIONS, type Region } from "@/lib/kr-region";
 import { logAccess } from "@/lib/access-log";
+import { emailHash } from "@/lib/pf-hash";
 import {
-  DEFAULT_INTERNAL, classScore, customerDaily, internalReason, isInternal, maskEmail, seoulDate, summarize, userScore,
+  DEFAULT_INTERNAL, classScore, customerDaily, internalReason, isInternal, maskEmail, personalRuleHit, seoulDate, summarize, userScore,
   type PfActivity, type PfBundle, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 
@@ -246,7 +247,11 @@ export async function ingest(b: PfBundle, source: "collector" | "upload", by: nu
   // 탈퇴한 선생님의 클래스 이름 · 학교도 남기지 않는다(숫자 · 키트는 둔다)
   const goneIds = new Set(b.users.filter((u) => u.deletedAt).map((u) => u.id));
   const storedClasses = b.classes.map((c) => (goneIds.has(c.teacherId) ? { ...c, name: "", school: "" } : c));
-  const stored = b.users.map((u) => (u.deletedAt ? { ...u, name: "", email: "", school: "", gone: isInternal(u, internal) ? "internal" as const : "customer" as const } : u));
+  // 남는 회원도 이름 · 이메일은 남기지 않는다(2026-12-17 국외 보관 줄이기 — 업무관리 DB 가 해외에 있다).
+  //   도메인 · 이메일 해시 · 그때의 이름 규칙 판정만 둔다 → 내부 계정 빼기 · 상담 연결은 그대로 돈다.
+  const stored = b.users.map((u): PfUser => (u.deletedAt
+    ? { ...u, name: "", email: "", school: "", gone: isInternal(u, internal) ? "internal" : "customer" }
+    : { ...u, name: "", email: "", dom: u.email.split("@")[1]?.trim().toLowerCase() || undefined, eh: emailHash(u.email) || undefined, np: personalRuleHit(u, internal) ?? undefined }));
   const id = await withTx(async (q) => {
     await q(`DELETE FROM pf_user`); await q(`DELETE FROM pf_pass`); await q(`DELETE FROM pf_class`); await q(`DELETE FROM pf_kit`);
     await q(`INSERT INTO pf_user (id, data) SELECT (e->>'id')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(stored)]);
@@ -327,6 +332,16 @@ export async function getView(s: SessionUser): Promise<PfView> {
     for (const r of rows) prevScore[r.kind][r.ref_id] = r.score;
   }
   const us = users.map((r) => r.data);
+  const internal = await getInternal();
+  // 「직원 이메일」 규칙 — 이메일 원문이 없으니 해시로 맞춘다(규칙을 바꾸면 바로 먹는다)
+  const staffHash = new Map((internal.emails ?? []).map((e) => [emailHash(e), e]));
+  const emailIds: Record<string, number[]> = {};
+  for (const u of us) {
+    const e = u.eh ? staffHash.get(u.eh) : (internal.emails ?? []).find((x) => x === u.email.trim().toLowerCase());
+    if (!e) continue;
+    if (u.eh) u.np = "직원 이메일";
+    (emailIds[e] ??= []).push(u.id);
+  }
   // 접속기록 — 회원 목록을 받은 사람 · 때 · 곳 · 건수 · 전체 이메일 여부. 실패는 서버 로그에 남기고 화면은 연다
   await logAccess(s.id, "view", { n: us.length, full: admin });
   // 고객상담과 잇기 — 연락처(이메일)가 같거나, 고객 이름/기관이 이름 · 학교와 같으면. 뷰어는 상담을 못 본다
@@ -336,20 +351,19 @@ export async function getView(s: SessionUser): Promise<PfView> {
     const cs = await query<{ id: number; customer: string; contact: string; received_on: string; status: string }>(
       `SELECT id, customer, contact, received_on::text, status FROM consult WHERE is_active`);
     const norm = (v: string) => v.replace(/\s+/g, "").toLowerCase();
+    // 상담 연락처가 이메일이면 같은 해시로 바꿔 회원과 맞춘다(옛 자료는 원문끼리)
+    const csH = cs.map((c) => ({ c, cu: norm(c.customer), co: norm(c.contact), ch: c.contact.includes("@") ? emailHash(c.contact) : "" }));
     for (const u of us) {
       const em = norm(u.email), nm = norm(u.name), sc = norm(u.school);
-      const hit = cs.filter((c) => {
-        const cu = norm(c.customer), co = norm(c.contact);
-        return (em && co === em) || (nm.length >= 2 && cu === nm) || (sc.length >= 2 && cu === sc);
-      });
+      const hit = csH.filter(({ cu, co, ch }) =>
+        (u.eh && ch === u.eh) || (em && co === em) || (nm.length >= 2 && cu === nm) || (sc.length >= 2 && cu === sc)).map((x) => x.c);
       if (hit.length) consults[u.id] = hit.map((c) => ({ id: c.id, customer: c.customer, receivedOn: c.received_on, status: c.status }));
     }
   }
-  const internal = await getInternal();
   const ps = passes.map((r) => r.data), ds = daily.map((r) => r.data);
   // 관리자가 아니면 이메일이 가려져 화면에서 「직원 이메일」 규칙을 못 맞춘다 — 서버가 맞춰서 사람 번호로 바꿔 보낸다.
   // 직원 이메일 목록 자체는 관리자에게만 내려간다.
-  const shown: PfInternal = admin ? internal : {
+  const shown: PfInternal = admin ? { ...internal, emailIds } : {
     ...internal, emails: [],
     ids: Array.from(new Set([...internal.ids, ...us.filter((u) => internalReason(u, internal) === "직원 이메일").map((u) => u.id)])),
   };

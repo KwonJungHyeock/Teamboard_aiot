@@ -171,7 +171,10 @@ function ActRow({ a, canAct, before, onDone, onErr }: { a: Act; canAct: boolean;
     <div className={`pu-act${done ? " done" : ""}`}>
       <span className="who"><b>{a.name || "(이름 없음)"}</b><small>{a.sub || "—"}</small></span>
       <span className="due">{a.due}{a.last && <small>마지막 연락 {a.last.who} · {a.last.at.slice(5, 10).replace("-", ".")}</small>}</span>
-      <span className="mail">{email ? <a href={`mailto:${email}`}>{email}</a> : <>{a.email}{canAct && <button type="button" className="ed-btn sm gh" onClick={() => void open()}>연락처 보기</button>}</>}</span>
+      <span className="mail">{email ? <a href={`mailto:${email}`}>{email}</a>
+        : a.email ? <>{a.email}{canAct && <button type="button" className="ed-btn sm gh" onClick={() => void open()}>연락처 보기</button>}</>
+        : <button type="button" className="ed-btn sm gh" title="이름 · 이메일은 업무관리에 남기지 않습니다. 번호를 복사해 플랫폼 관리 화면에서 찾으세요."
+            onClick={() => { void navigator.clipboard?.writeText(String(a.pid)).then(() => onErr(`#${a.pid} 복사함 — 플랫폼 관리 화면에서 찾으세요`), () => onErr(`플랫폼 관리 화면에서 #${a.pid} 로 찾으세요`)); }}>#{a.pid} 복사</button>}</span>
       <span className="res">
         {done ? <em className="cx-chip good">{RESULTS.find((r) => r.v === done)?.label} ✓</em>
           : canAct ? <>

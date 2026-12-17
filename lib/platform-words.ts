@@ -11,6 +11,12 @@ export interface PfUser {
   s7: number; s14: number; s30: number; sAll: number; lastSessionAt: string | null; classes: number;
   /** 탈퇴 회원 — 받을 때 이름 · 이메일 · 학교를 지우고(최소 보관) 내부 계정이었는지만 남긴다 */
   gone?: "internal" | "customer";
+  /** 이메일 도메인(예: gmail.com) — 이름 · 이메일을 남기지 않아도 「도메인」 규칙이 돌게 (2026-12-17 국외 보관 줄이기) */
+  dom?: string;
+  /** 이메일 열쇠 해시(서버 비밀로 만든 HMAC 앞 32자) — 「직원 이메일」 · 상담 연결을 원문 없이 맞춘다 */
+  eh?: string;
+  /** 받을 때 이름 · 이메일 앞글자 규칙에 걸린 이유 — 원문을 안 남기니 그때 판정을 둔다(규칙을 바꾸면 다음 수집부터) */
+  np?: string;
 }
 export interface PfPass {
   id: number; userId: number; kitId: number; plan: string; kind: string; source: string; isActive: boolean;
@@ -127,6 +133,8 @@ export interface PfInternal {
   keepIds?: number[];
   /** 직원 · 테스트 계정 이메일 — 정확히 이 주소. 관리자에게만 내려간다(다른 사람에게는 ids 로 바꿔 보낸다) */
   emails?: string[];
+  /** (화면용 · 관리자) 직원 이메일 → 그 이메일의 회원 번호 — 원문 없이 서버가 해시로 맞춘 것 */
+  emailIds?: Record<string, number[]>;
   /** 마지막으로 바꾼 때 — 이 뒤에 센 숫자끼리만 ▲▼ 비교한다(기준이 다르면 사람이 빠진 것이 「줄었다」로 보이니까) */
   changedAt?: string;
 }
@@ -166,8 +174,9 @@ export function internalReason(u: PfUser, cfg: PfInternal): string | null {
   if (u.gone) return u.gone === "internal" ? "탈퇴 전 내부 계정" : null;
   if (cfg.ids.includes(u.id)) return "직접 표시";
   if (cfg.keepIds?.includes(u.id)) return null;
+  if (u.np) return u.np;
   if (u.email && (cfg.emails ?? []).includes(u.email.trim().toLowerCase())) return "직원 이메일";
-  const dom = u.email.split("@")[1]?.toLowerCase() ?? "";
+  const dom = u.dom ?? u.email.split("@")[1]?.toLowerCase() ?? "";
   if (dom && cfg.domains.some((d) => dom === d || dom.endsWith(`.${d}`))) return "이메일 도메인";
   const sc = letters(u.school);
   if (sc && (cfg.schools ?? []).some((s) => letters(s) && sc.includes(letters(s)))) return "테스트 학교 · 기관";
@@ -177,6 +186,17 @@ export function internalReason(u: PfUser, cfg: PfInternal): string | null {
   return null;
 }
 export const isInternal = (u: PfUser, cfg: PfInternal): boolean => internalReason(u, cfg) !== null;
+
+/** 이름 · 이메일 앞글자 규칙만 — 받을 때 한 번 판정해 np 로 남긴다(원문은 버림) */
+export function personalRuleHit(u: PfUser, cfg: PfInternal): string | null {
+  const local = letters(u.email.split("@")[0] ?? ""), nm = letters(u.name);
+  if ((cfg.prefixes ?? []).some((p) => letters(p) && (local.startsWith(letters(p)) || nm.startsWith(letters(p))))) return "테스트 계정 이름";
+  if (u.name && (cfg.names ?? []).some((p) => sameName(u.name, p))) return "직원 이름";
+  return null;
+}
+
+/** 화면에 부르는 이름 — 이름을 남기지 않으니 회원 번호로 (옛 자료에 이름이 있으면 그대로) */
+export const pfLabel = (u: Pick<PfUser, "id" | "name"> | null | undefined) => (u ? u.name || `회원 #${u.id}` : "—");
 
 /**
  * 고객만의 날짜별 숫자 — 내부 계정(직원 · 테스트)을 뺀다.
