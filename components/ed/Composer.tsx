@@ -1,15 +1,15 @@
 "use client";
 
-// 한 줄 등록창 — 모든 업무 화면이 같은 모양 · 같은 문법을 쓴다(2026-12 점검: 칩형 · 토큰형 둘을 하나로).
-//   `@담당 ~마감 #목표(또는 카테고리)` + Enter. 알아본 값은 토큰 알약으로 보이고, 제목에서는 **알아본 낱말만** 빠진다.
-//   `···` 옵션 — 담당 · 카테고리(고르거나 적기) · 기한 달력 · 목표.
-//   칸을 누르면 아래에 문법 안내 · 기한 추천(오늘 · 내일 · 이번 주 금요일 · 다음 주)이 뜬다. 카테고리는 마지막에 고른 것을 기억한다.
+// 한 줄 등록창 — 모든 업무 화면이 같은 모양을 쓴다. 제목 + Enter.
+//   `@ ~ #` 기호 문법은 2026-12-17 걷어냄(외워야 쓰는 기능) — 적은 글은 그대로 제목이 된다.
+//   `···` 옵션 — 담당 · 카테고리(고르거나 적기) · 기한 달력 · 목표. 고른 값은 알약으로 보인다.
+//   적기 시작하면 아래에 기한 추천(오늘 · 내일 · 이번 주 금요일 · 다음 주)이 뜬다. 카테고리는 마지막에 고른 것을 기억한다.
 //   담당을 남으로 고르면 [바로 맡기기 | 요청으로 보내기] — 요청은 받는 사람이 수락해야 업무가 된다(업무 요청과 같은 길).
 // 맨 앞 [업무 | 일정] — 일정은 제목 · 시작일~종료일 · [팀 | 나만] (팀 → /api/events, 나만 → /api/personal-events).
 // `자세히` — 같은 값을 담아 등록 창(AddModal)을 연다. 조합 중(한글) Enter 는 무시한다.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { catColor, dueFromWord, isEnter, md, parseLine, todayKst, wd, addDays, weekday, mondayOf } from "@/lib/ed/core";
+import { catColor, isEnter, md, todayKst, wd, addDays, weekday, mondayOf } from "@/lib/ed/core";
 import { areaOpts, createTask, goalOpts, lastArea, makeArea, rememberArea, sendRequest, useMeta, type GoalLite } from "./data";
 import Combo from "./Combo";
 import { api, emitChanged, Seg, usePop, useTaskKeys, useToast } from "./ui";
@@ -49,25 +49,7 @@ export default function Composer({ placeholder, presetWho, onAdded, autoFocusKey
 
   useEffect(() => { if (presetWho) { setPick((p) => ({ ...p, who: presetWho })); input.current?.focus(); } }, [presetWho, autoFocusKey]);
 
-  // 문법으로 인식한 값 — 직접 고른 값보다 앞선다(타이핑하면 덮는다). 못 알아본 낱말은 제목에 그대로 남는다
-  const raw = useMemo(() => parseLine(text), [text]);
-  const auto = useMemo(() => {
-    const r: { who?: number; due?: string; goal?: number; area?: number } = {};
-    if (!meta) return r;
-    if (raw.who) {
-      const w = raw.who === "나" ? meta.me : meta.people.find((p) => p.name === raw.who || p.name.startsWith(raw.who!));
-      if (w) r.who = w.id;
-    }
-    if (raw.due) { const d = dueFromWord(raw.due, today); if (d) r.due = d; }
-    if (raw.tag) {
-      const g = meta.goals.find((x) => x.periodType !== "year" && x.title.includes(raw.tag!));
-      if (g) r.goal = g.id;
-      const a = meta.areas.find((x) => x.name === raw.tag || x.name.startsWith(raw.tag!));
-      if (a) r.area = a.id;
-    }
-    return r;
-  }, [raw, meta, today]);
-  const parsed = useMemo(() => parseLine(text, { who: auto.who !== undefined, due: auto.due !== undefined, tag: auto.goal !== undefined || auto.area !== undefined }), [text, auto]);
+  const parsed = { title: text.trim() };
 
   // 카테고리 — 고르지 않았으면 이 브라우저에서 마지막에 고른 것(지워졌으면 기타)
   const [remembered, setRemembered] = useState<number | null>(null);
@@ -75,10 +57,10 @@ export default function Composer({ placeholder, presetWho, onAdded, autoFocusKey
   const rememberedOk = meta && remembered && meta.areas.some((a) => a.id === remembered) ? remembered : null;
 
   const me = meta?.me.id;
-  const who = auto.who ?? pick.who ?? me;
-  const due = auto.due ?? (pick.due === undefined ? null : pick.due);
-  const goal = auto.goal ?? pick.goal ?? null;
-  const area = auto.area ?? (pick.area === undefined ? rememberedOk : pick.area);
+  const who = pick.who ?? me;
+  const due = pick.due === undefined ? null : pick.due;
+  const goal = pick.goal ?? null;
+  const area = pick.area === undefined ? rememberedOk : pick.area;
   const whoName = meta?.people.find((p) => p.id === who)?.name;
   const goalObj = meta?.goals.find((g) => g.id === goal);
   const toOther = !!who && who !== me;
@@ -182,7 +164,7 @@ export default function Composer({ placeholder, presetWho, onAdded, autoFocusKey
       <div className="ed-comp tk">
         {modeSw}
         <input ref={input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void add(); } }}
-               placeholder={placeholder ?? `할 일 — @담당 ~마감 #목표 · Enter${hotkey ? "  (N)" : ""}`} aria-label="새 업무" />
+               placeholder={placeholder ?? `할 일 · Enter${hotkey ? "  (N)" : ""}`} aria-label="새 업무" />
         <div className="toks">{tokens.map((t) => <span key={t.label} className={`tkn ${t.cls}`}>{t.dot && <i style={{ background: t.dot }} />}{t.label}</span>)}</div>
         <div className="ed-rel">
           <button type="button" className={`more${open === "opts" ? " on" : ""}`} title="옵션" aria-label="담당 · 카테고리 · 기한 · 목표" onClick={() => setOpen(open === "opts" ? null : "opts")}>···</button>
@@ -226,7 +208,6 @@ export default function Composer({ placeholder, presetWho, onAdded, autoFocusKey
               ))}
             </span>
           )}
-          {showHint && !text.trim() && !toOther && <span className="cp-syn"><code>@이름</code> 담당 · <code>~내일</code> <code>~금</code> <code>~12/24</code> 마감 · <code>#목표</code>·<code>#카테고리</code></span>}
         </div>
       )}
       {toast}{detailNode}

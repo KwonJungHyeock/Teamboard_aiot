@@ -13,8 +13,6 @@
 .cp-due::before { content: "기한"; margin-right: 4px; font-weight: 700; color: var(--faint); }
 .cp-due button { border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--panel2); color: var(--sub); white-space: nowrap; }
 .cp-due button:hover, .cp-due button:focus-visible { color: var(--amber); background: color-mix(in oklch,var(--amber) 12%,var(--panel2)); }
-.cp-syn { min-width: 0; color: var(--faint); line-height: 1.7; }
-.cp-syn code { font-family: inherit; font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--panel2); color: var(--sub); }
 
 /* 등록 창 — 보내는 방법 */
 .am-send .ed-seg { align-self: flex-start; max-width: 100%; }
@@ -43,6 +41,6 @@
 
 @media (max-width: 719px) {
   .cp-hint { left: 0; right: 0; }
-  .cp-send em, .cp-syn { display: none; }
+  .cp-send em { display: none; }
 }
 @media (hover: none) { .tdr-file .rm { width: 40px; height: 40px; } }
