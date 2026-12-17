@@ -1,4 +1,4 @@
-// 요약 (2026-12-15) — 인사이트 메뉴 첫 화면. 오늘의 팀 미션 · 월 목표 · 결론 3줄 · 오늘 연락할 회원
+// 핵심 지표 (2026-12-15 요약 → 2026-12-17) — 인사이트 메뉴 첫 화면. 숫자 다섯과 그 근거(계산식 · 출처 · 검산 · 명단)
 import { redirect } from "next/navigation";
 import { getLiveSession } from "@/lib/auth";
 import Pulse from "@/components/ed/screens/Pulse";

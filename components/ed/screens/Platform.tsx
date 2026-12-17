@@ -1,8 +1,9 @@
 "use client";
 
-// 회원 정보 (인사이트 › 회원 정보, /v3/platform, 0054) — 에듀이노 플랫폼(AWS) 회원 · 이용권 · 수업 · 방문을 찾아보는 화면.
-//   2026-12-17 정리: 추이 그래프(주별 가입 · 하루 수업 · 이용 흐름 · 가입 유형 · 로그인 방식)는 「분석」 · 「요약」과 겹쳐 뺐다.
-//   맨 위 숫자 한 줄(상자 없이)을 누르면 그 목록 탭으로 간다. 키트별 이용은 「수업」 탭 아래.
+// 전체 데이터 (인사이트 › 전체 데이터, /v3/platform, 0054) — 에듀이노 플랫폼(AWS)에서 받은 원본을 표로 찾아보는 화면.
+//   2026-12-17 개편: 표 일곱 — 회원 · 이용권 · 클래스 · 날짜별 · 방문 · 비용 · 용어. 숫자 요약은 「핵심 지표」가 맡는다.
+//   주소로 거른 채 열린다 — ?tab=people&f=active7 · ?tab=passes&f=soon · ?tab=people&u=<회원 번호>(서랍) …
+//   「핵심 지표」의 명단이 여기로 이어진다(같은 조건 = 같은 숫자). 키트별 이용은 「클래스」 탭 아래.
 //   데이터: 플랫폼 쪽 수집기가 하루 한 번 보낸 묶음. 여기서는 읽기만 한다(원본은 플랫폼 RDS)
 //   보기: 모두. 이메일은 관리자만 전체로 보인다
 //   관리자 도구(데이터 올리기 · 내부 계정 · 수집 키)는 설정 › 고객 데이터로 옮겼다(2026-12-17 · account/CustomerData.tsx)
@@ -11,13 +12,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   LOGIN_METHODS, PASS_STATE_LABEL, TIER_LABEL, classScore, classTier, inLast7, internalReason, isInternal, isPaid, levelLabel, passLive, passState,
-  sourceLabel, summarize, typeLabel, userScore, userTier,
+  sourceLabel, typeLabel, userScore, userTier,
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 import { api, Drawer, Modal, Seg } from "../ui";
-import { Num, Term } from "../charts";
-import { GLOSS } from "@/lib/platform-glossary";
-import { Glossary } from "../platform-help";
+import { Glossary, GlossaryList } from "../platform-help";
+import { compute, type CostData, type Settings } from "@/lib/platform-calc";
 
 interface Imp { id: number; takenAt: string; source: string; receivedAt: string; receivedBy: string | null; counts: Record<string, number>; totals: Record<string, number> }
 interface View {
@@ -34,7 +34,8 @@ interface View {
 }
 const NONE: PfInternal = { domains: [], ids: [] };
 const HIDE_KEY = "pf:hideInternal";
-type Tab = "people" | "passes" | "classes" | "web";
+type Tab = "people" | "passes" | "classes" | "days" | "web" | "cost" | "terms";
+const TABS: Tab[] = ["people", "passes", "classes", "days", "web", "cost", "terms"];
 
 const DAY = 86_400_000;
 const kst = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
@@ -62,13 +63,22 @@ export default function Platform() {
   // 내부 계정을 뺄 때는 날짜별 숫자도 고객만(서버가 센 dailyCustomer)으로
   const v = useMemo<View | null>(() => (raw ? { ...raw, cfg: hide ? raw.internal : NONE, daily: hide ? (raw.dailyCustomer ?? raw.daily) : raw.daily } : null), [raw, hide]);
   const [err, setErr] = useState("");
-  const [tab, setTab] = useState<Tab>("people");
-  // 요약 흐름판에서 노드를 누르고 오면 그 탭으로(?tab=people …)
-  useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    if (t === "people" || t === "passes" || t === "classes" || t === "web") setTab(t);
-  }, []);
+  const [tab, setTabRaw] = useState<Tab>("people");
+  // 처음 거르기(?f=) — 「핵심 지표」 명단에서 「모두 보기」로 오면 같은 조건으로 연다
+  const [init, setInit] = useState("");
   const [open, setOpen] = useState<number | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get("tab") as Tab | null;
+    if (t && TABS.includes(t)) setTabRaw(t);
+    setInit(q.get("f") ?? "");
+    const u = Number(q.get("u"));
+    if (Number.isInteger(u) && u > 0) setOpen(u);
+  }, []);
+  const setTab = (t: Tab) => {
+    setTabRaw(t); setInit("");
+    try { const u = new URL(window.location.href); u.searchParams.set("tab", t); u.searchParams.delete("f"); u.searchParams.delete("u"); window.history.replaceState(null, "", u); } catch { /* 주소 없음 */ }
+  };
 
   const load = useCallback(async () => {
     try { setRaw(await api<Omit<View, "cfg">>("/api/ed/platform")); setErr(""); }
@@ -76,8 +86,8 @@ export default function Platform() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  if (err) return <div className="ed-page pf lin"><h1 className="ed-h1">회원 정보</h1><div className="ed-err">{err}</div></div>;
-  if (!v) return <div className="ed-page pf lin"><h1 className="ed-h1">회원 정보</h1><div className="ed-empty">불러오는 중</div></div>;
+  if (err) return <div className="ed-page pf lin"><h1 className="ed-h1">전체 데이터</h1><div className="ed-err">{err}</div></div>;
+  if (!v) return <div className="ed-page pf lin"><h1 className="ed-h1">전체 데이터</h1><div className="ed-empty">불러오는 중</div></div>;
 
   const internalN = v.users.filter((u) => !u.deletedAt && isInternal(u, v.internal)).length;
   const toggleHide = () => { const h = !hide; setHide(h); try { localStorage.setItem(HIDE_KEY, h ? "1" : "0"); } catch { /* 저장소 없음 */ } };
@@ -85,7 +95,7 @@ export default function Platform() {
   if (!v.latest) {
     return (
       <div className="ed-page pf lin">
-        <div className="pf-head"><h1 className="ed-h1">회원 정보</h1></div>
+        <div className="pf-head"><h1 className="ed-h1">전체 데이터</h1></div>
         <div className="pf-empty">
           <b>아직 받은 플랫폼 데이터가 없습니다.</b>
           <p>플랫폼(AWS) 쪽 수집기가 하루 한 번 회원 · 이용권 · 수업 숫자를 보내면 여기에 나타납니다.</p>
@@ -103,7 +113,7 @@ export default function Platform() {
   return (
     <div className="ed-page pf lin">
       <div className="pf-head">
-        <h1 className="ed-h1">회원 정보</h1>
+        <h1 className="ed-h1">전체 데이터</h1>
         <span className="pf-when" title={`받은 때 ${mdhm(v.latest.receivedAt)}${v.latest.receivedBy ? ` · ${v.latest.receivedBy}` : ""}`}>
           {mdhm(v.latest.takenAt)} 기준 · {v.latest.source === "collector" ? "수집기" : "올린 파일"}
         </span>
@@ -116,15 +126,21 @@ export default function Platform() {
         )}
         <Glossary />
       </div>
-      <Nums v={v} now={now} onTab={setTab} />
       <Seg<Tab> value={tab} onChange={setTab} options={[
         { v: "people", label: "회원", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
-        { v: "passes", label: "이용권" }, { v: "classes", label: "수업" }, { v: "web", label: "방문" },
+        { v: "passes", label: "이용권" }, { v: "classes", label: "클래스" }, { v: "days", label: "날짜별" },
+        { v: "web", label: "방문" }, { v: "cost", label: "비용" }, { v: "terms", label: "용어" },
       ]} />
-      {tab === "people" && <People v={v} now={now} onOpen={setOpen} />}
-      {tab === "passes" && <Passes v={v} now={now} onOpen={setOpen} />}
+      {v.baseFrom && v.cfg === v.internal && (
+        <p className="pf-base" role="note">내부 계정 기준을 {mdhm(v.baseFrom)}에 바꿨습니다 — 지난 수집과의 비교는 다음 수집부터.</p>
+      )}
+      {tab === "people" && <People key={`p${init}`} v={v} now={now} init={init} onOpen={setOpen} />}
+      {tab === "passes" && <Passes key={`s${init}`} v={v} now={now} init={init} onOpen={setOpen} />}
       {tab === "classes" && <Classes v={v} now={now} onOpen={setOpen} />}
+      {tab === "days" && <Days v={v} />}
       {tab === "web" && <Web admin={v.me.admin} />}
+      {tab === "cost" && <Cost v={v} now={now} />}
+      {tab === "terms" && <div className="pf-terms pf-key"><GlossaryList /></div>}
 
       {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={load} />}
     </div>
@@ -142,12 +158,6 @@ function useDerived(v: View, now: number) {
     const score = new Map(people.map((u) => [u.id, userScore(u, now)]));
     return { people, kitName, userById, passByUser, score };
   }, [v, now]);
-}
-
-function Delta({ now, prev, good = "up" }: { now: number; prev: number | undefined; good?: "up" | "down" }) {
-  if (prev === undefined || prev === now) return null;
-  const d = now - prev, up = d > 0;
-  return <em className={`pf-d ${(up ? good === "up" : good === "down") ? "good" : "bad"}`}>{up ? "▲" : "▼"} {Math.abs(d)}</em>;
 }
 
 function Bars({ data, unit, h = 120 }: { data: { k: string; label: string; v: number; tip?: string }[]; unit: string; h?: number }) {
@@ -182,45 +192,18 @@ function HBars({ rows }: { rows: { label: string; v: number }[] }) {
   );
 }
 
+function Delta({ now, prev, good = "up" }: { now: number; prev: number | undefined; good?: "up" | "down" }) {
+  if (prev === undefined || prev === now) return null;
+  const d = now - prev, up = d > 0;
+  return <em className={`pf-d ${(up ? good === "up" : good === "down") ? "good" : "bad"}`}>{up ? "▲" : "▼"} {Math.abs(d)}</em>;
+}
+
 const TierChip = ({ t, score }: { t: ClassTier; score?: number }) => (
   <span className={`pf-tier ${t}`}>{TIER_LABEL[t]}{score !== undefined && <b>{score}</b>}</span>
 );
 const StateChip = ({ s }: { s: PassState }) => <span className={`pf-st ${s}`}>{PASS_STATE_LABEL[s]}</span>;
 
-// ── 숫자 한 줄 — 상자 없이. 누르면 그 목록 탭으로 ─────────────────
-function Nums({ v, now, onTab }: { v: View; now: number; onTab: (t: Tab) => void }) {
-  const { people, score } = useDerived(v, now);
-  const T = useMemo(() => summarize(v, v.cfg, now), [v, now]);
-  // 지난 수집과 비교 — 저장된 숫자는 내부 계정을 뺀 것이라 뺄 때만 견준다
-  const P = v.cfg === v.internal ? v.prev?.totals : undefined;
-  const drop = people.filter((u) => v.prevScore.u[u.id] !== undefined && v.prevScore.u[u.id] - (score.get(u.id) ?? 0) >= 20).length;
-  const item = (label: string, val: number, sub: string, go: Tab, opt: { d?: React.ReactNode; warn?: boolean } = {}) => {
-    const g = GLOSS.find((x) => x.term === label);
-    return (
-      <button type="button" className={`pf-num${opt.warn ? " warn" : ""}`} onClick={() => onTab(go)} title={sub}>
-        <b className="tn"><Num v={n(val)} />{opt.d}</b>
-        <span>{g ? <Term term={label} plain={g.plain} src={g.src} /> : label}</span>
-      </button>
-    );
-  };
-  return (
-    <>
-      <div className="pf-nums" aria-label="회원 숫자">
-        {item("가입 회원", T.users, `최근 7일 +${T.signups7}명`, "people", { d: <Delta now={T.users} prev={P?.users} /> })}
-        {item("최근 7일 접속", T.active7, `30일 ${n(T.active30)}명`, "people", { d: <Delta now={T.active7} prev={P?.active7} /> })}
-        {item("이용 중 이용권", T.passLive, `유료 ${n(T.paidLive)}`, "passes", { d: <Delta now={T.passLive} prev={P?.passLive} /> })}
-        {item("2주 안 만료", T.soon, "연장 연락 대상", "passes", { warn: T.soon > 0 })}
-        {item("받고 시작 안 함", T.before, "시작 기한 안내 대상", "passes", { warn: T.before > 0 })}
-        {item("활발한 회원", T.hot, drop ? `지난주보다 떨어진 회원 ${drop}명` : "활성지수 60 이상", "people", { d: <Delta now={T.hot} prev={P?.hot} /> })}
-      </div>
-      {v.baseFrom && v.cfg === v.internal && (
-        <p className="pf-base" role="note">내부 계정 기준을 {mdhm(v.baseFrom)}에 바꿨습니다 — ▲▼ 비교는 다음 수집(매일 새벽 4시)부터 나옵니다.</p>
-      )}
-    </>
-  );
-}
-
-/** 키트별 이용 — 「수업」 탭 아래 */
+/** 키트별 이용 — 「클래스」 탭 아래 */
 function KitUse({ v, now }: { v: View; now: number }) {
   const passHolders = new Map<number, Set<number>>();
   for (const p of v.passes) if (passLive(passState(p, now))) passHolders.set(p.kitId, (passHolders.get(p.kitId) ?? new Set()).add(p.userId));
@@ -250,46 +233,52 @@ function KitUse({ v, now }: { v: View; now: number }) {
 }
 
 // ── 고객 ─────────────────────────────────────────────────────────
-type PFilter = "all" | "hot" | "warm" | "cold" | "drop" | "new";
-type PSort = "score" | "new" | "login";
-function People({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number) => void }) {
+type PFilter = "all" | "active7" | "active30" | "s14" | "new" | "drop";
+type PTier = "" | "hot" | "warm" | "cold";
+type PSort = "score" | "new" | "login" | "s14";
+const P_FILTERS: PFilter[] = ["all", "active7", "active30", "s14", "new", "drop"];
+function People({ v, now, init, onOpen }: { v: View; now: number; init: string; onOpen: (id: number) => void }) {
   const { people, passByUser, score } = useDerived(v, now);
-  const [f, setF] = useState<PFilter>("all");
-  const [sort, setSort] = useState<PSort>("score");
+  const [f, setF] = useState<PFilter>(P_FILTERS.includes(init as PFilter) ? init as PFilter : "all");
+  const [tier, setTier] = useState<PTier>(init === "hot" || init === "warm" || init === "cold" ? init : "");
+  const [sort, setSort] = useState<PSort>(init === "s14" ? "s14" : init === "active7" || init === "active30" ? "login" : "score");
   const [type, setType] = useState("");
+  const seen = (u: PfUser, d: number) => !!u.lastLoginAt && now - Date.parse(u.lastLoginAt) <= d * DAY;
+  const hit = (u: PfUser, t: PFilter) => t === "all" || (t === "active7" ? seen(u, 7) : t === "active30" ? seen(u, 30) : t === "s14" ? u.s14 > 0
+    : t === "new" ? inLast7(u.createdAt, now) : drop(u));
   const [q, setQ] = useState("");
   const drop = (u: PfUser) => v.prevScore.u[u.id] !== undefined && v.prevScore.u[u.id] - (score.get(u.id) ?? 0) >= 20;
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return people.filter((u) => {
       const sc = score.get(u.id) ?? 0;
-      if (f === "hot" || f === "warm" || f === "cold") { if (userTier(sc) !== f) return false; }
-      if (f === "drop" && !drop(u)) return false;
-      if (f === "new" && !inLast7(u.createdAt, now)) return false;
+      if (tier && userTier(sc) !== tier) return false;
+      if (!hit(u, f)) return false;
       if (type && u.accountType !== type) return false;
       return !s || [u.name, u.school, u.email].some((x) => x.toLowerCase().includes(s));
     }).sort((a, b) => sort === "new" ? Date.parse(b.createdAt) - Date.parse(a.createdAt)
       : sort === "login" ? (Date.parse(b.lastLoginAt ?? "") || 0) - (Date.parse(a.lastLoginAt ?? "") || 0)
+      : sort === "s14" ? b.s14 - a.s14 || b.sAll - a.sAll
       : (score.get(b.id) ?? 0) - (score.get(a.id) ?? 0) || b.id - a.id);
-  }, [people, score, f, sort, type, q, now]); // eslint-disable-line react-hooks/exhaustive-deps
-  const count = (t: PFilter) => people.filter((u) => {
-    const sc = score.get(u.id) ?? 0;
-    return t === "drop" ? drop(u) : t === "new" ? inLast7(u.createdAt, now) : userTier(sc) === t;
-  }).length;
+  }, [people, score, f, tier, sort, type, q, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const count = (t: PFilter) => people.filter((u) => hit(u, t)).length;
   const types = Array.from(new Set(people.map((u) => u.accountType))).filter(Boolean);
   return (
     <>
       <div className="pf-tools">
         <Seg<PFilter> value={f} onChange={setF} options={[
-          { v: "all", label: "전체" }, { v: "hot", label: "활발", n: count("hot") }, { v: "warm", label: "보통", n: count("warm") },
-          { v: "cold", label: "잠듦", n: count("cold") }, { v: "drop", label: "떨어짐", n: count("drop") }, { v: "new", label: "최근 7일 가입", n: count("new") },
+          { v: "all", label: "전체" }, { v: "active7", label: "7일 접속", n: count("active7") }, { v: "active30", label: "30일 접속", n: count("active30") },
+          { v: "s14", label: "14일 수업", n: count("s14") }, { v: "new", label: "7일 가입", n: count("new") }, { v: "drop", label: "떨어짐", n: count("drop") },
         ]} />
+        <select className="ed-input pf-sel" value={tier} onChange={(e) => setTier(e.target.value as PTier)} aria-label="활성 단계">
+          <option value="">모든 단계</option><option value="hot">활발</option><option value="warm">보통</option><option value="cold">잠듦</option>
+        </select>
         <select className="ed-input pf-sel" value={type} onChange={(e) => setType(e.target.value)} aria-label="가입 유형">
           <option value="">모든 유형</option>
           {types.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}
         </select>
         <select className="ed-input pf-sel" value={sort} onChange={(e) => setSort(e.target.value as PSort)} aria-label="정렬">
-          <option value="score">활성지수 높은 순</option><option value="new">최근 가입 순</option><option value="login">최근 접속 순</option>
+          <option value="score">활성지수 높은 순</option><option value="new">최근 가입 순</option><option value="login">최근 접속 순</option><option value="s14">14일 수업 많은 순</option>
         </select>
         <input className="ed-input pf-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 · 학교 · 이메일 찾기" aria-label="회원 찾기" />
       </div>
@@ -321,13 +310,24 @@ function People({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number)
 }
 
 // ── 이용권 ───────────────────────────────────────────────────────
-function Passes({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number) => void }) {
+type SFilter = "all" | "live" | "soon" | "before" | "over";
+const S_FILTERS: SFilter[] = ["all", "live", "soon", "before", "over"];
+const sHit = (s: PassState, f: SFilter) => f === "all" || (f === "live" ? passLive(s) : f === "over" ? s === "expired" || s === "missed" || s === "ended" : s === f);
+function Passes({ v, now, init, onOpen }: { v: View; now: number; init: string; onOpen: (id: number) => void }) {
   const { kitName, userById } = useDerived(v, now);
+  const [f, setF] = useState<SFilter>(S_FILTERS.includes(init as SFilter) ? init as SFilter : "all");
+  const [kit, setKit] = useState(0);
+  const [q, setQ] = useState("");
   const all = useMemo(() => v.passes.map((p) => ({ p, s: passState(p, now), u: userById.get(p.userId) })).filter((x) => x.u && !x.u.deletedAt && !isInternal(x.u, v.cfg)), [v.passes, v.cfg, now, userById]);
-  const by = (s: PassState) => all.filter((x) => x.s === s);
-  const soon = by("soon").sort((a, b) => Date.parse(a.p.expiresAt!) - Date.parse(b.p.expiresAt!));
-  const before = by("before").sort((a, b) => Date.parse(a.p.activateBy!) - Date.parse(b.p.activateBy!));
-  const recent = all.filter((x) => x.p.grantedAt && now - Date.parse(x.p.grantedAt) <= 14 * DAY).sort((a, b) => Date.parse(b.p.grantedAt!) - Date.parse(a.p.grantedAt!));
+  // 상태마다 볼 날짜가 다르다 — 곧 만료는 만료일, 시작 전은 시작 기한, 나머지는 받은 날(최근 먼저)
+  const key = (x: (typeof all)[number]) => x.s === "soon" ? Date.parse(x.p.expiresAt!) : x.s === "before" ? Date.parse(x.p.activateBy!) : -(Date.parse(x.p.grantedAt ?? "") || 0);
+  const shown = useMemo(() => {
+    const w = q.trim().toLowerCase();
+    return all.filter((x) => sHit(x.s, f) && (!kit || x.p.kitId === kit) && (!w || [x.u!.name, x.u!.school, x.u!.email, x.p.plan].some((t) => t.toLowerCase().includes(w))))
+      .sort((a, b) => key(a) - key(b));
+  }, [all, f, kit, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cnt = (t: SFilter) => all.filter((x) => sHit(x.s, t)).length;
+  const kits = Array.from(new Set(all.map((x) => x.p.kitId))).filter(Boolean);
   const plans = useMemo(() => {
     const m = new Map<string, { plan: string; source: string; total: number; live: number }>();
     for (const x of all) {
@@ -337,39 +337,96 @@ function Passes({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number)
     }
     return Array.from(m.values()).sort((a, b) => b.total - a.total);
   }, [all]);
-  const row = (x: (typeof all)[number], right: React.ReactNode) => (
-    <button key={x.p.id} type="button" className="pf-tr pas row" onClick={() => onOpen(x.p.userId)}>
-      <span className="who"><b>{x.u!.name || "(이름 없음)"}</b><small>{x.u!.school || typeLabel(x.u!.accountType)}</small></span>
-      <span className="nm">{kitLabel(kitName, x.p.kitId)}</span>
-      <span><small>{x.p.plan || "—"} · {sourceLabel(x.p.source)}</small></span>
-      <span className="dt">{right}</span>
-    </button>
-  );
-  const counts: PassState[] = ["live", "soon", "before", "missed", "expired", "ended"];
+  const [limit, setLimit] = useState(200);
   return (
     <>
-      <div className="pf-chips">{counts.map((s) => <span key={s}><StateChip s={s} /><b>{n(by(s).length)}</b></span>)}</div>
-      <div className="pf-grid">
-        <section className="pf-card">
-          <h2>2주 안 만료 <small>연장 연락 대상</small></h2>
-          <div className="pf-table" data-user-text>{soon.length ? soon.map((x) => row(x, <b className="warn">{dday(x.p.expiresAt, now)} · {md(x.p.expiresAt)}</b>)) : <div className="ed-empty pf-none">없습니다</div>}</div>
-        </section>
-        <section className="pf-card">
-          <h2>받고 시작 안 함 <small>시작 기한 안</small></h2>
-          <div className="pf-table" data-user-text>{before.length ? before.map((x) => row(x, <>기한 {dday(x.p.activateBy, now)}</>)) : <div className="ed-empty pf-none">없습니다</div>}</div>
-        </section>
-        <section className="pf-card wide">
-          <h2>최근 14일 발급 <small>{recent.length}건</small></h2>
-          <div className="pf-table" data-user-text>{recent.length ? recent.map((x) => row(x, <>{md(x.p.grantedAt)} · <StateChip s={x.s} /></>)) : <div className="ed-empty pf-none">없습니다</div>}</div>
-        </section>
-        <section className="pf-card wide">
-          <h2>플랜 · 받은 경로</h2>
-          <div className="pf-table" data-user-text>
-            <div className="pf-tr hd plan"><span>플랜</span><span>받은 경로</span><span>전체</span><span>이용 중</span></div>
-            {plans.map((p) => <div key={`${p.plan}${p.source}`} className="pf-tr plan"><span className="nm">{p.plan}</span><span>{p.source}</span><span>{n(p.total)}</span><span>{n(p.live)}</span></div>)}
-          </div>
-        </section>
+      <div className="pf-tools">
+        <Seg<SFilter> value={f} onChange={setF} options={[
+          { v: "all", label: "전체", n: all.length }, { v: "live", label: "이용 중", n: cnt("live") }, { v: "soon", label: "2주 안 만료", n: cnt("soon") },
+          { v: "before", label: "받고 시작 안 함", n: cnt("before") }, { v: "over", label: "끝남", n: cnt("over") },
+        ]} />
+        <select className="ed-input pf-sel" value={kit} onChange={(e) => setKit(Number(e.target.value))} aria-label="키트">
+          <option value={0}>모든 키트</option>
+          {kits.map((k) => <option key={k} value={k}>{shortKit(kitName.get(k) ?? `키트 ${k}`)}</option>)}
+        </select>
+        <input className="ed-input pf-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 · 학교 · 플랜 찾기" aria-label="이용권 찾기" />
       </div>
+      <div className="pf-table" data-user-text>
+        <div className="pf-tr hd pas2"><span>회원</span><span>키트</span><span>플랜 · 받은 경로</span><span>받은 날</span><span>기한</span><span>상태</span></div>
+        {shown.length === 0 && <div className="ed-empty pf-none">맞는 이용권이 없습니다</div>}
+        {shown.slice(0, limit).map((x) => (
+          <button key={x.p.id} type="button" className="pf-tr pas2 row" onClick={() => onOpen(x.p.userId)}>
+            <span className="who"><b>{x.u!.name || "(이름 없음)"}</b><small>{x.u!.school || typeLabel(x.u!.accountType)}</small></span>
+            <span className="nm" title={kitLabel(kitName, x.p.kitId)}>{x.p.kitId ? shortKit(kitLabel(kitName, x.p.kitId)) : "키트 고르기 전"}</span>
+            <span><small>{x.p.plan || "—"} · {sourceLabel(x.p.source)}</small></span>
+            <span className="dt">{ymd(x.p.grantedAt)}</span>
+            <span className={`dt${x.s === "soon" ? " warn" : ""}`}>{x.s === "before" || x.s === "missed" ? `시작 ${dday(x.p.activateBy, now)}` : x.p.expiresAt ? `${ymd(x.p.expiresAt)}${x.s === "soon" ? ` · ${dday(x.p.expiresAt, now)}` : ""}` : "기한 없음"}</span>
+            <span><StateChip s={x.s} /></span>
+          </button>
+        ))}
+      </div>
+      {shown.length > limit && <button type="button" className="ed-btn sm pf-more" onClick={() => setLimit((l) => l + 200)}>{n(shown.length - limit)}건 더 보기</button>}
+      <h2 className="pf-sec">플랜 · 받은 경로</h2>
+      <div className="pf-table" data-user-text>
+        <div className="pf-tr hd plan"><span>플랜</span><span>받은 경로</span><span>전체</span><span>이용 중</span></div>
+        {plans.map((p) => <div key={`${p.plan}${p.source}`} className="pf-tr plan"><span className="nm">{p.plan}</span><span>{p.source}</span><span>{n(p.total)}</span><span>{n(p.live)}</span></div>)}
+      </div>
+    </>
+  );
+}
+
+// ── 날짜별 ───────────────────────────────────────────────────────
+function Days({ v }: { v: View }) {
+  const [limit, setLimit] = useState(60);
+  const rows = [...v.daily].reverse();
+  const own = v.cfg === v.internal && v.activityOk;
+  return (
+    <>
+      <p className="pf-note">{own ? "내부 계정을 뺀 숫자" : "접속 · 수업은 내부 계정 포함"} · 수업 시간은 한 수업 3시간까지</p>
+      <div className="pf-table">
+        <div className="pf-tr hd day"><span>날짜</span><span>가입</span><span>접속</span><span>로그인</span><span>수업</span><span>수업한 교사</span><span>수업 시간</span><span>이용권 지급</span></div>
+        {rows.length === 0 && <div className="ed-empty pf-none">날짜별 기록이 없습니다</div>}
+        {rows.slice(0, limit).map((d) => (
+          <div key={d.d} className="pf-tr day">
+            <span className="dt">{d.d.replace(/-/g, ".")}</span><span>{n(d.signups)}</span><span>{n(d.active)}</span><span>{n(d.logins)}</span>
+            <span>{n(d.sessions)}</span><span>{n(d.teachers)}</span><span>{n(d.minutes)}분</span><span>{n(d.passes)}</span>
+          </div>
+        ))}
+      </div>
+      {rows.length > limit && <button type="button" className="ed-btn sm pf-more" onClick={() => setLimit((l) => l + 120)}>{n(rows.length - limit)}일 더 보기</button>}
+    </>
+  );
+}
+
+// ── 비용 ─────────────────────────────────────────────────────────
+function Cost({ v, now }: { v: View; now: number }) {
+  const [ins, setIns] = useState<{ settings: Settings; cost: { configured: boolean } & CostData } | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { api<{ settings: Settings; cost: { configured: boolean } & CostData }>("/api/ed/platform/insights").then(setIns).catch((e) => setErr(e instanceof Error ? e.message : "불러오지 못했습니다")); }, []);
+  const C = useMemo(() => (ins ? compute({ now, users: v.users, passes: v.passes, classes: v.classes, kits: v.kits, daily: v.daily, internal: v.internal, prevUserScore: {}, cost: ins.cost.configured ? ins.cost : null, web: [], settings: ins.settings }) : null), [ins, v, now]);
+  if (err) return <div className="ed-err">{err}</div>;
+  if (!C) return <div className="ed-empty">불러오는 중</div>;
+  const won = (x: number) => `${n(Math.round(x))}원`;
+  return (
+    <>
+      <p className="pf-note" title={`환율 ${n(ins!.settings.fx || 1400)}원`}>{C.cost.basis} · AWS · 기타는 설정에 넣은 금액</p>
+      <div className="pf-table" data-user-text>
+        <div className="pf-tr hd cost"><span>항목</span><span>묶음</span><span>구분</span><span>한 달</span></div>
+        {C.cost.parts.length === 0 && <div className="ed-empty pf-none">비용 기록이 없습니다</div>}
+        {C.cost.parts.map((r) => (
+          <div key={r.label} className="pf-tr cost"><span className="nm">{r.label}</span><span>{r.group === "vercel" ? "Vercel" : r.group === "aws" ? "AWS" : "기타"}</span><span>{r.kind === "fixed" ? "고정" : "변동"}</span><span>{won(r.krw)}</span></div>
+        ))}
+        <div className="pf-tr cost sum"><span>합계</span><span /><span /><span>{won(C.cost.month)}</span></div>
+      </div>
+      <h2 className="pf-sec">월별</h2>
+      <div className="pf-table">
+        <div className="pf-tr hd cost"><span>달</span><span>AWS</span><span>Vercel</span><span>합계</span></div>
+        {C.cost.monthsCost.length === 0 && <div className="ed-empty pf-none">월별 기록이 없습니다</div>}
+        {[...C.cost.monthsCost].reverse().map((m) => (
+          <div key={m.m} className="pf-tr cost"><span className="dt">{m.m.replace("-", ".")}{m.partial ? " (추정)" : ""}</span><span>{won(m.aws)}</span><span>{won(m.vercel)}</span><span>{won(m.aws + m.vercel)}</span></div>
+        ))}
+      </div>
+      <p className="pf-note"><Link href="/v3/insights">비용 · 매출 자세히 →</Link></p>
     </>
   );
 }

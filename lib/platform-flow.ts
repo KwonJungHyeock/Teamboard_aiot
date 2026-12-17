@@ -1,4 +1,4 @@
-// 요약 맨 위 「흐름판」 — 회원이 어디서 어디로 움직이는지 노드와 선으로.
+// 핵심 지표 아래 「흐름판」 — 회원이 어디서 어디로 움직이는지 노드와 선으로.
 //   노드 크기 = 그 단계 사람 수 · 선 위 입자 = 최근 실제로 넘어간 사람 수 · 빨간 노드 = 오늘 연락할 묶음
 //   우리 팀 노드 → 빨간 노드: 오늘 남긴 연락 기록(바로 반영). 숫자 기준은 compute() 와 같다(내부 계정 뺌).
 import type { CalcInput } from "./platform-calc";
@@ -58,10 +58,10 @@ export function flowModel(x: CalcInput, acts: Act[], cs: ContactStats | null, we
 
   for (const k of ["new", "unstarted", "expiring", "idle_paid"] as ActKind[]) {
     const n = acts.filter((a) => a.kind === k).length;
-    nodes.push({ key: k, label: RISK_LABEL[k], value: n, unit: "명", sub: n ? "연락 필요" : "없음", kind: "risk", href: `#act-${k}` });
+    nodes.push({ key: k, label: RISK_LABEL[k], value: n, unit: "명", sub: n ? "연락 필요" : "없음", kind: "risk", href: `/v3/consult#act-${k}` });
     edges.push({ from: RISK_PARENT[k], to: k, rate: n, window: "연락할 회원", kind: "leak" });
     edges.push({ from: "team", to: k, rate: todayBy.get(k) ?? 0, window: "오늘 연락", kind: "care" });
   }
-  nodes.push({ key: "team", label: "우리 팀", value: todayAll, unit: "건", sub: "오늘 연락", kind: "team", href: "#acts" });
+  nodes.push({ key: "team", label: "우리 팀", value: todayAll, unit: "건", sub: "오늘 연락", kind: "team", href: "/v3/consult#acts" });
   return { nodes, edges, today: todayAll };
 }

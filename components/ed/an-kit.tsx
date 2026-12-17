@@ -9,6 +9,7 @@
 //   색 규칙: 파랑 계단 = 흐름 순서(구별용), 빨강 · 주황 · 초록 = 상태에만. 숫자는 늘 글자로도 적는다.
 import type { ReactNode } from "react";
 import type { RunKey, RunPerson, RunStep } from "@/lib/platform-run";
+import { Why, type Source } from "./charts";
 
 export type StageKey = "in" | "run" | "content" | "money";
 export const STAGES: { key: StageKey; no: number; label: string; q: string; icon: string }[] = [
@@ -67,13 +68,14 @@ export function AnHead({ stage, verdict }: { stage: StageKey; verdict: { text: R
 }
 
 // ③ 숫자 줄 — 상자 없이 큰 숫자 + 작은 이름. 분모는 작게 한 번.
-export interface Metric { label: string; value: string; unit?: string; base?: string; delta?: Delta; hero?: boolean; pending?: string }
+/** how — 계산식(근거 「?」에 나온다) · src — 출처 */
+export interface Metric { label: string; value: string; unit?: string; base?: string; delta?: Delta; hero?: boolean; pending?: string; how?: string; src?: Source | Source[] }
 export function MetricCards({ items }: { items: Metric[] }) {
   return (
     <dl className="an-nums">
       {items.map((m) => (
         <div key={m.label} className={`an-num${m.hero ? " hero" : ""}${m.pending ? " pend" : ""}`} title={m.base}>
-          <dt>{m.label}</dt>
+          <dt>{m.label}{m.how && !m.pending && <Why how={m.how} src={m.src} />}</dt>
           <dd>{m.pending ? <span className="an-pend">{m.pending}</span> : <><strong>{m.value}</strong>{m.unit && <small>{m.unit}</small>}<DeltaTag d={m.delta} /></>}</dd>
           {m.base && !m.pending && <dd className="base">{m.base}</dd>}
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
-// 고객상담 (/v3/consult, 0052) — 들어온 상담을 쌓고, 담당 · 상태 · 다음 연락일로 끝까지 챙긴다.
+// 고객 응대 (/v3/consult, 0052) — 「연락할 회원」(옛 요약의 팀 미션 · 연락 목록, components/ed/outreach.tsx) + 「상담 기록」.
+//   상담 기록: 들어온 상담을 쌓고, 담당 · 상태 · 다음 연락일로 끝까지 챙긴다.
 //   등록: 「학원 / 010-… / 상담 내용 / 요청 사항」 한 줄을 붙여 넣으면 칸이 채워진다
 //   상세: 오른쪽 서랍(업무 상세와 같은 방식) — 칸 고치기 · 연락 기록 · 업무로 등록 · 지우기(소프트)
 //   엑셀: 지금 거른 목록 그대로 내려받기
@@ -15,6 +16,7 @@ import { downloadXlsx } from "@/lib/ed/xlsx";
 import { createTask, useMeta } from "../data";
 import { DateIn } from "../AddModal";
 import { api, Drawer, emitChanged, Modal, Seg, useOnChanged, useToast } from "../ui";
+import { Outreach } from "../outreach";
 
 export interface Consult {
   id: number; receivedOn: string; kind: string; customer: string; contact: string; channel: string; body: string; request: string;
@@ -24,6 +26,8 @@ export interface Consult {
 }
 interface Note { id: number; authorName: string; body: string; at: string }
 type Filter = "all" | ConsultStatus;
+type View = "reach" | "log";
+const VIEW_KEY = "cs:view";
 
 const kstTime = (pg: string) => { const s = new Date(Date.parse(pg.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00")) + 9 * 3600e3).toISOString(); return `${s.slice(5, 7)}.${s.slice(8, 10)} ${s.slice(11, 16)}`; };
 const who = (c: Consult) => [c.kind, c.customer].filter(Boolean).join(" ") || "고객";
@@ -47,6 +51,9 @@ export default function Consults() {
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  const [view, setViewRaw] = useState<View>("reach");
+  const setView = (x: View) => { setViewRaw(x); try { localStorage.setItem(VIEW_KEY, x); } catch { /* 저장소 없음 */ } };
+  useEffect(() => { try { if (localStorage.getItem(VIEW_KEY) === "log" && !window.location.hash.startsWith("#act")) setViewRaw("log"); } catch { /* 저장소 없음 */ } }, []);
   const [toast, show] = useToast();
   const today = todayKst();
 
@@ -59,6 +66,8 @@ export default function Consults() {
     const id = Number(sp.get("c")); const m = sp.get("mine") === "1";
     if (m) setMine(true);
     if (Number.isInteger(id) && id > 0) setOpen(id);
+    // 상담 알림 · 「내 담당」 주소로 오면 상담 기록으로
+    if ((Number.isInteger(id) && id > 0) || m || sp.get("v") === "log") setViewRaw("log");
     if ((Number.isInteger(id) && id > 0) || m) router.replace(path, { scroll: false });
   }, [sp, path, router]);
 
@@ -81,12 +90,19 @@ export default function Consults() {
     downloadXlsx(`고객상담_${today}`, [{ name: "고객상담", rows, widths: [11, 7, 16, 15, 9, 48, 36, 7, 9, 11, 8, 9] }]);
   };
 
-  if (err) return <div className="ed-page cs lin"><h1 className="ed-h1">고객상담</h1><div className="ed-err">{err}</div></div>;
+  const top = (
+    <div className="cs-top">
+      <h1 className="ed-h1">고객 응대</h1>
+      <Seg<View> value={view} onChange={setView} options={[{ v: "reach", label: "연락할 회원" }, { v: "log", label: "상담 기록", n: data ? everyone.filter((c) => c.status !== "done").length : undefined }]} />
+    </div>
+  );
+  if (view === "reach") return <div className="ed-page cs pf lin">{top}<Outreach /></div>;
+  if (err) return <div className="ed-page cs lin">{top}<div className="ed-err">{err}</div></div>;
 
   return (
     <div className="ed-page cs lin">
+      {top}
       <div className="cs-head">
-        <h1 className="ed-h1">고객상담</h1>
         <Seg value={filter} onChange={setFilter}
              options={[{ v: "all" as Filter, label: "전체", n: count("all") }, ...CONSULT_STATUSES.map((s) => ({ v: s.key as Filter, label: s.label, n: count(s.key) }))]} />
         <button type="button" className={`cs-mine${mine ? " on" : ""}`} aria-pressed={mine} onClick={() => setMine((x) => !x)}

@@ -247,4 +247,14 @@ export function Term({ term, plain, src }: { term: string; plain: string; src: S
     </span>
   );
 }
+/** 근거 「?」 — 숫자 · 그림 제목 옆. 올리면 계산식과 출처 */
+export function Why({ how, src }: { how: string; src?: Source | Source[] }) {
+  const ss = src ? (Array.isArray(src) ? src : [src]) : [];
+  return (
+    <span className="cx-term why" tabIndex={0} aria-label={`근거: ${how}`}>
+      <i aria-hidden="true">?</i>
+      <span className="pop" role="tooltip"><b>{how}</b>{ss.length > 0 && <span className="cx-srcs">{ss.map((x) => <em key={x} className={`cx-src s-${x.replace(/\s/g, "")}`}>{x}</em>)}</span>}</span>
+    </span>
+  );
+}
 export const SrcBadge = ({ src }: { src: Source }) => <em className={`cx-src s-${src.replace(/\s/g, "")}`}>{src}</em>;
