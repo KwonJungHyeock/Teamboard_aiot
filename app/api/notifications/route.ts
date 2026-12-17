@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { jsonError } from "@/lib/api";
 import {
-  listActivity, countsFor, getMuteState, shouldSync,
+  listActivity, countsFor, shouldSync,
   syncDeadlineNotifications, syncApprovalNotifications,
 } from "@/lib/activity-inbox";
 
@@ -26,16 +26,14 @@ export async function GET() {
 
     const items = await listActivity(session.id);
     const counts = countsFor(items);
-    const mute = await getMuteState(session.id);
 
     return NextResponse.json({
       items,
       counts,
-      mute,
       // 사이드바 배지 = 사람 안읽음만 (§B). 시스템은 숫자 없이 점으로만 알린다.
-      // 임시 음소거 중에는 둘 다 죽여 완전히 조용하게 한다 — 항목은 그대로 남는다.
-      unread: mute.allUntil ? 0 : counts.human,
-      systemUnread: mute.allUntil ? 0 : counts.system,
+      // 알림 끄기(음소거)는 2026-12-17 걷어냄 — 끄는 화면이 없어 켠 사람이 되돌릴 수 없었다.
+      unread: counts.human,
+      systemUnread: counts.system,
     });
   } catch (error) {
     return jsonError(error);

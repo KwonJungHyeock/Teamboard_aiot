@@ -1,5 +1,5 @@
 // 협업 알림 — 서버 전용 헬퍼. @멘션 파싱 + 알림 생성.
-// 생성 규칙(자기 알림 금지 · 중복 방지 · 답글 묶음 · 프로젝트 음소거)은
+// 생성 규칙(자기 알림 금지 · 중복 방지 · 답글 묶음)은
 // lib/activity-inbox.ts의 createNotification 한 곳에 모여 있다 (MD-P-2026-007 §E).
 import { query } from "@/lib/db";
 import { createNotification } from "./activity-inbox";

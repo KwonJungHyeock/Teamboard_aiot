@@ -42,45 +42,6 @@ export function classify(type: string, refType: string): { kind: ActivityKind; c
   return { kind: "share", channel: "human" };
 }
 
-// ───────────────────────── 음소거 (§F) ─────────────────────────
-
-export interface MuteState {
-  allUntil: string | null;  // 임시 전체 음소거 만료 시각. 없으면 비활성
-  projects: number[];       // 알림을 끈 프로젝트 id
-}
-
-export async function getMuteState(userId: number): Promise<MuteState> {
-  const rows = await query<{ scope: string; until: string | null }>(
-    `SELECT scope, until::text FROM notification_mute
-      WHERE user_id = $1 AND (until IS NULL OR until > now())`,
-    [userId]
-  );
-  const projects: number[] = [];
-  let allUntil: string | null = null;
-  for (const r of rows) {
-    if (r.scope === "all") allUntil = r.until;
-    else if (r.scope.startsWith("project:")) {
-      const id = Number(r.scope.slice(8));
-      if (Number.isInteger(id)) projects.push(id);
-    }
-  }
-  return { allUntil, projects };
-}
-
-/** 이 알림이 음소거된 프로젝트에 속하는가 — 생성 시점에 걸러 아예 만들지 않는다. */
-async function mutedByProject(userId: number, refType: string, refId: number | null): Promise<boolean> {
-  if (!refId) return false;
-  const { projects } = await getMuteState(userId);
-  if (projects.length === 0) return false;
-  const sql = refType === "task" ? `SELECT project_id FROM task WHERE id = $1`
-    : refType === "signal" ? `SELECT project_id FROM signal WHERE id = $1`
-      : null;
-  if (!sql) return false;
-  const rows = await query<{ project_id: number | null }>(sql, [refId]);
-  const pid = rows[0]?.project_id ?? null;
-  return pid !== null && projects.includes(pid);
-}
-
 // ───────────────────────── 생성 (§E) ─────────────────────────
 
 export interface CreateInput {
@@ -104,7 +65,6 @@ export interface CreateInput {
  */
 export async function createNotification(n: CreateInput): Promise<"created" | "bundled" | "skipped"> {
   if (n.actorId !== null && n.userId === n.actorId) return "skipped";
-  if (await mutedByProject(n.userId, n.refType, n.refId)) return "skipped";
 
   if (n.bundle && n.refId !== null) {
     const bumped = await query<{ id: number }>(
