@@ -10,7 +10,14 @@ import { api, emitChanged, useOnChanged } from "./ui";
 export interface Person { id: number; name: string }
 export interface Area { id: number; name: string }
 export interface GoalLite { id: number; title: string; periodType: string; parentId: number | null; scope?: string; ownerId?: number | null }
-export interface Meta { me: Person & { lead?: boolean }; people: Person[]; areas: Area[]; goals: GoalLite[] }
+export interface Meta { me: Person & { lead?: boolean }; people: Person[]; areas: Area[]; goals: GoalLite[]; team?: { order: number[]; hidden: number[] } }
+/** 담당 거르기에 보일 사람 — 팀 소개 「사람 정하기」 순서, 숨긴 사람(관리 계정 등)은 뺀다. 나는 늘 맨 앞 */
+export function teamPeople(m: Meta | null): Person[] {
+  if (!m) return [];
+  const hidden = new Set(m.team?.hidden ?? []), order = m.team?.order ?? [];
+  const rank = (id: number) => (id === m.me.id ? -1 : order.includes(id) ? order.indexOf(id) : order.length);
+  return m.people.filter((p) => p.id === m.me.id || !hidden.has(p.id)).sort((a, b) => rank(a.id) - rank(b.id) || a.id - b.id);
+}
 export interface Revision { id: number; taskId: number; requesterId: number; requesterName: string; memo: string; createdAt: string }
 
 let metaCache: Promise<Meta> | null = null;

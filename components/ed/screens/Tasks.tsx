@@ -17,7 +17,7 @@ import { PriBadge } from "../Pri";
 import Composer from "../Composer";
 import Tidy from "./Tidy";
 import { DateIn } from "../AddModal";
-import { DONE_DAYS, deleteTask, patchTask, restoreTask, useMeta, useTasks } from "../data";
+import { DONE_DAYS, deleteTask, patchTask, restoreTask, teamPeople, useMeta, useTasks } from "../data";
 import { emitChanged, Seg, useTaskKeys, useToast } from "../ui";
 
 type Filter = "all" | Lane;
@@ -190,7 +190,7 @@ export default function Tasks() {
         <input ref={search} className="ed-input tsk-q" type="search" placeholder="업무 검색 — 제목 · 설명 · 담당 · 카테고리  ( / )" value={q} onChange={(e) => setQ(e.target.value)} aria-label="업무 검색" />
         <select className="ed-input" aria-label="담당" value={who ?? ""} onChange={(e) => setParam("who", e.target.value || null)}>
           <option value="">담당 전체</option>
-          {(meta?.people ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {teamPeople(meta).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <select className="ed-input" aria-label="카테고리" value={area ?? ""} onChange={(e) => setParam("area", e.target.value || null)}>
           <option value="">카테고리 전체</option>

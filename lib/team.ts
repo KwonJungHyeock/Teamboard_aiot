@@ -52,6 +52,12 @@ function cleanProfile(v: unknown): TeamProfile {
   return { rank: str(o.rank, 20), title: str(o.title, 30), part: str(o.part, 20), scope, photo };
 }
 
+/** 팀 소개의 「사람 정하기」 — 보일 순서 · 숨긴 사람. 담당 거르기도 이 기준을 쓴다(lib meta) */
+export async function teamLayout(): Promise<{ order: number[]; hidden: number[] }> {
+  const lay = await queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [LAYOUT]);
+  return { order: nums(lay?.value?.order), hidden: nums(lay?.value?.hidden) };
+}
+
 export async function getTeam(s: SessionUser): Promise<TeamView> {
   const [intro, prof, all, lay] = await Promise.all([
     queryOne<{ value: Record<string, unknown> }>(`SELECT value FROM config WHERE key = $1`, [INTRO]),

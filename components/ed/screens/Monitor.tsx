@@ -15,7 +15,7 @@ import { api, Drawer, useOnChanged, useToast } from "../ui";
 
 interface MonPerson { id: number; name: string; lastSeen: string | null; feed: { message: string; at: string }[] }
 interface MonGoal { id: number; level: "year" | "quarter" | "month"; title: string; progress: number; expect: number }
-interface MonData { today: string; people: MonPerson[]; goals: MonGoal[] }
+interface MonData { today: string; people: MonPerson[]; goals: MonGoal[]; usage?: Record<number, { days: boolean[]; made: number; done: number; logs: number }> }
 
 const H = 3600e3, D = 24 * H;
 const LEVEL = { year: "연간", quarter: "분기", month: "월" } as const;
@@ -192,8 +192,8 @@ export default function Monitor() {
               ))}
             </div>
           </div>
-          <div className="mon-table">
-            <div className="mon-th"><span>팀원</span><span>진행 업무</span><div className="n3"><span className="a">진행</span><span className="w">이번 주</span><span className="o">지남</span></div></div>
+          <div className={`mon-table${mon?.usage ? " u" : ""}`}>
+            <div className="mon-th"><span>팀원</span><span>진행 업무</span>{mon?.usage && <span className="uh" title="그날 업무 등록 · 완료 · 업무일지 · 하루 한 줄 등 무엇이든 남긴 날. 팀장만 봅니다">최근 7일</span>}<div className="n3"><span className="a">진행</span><span className="w">이번 주</span><span className="o">지남</span></div></div>
             {members.map((m) => (
               <div key={m.id} className="mon-tr" role="button" tabIndex={0} onClick={() => setSel(m.id)} onKeyDown={(e) => { if (e.key === "Enter") setSel(m.id); }}
                    style={{ opacity: m.dim ? 0.5 : 1, animation: flash[m.id] ? `${flash[m.id] % 2 ? "rowA" : "rowB"} 1.4s ease-out backwards` : undefined }}>
@@ -205,6 +205,15 @@ export default function Monitor() {
                   <div className="blk">{m.blocks.map((c, i) => <span key={i} style={{ background: c }} />)}</div>
                   <div className="ln">{m.task}</div>
                 </div>
+                {mon?.usage && (() => {
+                  const u = mon.usage[m.id] ?? { days: Array(7).fill(false), made: 0, done: 0, logs: 0 };
+                  const n = u.days.filter(Boolean).length;
+                  return (
+                    <div className="use" title={`최근 7일 중 ${n}일 · 등록 ${u.made} · 완료 ${u.done} · 일지 ${u.logs}`} aria-label={`최근 7일 중 ${n}일 사용`}>
+                      {u.days.map((on, i) => <i key={i} className={on ? "on" : undefined} />)}<b className="tn">{n}</b>
+                    </div>
+                  );
+                })()}
                 <div className="n3 num tn">
                   <span style={{ color: tone(m.active, "var(--accent)") }}>{m.active}</span>
                   <span style={{ color: tone(m.week, "var(--amber)") }}>{m.week}</span>

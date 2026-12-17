@@ -61,6 +61,9 @@
 .my-sh i { width: 8px; height: 8px; border-radius: 50%; }
 .my-sh span { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
 .my-sh b { font-size: 13px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }
+.my-zero { flex: 1; min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; animation: rowIn .4s backwards; }
+.my-zero b { font-size: 18px; font-weight: 700; color: var(--ink); }
+.my-zero span { font-size: 13px; color: var(--faint); }
 .my-none { grid-column: 1/-1; padding: 24px 4px; font-size: 13px; color: var(--faint); }
 
 /* 진행 중 타일 */

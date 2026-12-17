@@ -296,7 +296,9 @@ export default function LogView({ meId }: { meId: number }) {
             </div>
           )}
           <div className="log-scroll ed-scroll">
-            {entries === null ? null : days.length === 0 ? <div className="log-empty">기록 없음</div> : days.map(([d, items], gi) => {
+            {entries === null ? null : days.length === 0 ? (
+              <div className="log-empty"><b>{fDay || fCat ? "고른 조건에 기록 없음" : "이 달 기록 없음"}</b>{!readOnly && !fDay && !fCat && <span title="끝낸 업무는 저절로 들어옵니다">위 칸에 한 줄 · Enter</span>}</div>
+            ) : days.map(([d, items], gi) => {
               const isToday = d === today;
               return (
                 <div key={d} className={intro ? "log-day in" : "log-day"} style={intro ? { animationDelay: `${(0.15 + gi * 0.05).toFixed(2)}s` } : undefined}>
@@ -376,19 +378,19 @@ export default function LogView({ meId }: { meId: number }) {
             </div>
           </section>
 
-          <section className="log-card q2 cat">
+          {catCount.length > 0 && <section className="log-card q2 cat">
             <b className="t">카테고리</b>
             <div className="log-bar">{catCount.map((c) => <span key={c.label} style={{ flexGrow: c.count, background: c.color }} />)}</div>
             <div className="log-cats">
-              {catCount.length === 0 ? <div className="ed-empty">비어 있음</div> : catCount.map((c) => (
+              {catCount.map((c) => (
                 <button key={c.label} type="button" className={fCat === c.label ? "on" : undefined} onClick={() => setFCat(fCat === c.label ? null : c.label)}>
                   <i style={{ background: c.color }} /><span>{c.label}</span><b className="tn">{c.count}</b>
                 </button>
               ))}
             </div>
-          </section>
+          </section>}
 
-          <button type="button" className={`log-copy q3${copied ? " ok" : ""}`} onClick={() => void copy()}>{copied ? "복사됨 ✓" : "이 달 정리 복사"}</button>
+          {days.length > 0 && <button type="button" className={`log-copy q3${copied ? " ok" : ""}`} onClick={() => void copy()}>{copied ? "복사됨 ✓" : "이 달 정리 복사"}</button>}
         </aside>
       </div>
       {toast}

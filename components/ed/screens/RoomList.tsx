@@ -160,7 +160,7 @@ export default function RoomList({ initial, decisions: initDec }: { initial: Sum
               <span className="nb tn">결정 {m.decisions} · 할 일 {m.actions}</span>
             </Link>
           ))}
-          {!past.length && <div className="rl-empty">{mq.trim() ? "찾는 회의가 없습니다. 이름 일부나 날짜(12-15)로 찾아 보세요." : "아직 끝난 회의가 없습니다. 위에서 회의 이름을 쓰고 「지금 열기」 또는 「예약」을 누르세요."}</div>}
+          {!past.length && <div className="rl-empty">{mq.trim() ? "찾는 회의가 없습니다" : "끝난 회의 없음"}</div>}
           {more && <button type="button" className="ed-btn sm rl-morebtn" onClick={() => void loadMore()}>더 보기</button>}
         </section>
         <aside className="rl-dec q q2">

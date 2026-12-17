@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { jsonError } from "@/lib/api";
 import { getMonitor } from "@/lib/ed/control";
+import { hasLead } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const s = requireSession();
-    return NextResponse.json(await getMonitor(s.id));
+    // 사용 현황(최근 7일)은 팀장 · 관리자만
+    return NextResponse.json(await getMonitor(s.id, hasLead(s.role) || !!s.adminGrant));
   } catch (error) { return jsonError(error); }
 }

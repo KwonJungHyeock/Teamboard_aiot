@@ -16,9 +16,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { addDays, diffDays, endFromWord, isEnter, isOnTask, md, parseLine, personColors, STATUS_LABEL, todayKst, weekday, type EdTask } from "@/lib/ed/core";
+import { addDays, diffDays, isEnter, isOnTask, md, personColors, STATUS_LABEL, todayKst, weekday, type EdTask } from "@/lib/ed/core";
 import { PriBadge } from "../Pri";
-import { createTask, patchTask, useMeta, useTasks } from "../data";
+import { createTask, patchTask, teamPeople, useMeta, useTasks } from "../data";
 import { api, Drawer, emitChanged, useOnChanged, useToast } from "../ui";
 import AddModal, { type AddPreset } from "../AddModal";
 import { canStart, planWhen, usePlannedMeetings, useStartPlanned, type PlannedMeeting } from "./MeetingPlan";
@@ -146,6 +146,12 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   const [who, setWhoRaw] = useState<number[]>([]);
   useEffect(() => { setWhoRaw(readWho()); }, []);
   const setWho = (xs: number[]) => { setWhoRaw(xs); try { localStorage.setItem(WHO_KEY, JSON.stringify(xs)); } catch { /* 저장 못 해도 이번 화면에선 걸러진다 */ } };
+  // 숨긴 사람(팀 소개 「사람 정하기」)을 골라 둔 채면 칩이 안 보이니 풀어 둔다
+  useEffect(() => {
+    if (!meta || !who.length) return;
+    const ok = new Set(teamPeople(meta).map((p) => p.id));
+    if (who.some((x) => !ok.has(x))) setWhoRaw(who.filter((x) => ok.has(x)));
+  }, [meta, who]);
   const [n, setN] = useState(0);
   const [sn, setSn] = useState(0);
   const [text, setText] = useState("");
@@ -300,25 +306,15 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
     setTasks((xs) => xs && xs.map((x) => (x.id === t.id ? { ...x, status: next } : x)));
     try { await patchTask(t.id, { status: next }); } catch (e) { showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
-  // 한 줄 등록 — `~3일` · `~금` · `@이름` 을 알아본다. 알아본 낱말만 제목에서 뺀다
-  const quick = useMemo(() => {
-    const raw = parseLine(text);
-    const who = raw.who && meta ? (raw.who === "나" ? meta.me : meta.people.find((p) => p.name === raw.who || p.name.startsWith(raw.who!))) : null;
-    const end = raw.due ? endFromWord(raw.due, sel) : null;
-    const { title } = parseLine(text, { who: !!who, due: !!end });
-    const startDate = end && end > sel ? sel : null;
-    const dueDate = end ?? sel;
-    return { title, who, startDate, dueDate, hit: !!who || !!end };
-  }, [text, sel, meta]);
+  // 한 줄 등록 — 제목만 쓰고 Enter: 고른 날 기한 · 내 업무. 기간 · 담당은 「자세히」에서 고른다(2026-12 기호 문법 정리)
   const add = async () => {
-    const q = quick, keep = text;
-    if (!q.title) return;
+    const title = text.trim();
+    if (!title) return;
     setText("");
     try {
-      const { id } = await createTask({ title: q.title, startDate: q.startDate, dueDate: q.dueDate, assigneeId: q.who?.id ?? meId, status: "todo" });
+      const { id } = await createTask({ title, startDate: null, dueDate: sel, assigneeId: meId, status: "todo" });
       setNewId(id);
-      if (q.hit) showToast(`업무 등록 · ${q.startDate ? `${md(q.startDate)}~${md(q.dueDate)}` : md(q.dueDate)}${q.who && q.who.id !== meId ? ` · ${q.who.name}` : ""}`, { label: "열기", run: () => openTask(id) });
-    } catch (e) { setText(keep); showToast(e instanceof Error ? e.message : "추가하지 못했습니다"); }
+    } catch (e) { setText(title); showToast(e instanceof Error ? e.message : "추가하지 못했습니다"); }
   };
   // 끌어 옮기기 — 줄은 기한을, 막대는 시작일을 놓은 날로. 기간 길이는 그대로
   const DT = "application/x-tb-task";
@@ -398,7 +394,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   const title = view === "week"
     ? `${Number(ws.slice(5, 7))}월 ${Number(ws.slice(8, 10))}일 주`
     : `${Y}년 ${M}월`;
-  const people = meta?.people ?? [];
+  const people = teamPeople(meta);
   const toggleWho = (id: number) => setWho(who.includes(id) ? who.filter((x) => x !== id) : [...who, id]);
 
   return (
@@ -431,7 +427,7 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
         <div className="cal-who" role="group" aria-label="담당자 거르기">
           <span className="lb">담당</span>
           <button type="button" className={`cal-wc all${who.length ? "" : " on"}`} aria-pressed={!who.length} onClick={() => setWho([])}>모두</button>
-          {[...people].sort((a, b) => Number(b.id === meId) - Number(a.id === meId)).map((p) => (
+          {people.map((p) => (
             <button key={p.id} type="button" className={`cal-wc${who.includes(p.id) ? " on" : ""}`} aria-pressed={who.includes(p.id)}
                     style={{ ["--pc" as string]: colorOf(p.id) }} onClick={() => toggleWho(p.id)}>
               <i />{p.id === meId ? `나 · ${p.name}` : p.name}
@@ -594,24 +590,17 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
             {!dayList.length && !dayEvs.length && !dayCons.length && (
               <div className="cal-empty">
                 <b>{sel === today ? "오늘" : dayTitle.replace(/\(.*\)$/, "")} 잡힌 업무 · 일정이 없습니다</b>
-                <span title="~3일 · ~금 을 붙이면 기간 업무. 회의 · 일정은 「+ 등록」">아래 칸에 쓰고 Enter</span>
+                <span title="기간 · 담당은 「자세히」, 회의 · 일정은 「+ 등록」">아래 칸에 쓰고 Enter</span>
               </div>
             )}
           </div>
           <div className="cal-df">
             <div className="cal-in">
               <span>+</span>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="이 날 업무 · ~3일 · @이름" aria-label="이 날 업무" title="~3일 · ~1주 · ~금 · ~12.20 이면 기간, @이름 이면 담당. Enter 로 등록"
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="이 날 업무 · Enter" aria-label="이 날 업무" title="기간 · 담당은 「자세히」에서 고릅니다"
                      onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void add(); } }} />
-              <button type="button" className="cal-more-in" onClick={() => { setAdding({ start: quick.startDate ?? quick.dueDate, end: quick.dueDate, title: quick.title, who: quick.who?.id }); setText(""); }}>자세히</button>
+              <button type="button" className="cal-more-in" onClick={() => { setAdding({ start: sel, end: sel, title: text.trim(), who: meId }); setText(""); }}>자세히</button>
             </div>
-            {quick.hit && quick.title && (
-              <div className="cal-qh" aria-live="polite">
-                <b>{quick.startDate ? `${md(quick.startDate)}~${md(quick.dueDate)}` : md(quick.dueDate)}</b>
-                {quick.startDate && <span>{diffDays(quick.dueDate, quick.startDate) + 1}일</span>}
-                <span>{quick.who && quick.who.id !== meId ? quick.who.name : "나"}</span>
-              </div>
-            )}
             <Link href="/v3/tasks?due=none" className="cal-nd">기한 없음 {noDue}건<span>→</span></Link>
           </div>
         </aside>

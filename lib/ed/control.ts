@@ -11,9 +11,11 @@ import { elapsedRatio } from "../progress";
 
 export interface MonPerson { id: number; name: string; lastSeen: string | null; feed: { message: string; at: string }[] }
 export interface MonGoal { id: number; level: "year" | "quarter" | "month"; title: string; progress: number; expect: number }
-export interface MonData { today: string; people: MonPerson[]; goals: MonGoal[] }
+/** 최근 7일 사용(팀장만) — days 는 6일 전 → 오늘, 그날 무엇이든 남겼으면 true. 새로 모으지 않고 있는 기록만 센다 */
+export interface MonUsage { days: boolean[]; made: number; done: number; logs: number }
+export interface MonData { today: string; people: MonPerson[]; goals: MonGoal[]; usage?: Record<number, MonUsage> }
 
-export async function getMonitor(viewerId: number): Promise<MonData> {
+export async function getMonitor(viewerId: number, lead = false): Promise<MonData> {
   const today = kstToday();
   const people = await query<{ id: number; name: string; last_seen: string | null }>(
     `SELECT a.id, a.display_name AS name,
@@ -36,7 +38,9 @@ export async function getMonitor(viewerId: number): Promise<MonData> {
       WHERE g.is_active AND g.scope = 'team' AND g.period_start <= $1::date AND g.period_end >= $1::date
       ORDER BY g.period_type, g.parent_id NULLS FIRST, g.id`, [today]);
   const order = { year: 0, quarter: 1, month: 2 } as const;
+  const usage = lead ? await usageOf(today) : undefined;
   return {
+    usage,
     today,
     people: people.map((p) => ({
       id: p.id, name: p.name, lastSeen: p.last_seen,
@@ -47,4 +51,38 @@ export async function getMonitor(viewerId: number): Promise<MonData> {
       expect: Math.round(elapsedRatio(g.period_start, g.period_end, today) * 100),
     })),
   };
+}
+
+/**
+ * 사람별 최근 7일 — 그날 남긴 것(팀 활동 줄 · 업무 등록 · 완료 · 업무일지 · 하루 한 줄)이 있으면 「쓴 날」.
+ * 숫자는 팀 공개 업무만 센다(비공개 업무 수는 팀장에게도 보이지 않게).
+ */
+async function usageOf(today: string): Promise<Record<number, MonUsage>> {
+  const rows = await query<{ who: number; day: string; made: number; done: number; logs: number }>(
+    `WITH ev AS (
+       SELECT l.user_id AS who, (l.created_at AT TIME ZONE 'Asia/Seoul')::date AS day, 0 AS made, 0 AS done, 0 AS logs
+         FROM activity_log l WHERE l.user_id IS NOT NULL AND l.created_at >= now() - interval '8 days'
+       UNION ALL
+       SELECT t.created_by, (t.created_at AT TIME ZONE 'Asia/Seoul')::date, 1, 0, 0
+         FROM task t WHERE t.is_active AND t.visibility = 'team' AND t.created_by IS NOT NULL AND t.created_at >= now() - interval '8 days'
+       UNION ALL
+       SELECT t.assignee_id, (t.completed_at AT TIME ZONE 'Asia/Seoul')::date, 0, 1, 0
+         FROM task t WHERE t.is_active AND t.visibility = 'team' AND t.status = 'done' AND t.assignee_id IS NOT NULL AND t.completed_at >= now() - interval '8 days'
+       UNION ALL
+       SELECT w.owner_actor_id, (w.created_at AT TIME ZONE 'Asia/Seoul')::date, 0, 0, 1
+         FROM work_log w WHERE w.is_active AND w.created_at >= now() - interval '8 days'
+       UNION ALL
+       SELECT d.actor_id, (d.updated_at AT TIME ZONE 'Asia/Seoul')::date, 0, 0, 0
+         FROM daily_note d WHERE d.updated_at >= now() - interval '8 days')
+     SELECT who, day::text, sum(made)::int AS made, sum(done)::int AS done, sum(logs)::int AS logs
+       FROM ev WHERE day > $1::date - 7 AND day <= $1::date GROUP BY who, day`, [today]);
+  const out: Record<number, MonUsage> = {};
+  const idx = (d: string) => 6 - Math.round((Date.parse(today) - Date.parse(d)) / 86400000);
+  for (const r of rows) {
+    const u = (out[r.who] ??= { days: Array(7).fill(false), made: 0, done: 0, logs: 0 });
+    const i = idx(r.day);
+    if (i >= 0 && i < 7) u.days[i] = true;
+    u.made += r.made; u.done += r.done; u.logs += r.logs;
+  }
+  return out;
 }

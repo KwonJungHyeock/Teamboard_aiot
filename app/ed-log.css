@@ -34,7 +34,9 @@
 .log-filt button { border: 0; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 99px; background: var(--ink); color: var(--bg); }
 .log-filt button span { opacity: .6; }
 .log-scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 16px; }
-.log-empty { padding: 40px 12px; font-size: 13px; color: var(--faint); }
+.log-empty { height: 100%; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 12px; text-align: center; }
+.log-empty b { font-size: 16px; font-weight: 700; color: var(--ink); }
+.log-empty span { font-size: 13px; color: var(--faint); }
 .log-day.in { animation: rowIn .4s var(--ease) backwards; }
 .log-dh { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 16px 8px 8px; background: var(--ringbg); }
 .log-dh span { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }

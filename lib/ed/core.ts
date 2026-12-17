@@ -131,50 +131,6 @@ export function ago(iso: string, now = Date.now()): string {
   return md(new Date(Date.parse(iso) + 9 * 3600 * 1000).toISOString().slice(0, 10));
 }
 
-export function dueFromWord(w: string, today = todayKst()): string | null {
-  if (w === "오늘") return today;
-  if (w === "내일") return addDays(today, 1);
-  if (w === "금" || w === "금요일") { const n = (5 - weekday(today) + 7) % 7; return addDays(today, n); }
-  if (w === "다음주") return addDays(mondayOf(today), 7);
-  if (/^\d{1,2}[./]\d{1,2}$/.test(w)) {
-    const [m, d] = w.split(/[./]/).map(Number);
-    let y = Number(today.slice(0, 4));
-    const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    if (iso < today) y += 1;
-    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-  }
-  return null;
-}
-/**
- * 달력 한 줄 등록의 `~` — 「3일」 「2주」(「3일간」)는 고른 날(base)부터 그만큼, 나머지 낱말은 base 기준 dueFromWord.
- * 돌려준 날이 base 보다 뒤면 base~그날 기간 업무가 된다.
- */
-export function endFromWord(w: string, base: string): string | null {
-  const m = /^(\d{1,2})(일|주)(간)?$/.exec(w);
-  if (m) { const n = Number(m[1]); return n ? addDays(base, m[2] === "일" ? n - 1 : n * 7 - 1) : null; }
-  return dueFromWord(w, base);
-}
-export interface Parsed { title: string; who: string | null; due: string | null; tag: string | null }
-// 낱말 맨 앞의 @ · ~ · # 만 문법이다 — 메일 주소(a@b.com)나 낱말 가운데의 기호는 건드리지 않는다
-const TOKEN = /(^|\s)([@~#])(\S+)/g;
-/**
- * 등록창 한 줄 → 제목 + 문법 후보. 제목에서는 **알아본 낱말만** 뺀다(점검 2026-12).
- * `known` 을 안 주면 모두 후보로만 돌려주고 제목은 그대로 둔다 — 못 알아본 「#2차」 · 「~까지」가 말없이 사라지지 않게.
- */
-export function parseLine(text: string, known?: { who?: boolean; due?: boolean; tag?: boolean }): Parsed {
-  let who: string | null = null, due: string | null = null, tag: string | null = null;
-  for (const m of Array.from(text.matchAll(TOKEN))) {
-    if (m[2] === "@" && who === null) who = m[3];
-    else if (m[2] === "~" && due === null) due = m[3];
-    else if (m[2] === "#" && tag === null) tag = m[3];
-  }
-  const drop = (sym: string, word: string | null, ok?: boolean) => (ok && word !== null ? `${sym}${word}` : null);
-  const gone = [drop("@", who, known?.who), drop("~", due, known?.due), drop("#", tag, known?.tag)].filter(Boolean) as string[];
-  let title = text;
-  for (const g of gone) title = title.replace(new RegExp(`(^|\\s)${g.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`), "$1");
-  return { title: title.replace(/\s+/g, " ").trim(), who, due, tag };
-}
-
 /** 한글 조합 중 Enter 는 무시한다 */
 export function isEnter(e: { key: string; nativeEvent: { isComposing?: boolean }; keyCode?: number }): boolean {
   return e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229;

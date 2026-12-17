@@ -421,8 +421,16 @@ export default function MyTasks() {
         <button type="button" className={`my-done${showDone ? " on" : ""}`} aria-pressed={showDone} onClick={() => setShowDone((v) => !v)}>완료 {done.length}</button>
       </div>
       <Composer hotkey onAdded={(id) => void onAdded(id)} />
-      {board}
-      <div className="my-work">{doingSec}{todoSec}</div>
+      {ready && !tiles.length && !todo.length && !alerts.length && !showReqs.length ? (
+        // 전부 비었으면 빈 상자 셋 대신 한 줄 — 바로 위 칸에 쓰면 된다
+        <div className="my-zero">
+          <b>{tab === "mine" ? "할 일이 없습니다" : "맡긴 일이 없습니다"}</b>
+          <span>위 칸에 쓰고 Enter (N)</span>
+        </div>
+      ) : (<>
+        {board}
+        <div className="my-work">{doingSec}{todoSec}</div>
+      </>)}
       {tri}
       {toast}
     </div>

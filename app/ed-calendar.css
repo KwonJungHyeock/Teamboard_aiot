@@ -268,8 +268,6 @@ a.cal-nowr:hover { text-decoration: none; background: var(--surface); }
 .cal-st.done { color: var(--green); }
 .cal-st.hold { color: var(--amber, var(--faint)); }
 /* 한 줄 등록이 알아본 값 — 기간 · 일수 · 담당 */
-.cal-qh { display: flex; align-items: baseline; gap: 10px; padding: 0 4px; font-size: 12px; color: var(--faint); }
-.cal-qh b { font-size: 13px; font-weight: 700; color: var(--accent); }
 /* 끌어 옮길 때 놓을 칸 */
 .cal-c.drop { background: color-mix(in oklch, var(--accent) 12%, transparent); }
 .cal-it[draggable="true"], .cal-ev.tk[draggable="true"], .cal-card[draggable="true"] { cursor: grab; }

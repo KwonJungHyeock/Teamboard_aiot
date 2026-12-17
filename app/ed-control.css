@@ -61,6 +61,11 @@
 .mon-th, .mon-tr { display: grid; grid-template-columns: minmax(120px,190px) minmax(80px,1fr) auto; gap: 16px; }
 .mon-th { position: sticky; top: 0; z-index: 1; padding: 10px 6px; font-size: 12px; font-weight: 700; color: var(--faint); background: var(--ringbg); box-shadow: 0 1px 0 var(--line); }
 .mon-th > span { white-space: nowrap; overflow: hidden; }
+.mon-table.u .mon-th, .mon-table.u .mon-tr { grid-template-columns: minmax(120px,190px) minmax(80px,1fr) 96px auto; }
+.mon-tr .use { display: flex; align-items: center; gap: 4px; }
+.mon-tr .use i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.mon-tr .use i.on { background: var(--green); }
+.mon-tr .use b { margin-left: 4px; font-size: 12px; font-weight: 700; color: var(--sub); }
 .n3 { display: grid; grid-template-columns: repeat(3,40px); gap: 6px; text-align: center; }
 .n3 span { white-space: nowrap; }
 .mon-th .a { color: var(--accent); } .mon-th .w { color: var(--amber); } .mon-th .o { color: var(--red); }
