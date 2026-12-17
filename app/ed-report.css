@@ -97,7 +97,6 @@
 @media (max-height: 699px) { .rep-doc { min-height: 480px; } }
 
 /* 2026-12 점검 — 월간 · 주간 단위, 마감 D-day, 팀원 보고 확인 머리줄 */
-.rep-unit button { padding: 6px 12px; font-weight: 600; }
 .rep-due { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--panel2); color: var(--sub); white-space: nowrap; }
 .rep-due.amber { background: color-mix(in oklch,var(--amber) 14%,transparent); color: var(--amber); }
 .rep-due.red { background: color-mix(in oklch,var(--red) 12%,transparent); color: var(--red); }

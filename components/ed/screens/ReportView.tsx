@@ -1,14 +1,14 @@
 "use client";
 
-// 내 월간 보고 · 주간 보고 — 업무일지를 재료로 쓰고 · 내고 · 확인받는다 (DESIGN.md 5.5 · monthly-report.dc.html).
-//   단위: 월간 · 주간(그 주 월~일). 같은 화면 · 같은 단계를 쓴다.
+// 내 월간 보고 — 업무일지를 재료로 쓰고 · 내고 · 확인받는다 (DESIGN.md 5.5 · monthly-report.dc.html).
+//   단위는 월간 하나(2026-12-17 주간 단위 걷어냄 — 옛 주간 주소는 그 달로 연다).
 //   내 보고: 단계(쓰는 중 → 제출 → 확인) · 마감 D-day(월간) · ✦ AI 초안(흘려 쓴다) · 본문 · 복사 · PDF · 팀장에게 내기 / 회수하고 고치기
 //            재료: 그 기간 기록 + 끝낸 업무(함께 맡은 것 포함)를 카테고리로 묶고, 누르면 본문의 `## 카테고리` 아래에 한 줄 들어간다
 //   팀원 보고 확인(팀장): 마감일 정하기 · 알림 보내기 · 제출된 보고 한꺼번에 받기(PDF) · 팀원 카드 + 읽기 전용 문서 + 확인
 // 쓰는 중인 글은 나만 본다 — 팀원 보고에는 낸 글만 보인다.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { addDays, ago, catColor, diffDays, initial, md, todayKst, wd } from "@/lib/ed/core";
-import { Seg, useToast } from "../ui";
+import { ago, catColor, diffDays, initial, md, todayKst, wd } from "@/lib/ed/core";
+import { useToast } from "../ui";
 import { printDocs } from "../report/print";
 
 interface Report {
@@ -18,14 +18,12 @@ interface Report {
 interface TeamRow { actorId: number; name: string; state: "none" | "writing" | "submitted" | "read"; report: Report | null }
 interface Src { key: string; day: string; text: string; cat: string; color: string; done: boolean }
 interface Due { day: number; date: string }
-type Unit = "month" | "week";
 
 const shiftMonth = (m: string, d: number) => {
   const [y, mo] = m.split("-").map(Number);
   const t = new Date(Date.UTC(y, mo - 1 + d, 1));
   return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
 };
-const mondayOf = (iso: string) => { const w = new Date(`${iso}T00:00:00Z`).getUTCDay(); return addDays(iso, w === 0 ? -6 : 1 - w); };
 const iso = (s: string) => s.replace(" ", "T").replace(/\+00(:00)?$/, "Z");
 const kstMd = (s: string) => md(new Date(Date.parse(iso(s)) + 9 * 3600 * 1000).toISOString().slice(0, 10));
 const lineOf = (s: Src) => `- ${s.text}${s.done ? " (완료)" : ""}`;
@@ -33,11 +31,8 @@ const mdK = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))
 
 export default function ReportView({ lead, initMonth, initTab }: { lead: boolean; initMonth: string; initTab: "mine" | "team" }) {
   const today = todayKst();
-  const initWeek = initMonth.startsWith("W") ? initMonth.slice(1) : null;
-  const [unit, setUnit] = useState<Unit>(initWeek ? "week" : "month");
-  const [month, setMonth] = useState(initWeek ? initWeek.slice(0, 7) : initMonth);
-  const [week, setWeek] = useState(initWeek ?? mondayOf(today));
-  const period = unit === "month" ? month : `W${week}`;
+  const [month, setMonth] = useState(initMonth.startsWith("W") ? initMonth.slice(1, 8) : initMonth);
+  const period = month;
   const periodRef = useRef(period);
   periodRef.current = period;
   const [tab, setTab] = useState<"mine" | "team">(initTab);
@@ -61,10 +56,9 @@ export default function ReportView({ lead, initMonth, initTab }: { lead: boolean
   const pending = useRef<{ period: string; body: string } | null>(null);
 
   const range = useMemo(() => {
-    if (unit === "week") return { from: week, to: addDays(week, 6) };
     const [y, mo] = month.split("-").map(Number);
     return { from: `${month}-01`, to: new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10) };
-  }, [unit, week, month]);
+  }, [month]);
 
   const loadMine = useCallback(async (p: string) => {
     const r = await fetch(`/api/monthly?m=${p}`, { cache: "no-store" }).catch(() => null);
@@ -247,31 +241,23 @@ export default function ReportView({ lead, initMonth, initTab }: { lead: boolean
   const sel = rows.find((m) => m.actorId === tsel) ?? null;
   const TAG: Record<TeamRow["state"], [string, string]> = { read: ["확인함", "green"], submitted: ["제출", "accent"], writing: ["쓰는 중", "amber"], none: ["미작성", "none"] };
   const subOf = (m: TeamRow) => (m.report?.submittedAt && (m.state === "submitted" || m.state === "read") ? `${kstMd(m.report.submittedAt)} 제출` : m.state === "writing" ? "작성 중" : "아직 없음");
-  const unitWord = unit === "month" ? "월간" : "주간";
-  const perLabel = unit === "month" ? `${y}년 ${mo}월` : `${Number(range.from.slice(5, 7))}월 ${Number(range.from.slice(8))}일 ~ ${Number(range.to.slice(5, 7))}월 ${Number(range.to.slice(8))}일`;
-  const docTitle = (name: string) => `${name} · ${unit === "month" ? `${y}년 ${mo}월` : `${perLabel} 주간`} 업무 보고`;
+  const unitWord = "월간";
+  const perLabel = `${y}년 ${mo}월`;
+  const docTitle = (name: string) => `${name} · ${perLabel} 업무 보고`;
   const dueLeft = due ? diffDays(due.date, today) : null;
   const dueTxt = !due ? null : status !== "writing" ? `마감 ${mdK(due.date)}` : dueLeft! > 0 ? `마감 ${mdK(due.date)} · D-${dueLeft}` : dueLeft === 0 ? `오늘 마감 · ${mdK(due.date)}` : `마감 지남 · ${mdK(due.date)}`;
   const dueTone = !due || status !== "writing" ? "" : dueLeft! <= 0 ? " red" : dueLeft! <= 3 ? " amber" : "";
-  const move = (n: number) => { void flush(); if (unit === "month") setMonth(shiftMonth(month, n)); else setWeek(addDays(week, n * 7)); };
-  const switchUnit = (u: Unit) => {
-    if (u === unit) return;
-    void flush();
-    if (u === "week") setWeek(month === today.slice(0, 7) ? mondayOf(today) : mondayOf(`${month}-01`));
-    else setMonth(week.slice(0, 7));
-    setUnit(u);
-  };
+  const move = (n: number) => { void flush(); setMonth(shiftMonth(month, n)); };
 
   return (
     <div className="rep-page">
       <div className="rep-head">
         <div className="l">
           <h1 className="ed-h1">{tab === "team" ? "팀원 보고 확인" : `내 ${unitWord} 보고`}</h1>
-          <Seg value={unit} onChange={switchUnit} className="rep-unit" options={[{ v: "month", label: "월간" }, { v: "week", label: "주간" }]} />
           <div className="log-mon rep-mon">
-            <button type="button" onClick={() => move(-1)} aria-label={unit === "month" ? "이전 달" : "이전 주"}>‹</button>
+            <button type="button" onClick={() => move(-1)} aria-label="이전 달">‹</button>
             <span className="tn">{perLabel}</span>
-            <button type="button" onClick={() => move(1)} aria-label={unit === "month" ? "다음 달" : "다음 주"}>›</button>
+            <button type="button" onClick={() => move(1)} aria-label="다음 달">›</button>
           </div>
         </div>
         {lead && (
@@ -322,7 +308,7 @@ export default function ReportView({ lead, initMonth, initTab }: { lead: boolean
           <aside className="rep-src">
             <div className="rep-sh"><b>재료</b><small className="tn">{used}/{src.length}</small></div>
             <div className="rep-sl ed-scroll">
-              {groups.length === 0 ? <div className="ed-empty" style={{ padding: "8px 10px" }}>{unit === "month" ? "이 달" : "이번 주"} 기록 없음</div> : groups.map((g, gi) => (
+              {groups.length === 0 ? <div className="ed-empty" style={{ padding: "8px 10px" }}>이 달 기록 없음</div> : groups.map((g, gi) => (
                 <div key={g.cat} className={intro ? "rep-g in" : "rep-g"} style={intro ? { animationDelay: `${(0.15 + gi * 0.05).toFixed(2)}s` } : undefined}>
                   <div className="rep-gh"><i style={{ background: g.color }} /><b>{g.cat}</b><small>{g.xs.length}</small>
                     <button type="button" onClick={() => insert(g.xs)} disabled={locked}>모두 넣기</button></div>
@@ -346,7 +332,7 @@ export default function ReportView({ lead, initMonth, initTab }: { lead: boolean
         <div className="rep-tw">
           <div className="rep-tbar">
             <span className="cnt tn">제출 {sent.length} · 쓰는 중 {rows.filter((m) => m.state === "writing").length} · 미작성 {rows.filter((m) => m.state === "none").length}</span>
-            {unit === "month" && due && (
+            {due && (
               <label className="rep-dl">마감
                 <select className="ed-input" value={due.day} onChange={(e) => void setDueDay(Number(e.target.value))} aria-label="월간 보고 마감일">
                   {Array.from({ length: 15 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>다음 달 {n}일</option>)}
