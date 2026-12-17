@@ -614,3 +614,7 @@ button.ed-act:hover { background: var(--panel2); }
 .set-page .ed-sec:first-of-type { border-top: 0; }
 .set-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .set-row .ru { display: contents; }
+
+/* 구성원 관리 — 관리자 수 · 기준 (개인정보 최소 권한) */
+.mem-admins { font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.mem-admins.over { color: var(--red); font-weight: 600; }

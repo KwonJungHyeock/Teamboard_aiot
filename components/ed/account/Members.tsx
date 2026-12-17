@@ -68,6 +68,8 @@ function AddMember({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
+const ADMIN_MAX = 2;
+
 export default function Members({ me }: { me: number }) {
   const [rows, setRows] = useState<MemberRow[] | null>(null);
   const [err, setErr] = useState("");
@@ -103,13 +105,17 @@ export default function Members({ me }: { me: number }) {
   const list = rows ?? [];
   const live = list.filter((m) => m.isActive);
   const gone = list.filter((m) => !m.isActive);
+  // 관리자 기준 2명(대표 · 팀장, 2026-12-17 개인정보 점검) — 넘으면 표시만 한다
+  const admins = live.filter((m) => m.role === "admin" || m.adminGrant).length;
   const remove = (m: MemberRow) => {
     if (!window.confirm(`${m.name}님을 구성원에서 지울까요?\n로그인할 수 없게 되고 담당자 목록에서 빠집니다.\n남긴 업무 · 기록은 그대로 남고, 아래 「지운 구성원」에서 되살릴 수 있습니다.`)) return;
     void send(m.id, { isActive: false });
   };
   return (
     <div className="ed-page">
-      <div className="ed-head"><h1 className="ed-h1">구성원 관리</h1></div>
+      <div className="ed-head"><h1 className="ed-h1">구성원 관리</h1>
+        {rows && <span className={`mem-admins${admins > ADMIN_MAX ? " over" : ""}`}
+          title="관리자는 전체 이메일 · 수집 키 · 접속기록 · 역할 변경을 다룹니다. 개인정보 최소 권한 기준으로 대표 · 팀장 2명만 둡니다. 팀원은 관리자 권한 없이 일할 수 있습니다.">관리자 {admins}명 · 기준 {ADMIN_MAX}명</span>}</div>
       {err && <div className="ed-err">{err}</div>}
       <AddMember onDone={load} />
       {reissued && <Issued made={reissued} again onDone={() => setReissued(null)} />}
