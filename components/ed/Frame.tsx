@@ -15,6 +15,7 @@ import TaskDrawer from "./TaskDrawer";
 import Agent from "./Agent";
 import { Drawer, Modal, typing, useToast } from "./ui";
 import AddModal, { type AddPreset } from "./AddModal";
+import CalFeed from "./CalFeed";
 import { loadRequestCount } from "./data";
 
 export interface FrameUser { id: number; name: string; roleLabel: string; lead: boolean; admin: boolean; mustChange?: boolean }
@@ -67,18 +68,14 @@ export function Backdrop() {
   );
 }
 
-/** 사내포털 바로가기 — 새 탭. 좁은 화면에서는 아이콘만 */
+/** 사내포털 바로가기 — 새 탭. 아이콘 하나(2026-12-17 줄임), 이름은 툴팁 */
 function PortalLink() {
   return (
-    <a className="ed-portal" href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="사내포털 바로가기 (새 탭)" aria-label="사내포털 바로가기 (새 탭)">
+    <a className="ed-pill ed-portal" href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="사내포털 바로가기 (새 탭)" aria-label="사내포털 바로가기 (새 탭)">
       <svg className="bd" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
         <rect x="3.5" y="2.5" width="9" height="15" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
         <path d="M12.5 8h3a1 1 0 0 1 1 1v8.5h-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
         <path d="M6.5 6h3M6.5 9h3M6.5 12h3M7.5 17.5v-2.5h1v2.5" stroke="currentColor" strokeWidth="1.4" fill="none" />
-      </svg>
-      <span className="lb">사내포털 바로가기</span>
-      <svg className="ex" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-        <path d="M9 3h4v4M13 3 7.5 8.5M12 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </a>
   );
@@ -186,7 +183,8 @@ function Bell({ lead, onActivity }: { lead: boolean; onActivity: () => void }) {
 }
 
 /* ══ 계정 메뉴 ══════════════════════════════════════════════════════ */
-function Account({ user, onHelp }: { user: FrameUser; onHelp: () => void }) {
+function Account({ user, onHelp, onCal }: { user: FrameUser; onHelp: () => void; onCal: () => void }) {
+  const [theme, toggleTheme] = useTheme();
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const onDown = (e: MouseEvent) => { if (box.current?.open && !box.current.contains(e.target as Node)) box.current.open = false; };
@@ -211,6 +209,8 @@ function Account({ user, onHelp }: { user: FrameUser; onHelp: () => void }) {
         <hr />
         {links.map((s) => <Link key={s.href} href={s.href} onClick={close}>{s.label}</Link>)}
         <Link href={`${V3_BASE}/me#push`} onClick={close}>알림 설정</Link>
+        <button type="button" onClick={() => { close(); onCal(); }} title="구글 · 아이폰 달력에서 팀 일정과 내 기한 보기">달력 앱에 연결</button>
+        <button type="button" onClick={toggleTheme}>{theme === "dark" ? "라이트 모드" : "다크 모드"}</button>
         <button type="button" onClick={() => { close(); onHelp(); }}>도움말</button>
         <hr />
         <a className="out" href="/api/auth/logout">로그아웃</a>
@@ -229,6 +229,7 @@ const splitWho = (t: Tick) => {
   return { name, rest };
 };
 
+const LIVE_FOLD = "ed-live-folded";
 /** LIVE 티커 — 최신 활동 1줄. 20초마다 묻고, 바뀌면 tickIn. 누르면 최근 활동 창 */
 function LiveTicker({ onOpen }: { onOpen: () => void }) {
   const [t, setT] = useState<Tick | null>(null);
@@ -251,7 +252,12 @@ function LiveTicker({ onOpen }: { onOpen: () => void }) {
     window.addEventListener("ed:changed", load);
     return () => { alive = false; clearInterval(iv); window.removeEventListener("ed:changed", load); };
   }, []);
+  // 접기 — 이 브라우저에 기억한다. 접으면 오른쪽 아래 작은 「LIVE」 만 남고, 누르면 다시 편다
+  const [folded, setFolded] = useState(false);
+  useEffect(() => { try { setFolded(localStorage.getItem(LIVE_FOLD) === "1"); } catch { /* 저장소 없음 */ } }, []);
+  const fold = (v: boolean) => { setFolded(v); try { if (v) localStorage.setItem(LIVE_FOLD, "1"); else localStorage.removeItem(LIVE_FOLD); } catch { /* 저장소 없음 */ } };
   const s = t ? splitWho(t) : null;
+  if (folded) return <button type="button" className="ed-live-mini" onClick={() => fold(false)} title="LIVE 줄 펴기" aria-label="LIVE 줄 펴기">LIVE</button>;
   return (
     <footer className="ed-live">
       <button type="button" className="ed-live-btn" onClick={onOpen} title="최근 활동 모아 보기" aria-label="최근 활동 모아 보기">
@@ -259,6 +265,7 @@ function LiveTicker({ onOpen }: { onOpen: () => void }) {
         <div key={t?.id ?? 0}>{s && <>{s.name && <b>{s.name}</b>}{s.rest}<small>{ago(t!.at)}</small></>}</div>
         <em aria-hidden="true">모아 보기 ›</em>
       </button>
+      <button type="button" className="ed-live-x" onClick={() => fold(true)} title="LIVE 줄 접기" aria-label="LIVE 줄 접기">⌄</button>
     </footer>
   );
 }
@@ -505,6 +512,7 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
   const [activity, setActivity] = useState(false);
   const [search, setSearch] = useState(false);
   const [guide, setGuide] = useState(false);
+  const [cal, setCal] = useState(false);
   // 어디서든 새 업무 — 머리의 「+ 업무」 · N 키(2026-12). 화면에 자기 N 이 있으면(내 업무 · 전체 업무의 등록 칸) 그쪽이 먼저다
   const [adding, setAdding] = useState<AddPreset | null>(null);
   const [toast, showToast] = useToast();
@@ -568,8 +576,7 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
           </button>
           {agent && <Agent />}
           <Bell lead={user.lead} onActivity={() => setActivity(true)} />
-          <ThemePill />
-          <Account user={user} onHelp={() => setGuide(true)} />
+          <Account user={user} onHelp={() => setGuide(true)} onCal={() => setCal(true)} />
         </div>
       </header>
       {user.mustChange && <div className="ed-pwnote" role="status">임시 비밀번호로 들어왔습니다. 아래 <b>비밀번호</b>에서 새 비밀번호로 바꿔 주세요.</div>}
@@ -585,6 +592,7 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
       <Suspense fallback={null}><DrawerHost /><DeniedToast /><ActivityHost open={activity} setOpen={setActivity} /></Suspense>
       {search && <SearchPalette onClose={() => setSearch(false)} onNew={() => setAdding({ kind: "task" })} />}
       {guide && <Guide onClose={closeGuide} />}
+      {cal && <CalFeed onClose={() => setCal(false)} onToast={(t) => showToast(t)} />}
       {adding && <AddModal preset={adding} onClose={() => setAdding(null)}
                            onDone={(msg, id) => showToast(msg, id ? { label: "열기", run: () => router.push(`${path}?task=${id}`, { scroll: false }) } : undefined)} />}
       {toast}

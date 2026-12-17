@@ -3,7 +3,7 @@
 //   ?scope=me          — 내가 한 일만
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { humanizeActivity, recentActivity } from "@/lib/activity";
+import { humanizeActivity, isTestLine, recentActivity } from "@/lib/activity";
 import { jsonError } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     const session = requireSession();
     const mine = new URL(request.url).searchParams.get("scope") === "me";
     const rows = (await recentActivity(mine ? 50 : 80, mine ? session.id : undefined, session.id))
-      .filter((r) => r.user_name && r.level !== "warn" && r.level !== "error")
+      .filter((r) => r.user_name && r.level !== "warn" && r.level !== "error" && !isTestLine(r.message))
       .slice(0, 50);
     return NextResponse.json({
       entries: rows.map((r) => ({ id: r.id, who: r.user_name, message: humanizeActivity(r.message), at: r.created_at, taskId: r.task_id })),

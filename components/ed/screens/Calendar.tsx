@@ -3,7 +3,7 @@
 // 홈 › 일정 — 달/주 달력 + 날짜 패널 (calendar.dc.html · DESIGN.md 5.9). 탭 이름과 같게 화면 제목도 「일정」(2026-12-16 홈에 팀 소개 탭).
 //   요약: 내 업무 + 받은 요청 · 지금 열린 회의 · 오늘 회의 예약(그 시간에 「시작」)
 //   달력: 일정(시각 있으면 시각) · 회의 예약 · 업무 · 상담 「연락: ○○」(다음 연락일, 뷰어 빼고)
-//   「달력 앱에 연결」: 구독 주소(.ics) 만들기 · 새로 만들기 · 끊기(팀 일정 · 내 기한만, 상담은 담지 않는다)
+//   「달력 앱에 연결」은 계정 메뉴로 옮겼다(2026-12-17 · components/ed/CalFeed.tsx)
 //   휴대폰: 요약이 달력 위에 온다
 //   칸: 날짜 원 · n건 · 업무 줄(담당자 색 점 + 제목, 박스 없음) · +n건 · 2px 부하 막대. 카테고리 색은 쓰지 않는다.
 //   패널: 내 업무 요약(할 일 · 진행 · 오늘 기한 · 지남 + 지난 업무 빨강) · `24일(오늘)` + n건 · 체크로 완료 · 단계 글자(시작 전 → 진행 → 완료)
@@ -163,7 +163,6 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   const [adding, setAdding] = useState<AddPreset | null>(null);
   const [drag, setDrag] = useState<{ a: string; b: string } | null>(null);
   const dragged = useRef(false);
-  const [feed, setFeed] = useState(false);
   const homeNow = useHomeNow();
   const planned = usePlannedMeetings(1);
   const startPlanned = useStartPlanned(showToast);
@@ -416,10 +415,6 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
               <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? "on" : undefined}
                       onClick={() => { setIntro(false); setView(v); setN((x) => x + 1); }}>{v === "month" ? "달" : "주"}</button>
             ))}
-          </div>
-          <div className="cal-feedw">
-            <button type="button" className="cal-today" aria-expanded={feed} onClick={() => setFeed((x) => !x)} title="구글 · 아이폰 달력에서 팀 일정과 내 기한 보기">달력 앱에 연결</button>
-            {feed && <FeedMenu onClose={() => setFeed(false)} onToast={showToast} />}
           </div>
           <button type="button" className="ed-btn pri sm cal-new" onClick={() => setAdding({ start: sel })}>+ 등록</button>
         </div>
@@ -707,56 +702,6 @@ function EventDrawer({ ev, canEdit, onClose, onToast, onStart }: { ev: CalEvent;
         {canEdit && <button type="button" className="ed-btn sm pri" onClick={() => void save()} disabled={!dirty || !ok || busy}>저장</button>}
       </div>
     </Drawer>
-  );
-}
-
-/** 「달력 앱에 연결」 — 구독 주소(.ics). 주소는 만들 때 한 번만 보인다(서버는 열쇠를 저장하지 않는다) */
-function FeedMenu({ onClose, onToast }: { onClose: () => void; onToast: (t: string) => void }) {
-  const [st, setSt] = useState<{ connected: boolean; createdAt: string | null; lastUsedAt: string | null } | null>(null);
-  const [url, setUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { void api<typeof st>("/api/ics").then(setSt).catch(() => setSt({ connected: false, createdAt: null, lastUsedAt: null })); }, []);
-  useEffect(() => {
-    const down = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node) && !(e.target as HTMLElement).closest(".cal-feedw")) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("mousedown", down); document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
-  }, [onClose]);
-  const make = async () => {
-    if (st?.connected && !window.confirm("새 주소를 만들면 예전 주소로 연결한 달력은 더 이상 새로 받지 못합니다. 만들까요?")) return;
-    setBusy(true);
-    try { const r = await api<{ url: string; connected: boolean; createdAt: string | null; lastUsedAt: string | null }>("/api/ics", { method: "POST" }); setUrl(r.url); setSt(r); }
-    catch (e) { onToast(e instanceof Error ? e.message : "주소를 만들지 못했습니다"); }
-    finally { setBusy(false); }
-  };
-  const cut = async () => {
-    if (!window.confirm("연결을 끊을까요? 달력 앱에 이미 받은 일정은 앱에서 구독을 지워야 사라집니다.")) return;
-    setBusy(true);
-    try { setSt(await api("/api/ics", { method: "DELETE" })); setUrl(null); onToast("달력 연결을 끊었습니다"); }
-    catch (e) { onToast(e instanceof Error ? e.message : "끊지 못했습니다"); }
-    finally { setBusy(false); }
-  };
-  const copy = async () => { if (!url) return; try { await navigator.clipboard.writeText(url); onToast("주소를 복사했습니다"); } catch { onToast("복사하지 못했습니다 · 주소를 길게 눌러 복사하세요"); } };
-  return (
-    <div className="cal-feed" ref={box} role="dialog" aria-label="달력 앱에 연결">
-      <b>달력 앱에 연결</b>
-      <p>구글 · 아이폰 달력에 <strong>팀 일정과 내 업무 기한</strong>이 보입니다(몇 시간마다 새로 받음). 고객상담은 담지 않습니다.</p>
-      {url ? (
-        <>
-          <input className="ed-input" readOnly value={url} aria-label="구독 주소" onFocus={(e) => e.currentTarget.select()} />
-          <div className="cal-feedb"><button type="button" className="ed-btn sm pri" onClick={() => void copy()}>주소 복사</button></div>
-          <small>이 주소는 지금 한 번만 보입니다. 비밀번호처럼 다루세요 — 주소를 가진 사람은 누구나 내 달력을 볼 수 있습니다.<br />
-            구글: 다른 캘린더 ＋ → URL로 추가 · 아이폰: 설정 → 캘린더 → 계정 → 구독 캘린더 추가</small>
-        </>
-      ) : (
-        <small>{!st ? "불러오는 중" : st.connected ? `연결됨${st.lastUsedAt ? " · 달력 앱이 받아 가는 중" : " · 아직 받아 간 적 없음"}. 주소를 잃었으면 새로 만드세요.` : "아직 연결하지 않았습니다."}</small>
-      )}
-      <div className="cal-feedb">
-        <button type="button" className="ed-btn sm" disabled={busy || !st} onClick={() => void make()}>{st?.connected ? "새 주소 만들기" : "주소 만들기"}</button>
-        {st?.connected && <button type="button" className="ed-btn sm gh red" disabled={busy} onClick={() => void cut()}>연결 끊기</button>}
-      </div>
-    </div>
   );
 }
 

@@ -48,3 +48,7 @@ export async function recentActivity(
 // 활동 기록의 상태 원문(todo · doing …)을 화면 말로 바꾼다 — LIVE 줄 · 최근 활동 창이 같은 말을 쓴다
 const STATUS_WORD: Record<string, string> = { proposed: "제안", todo: "시작 전", doing: "진행", review: "검토", done: "완료", dropped: "중단" };
 export const humanizeActivity = (m: string) => m.replace(/\b(proposed|todo|doing|review|done|dropped)\b/g, (w) => STATUS_WORD[w] ?? w);
+
+// 시험으로 만든 줄 — 점검 스크립트의 「[검사]」 · 「ZZ…」 표시, 제목이 「테스트」 · 「test」 뿐인 업무. LIVE 줄 · 최근 활동에 올리지 않는다(2026-12-17)
+const TEST_TITLE = /"\s*(\[검사\][^"]*|ZZ[^"]*|(테스트|test|ㅌㅅㅌ)\s*\d*)\s*"/i;
+export const isTestLine = (message: string) => message.includes("[검사]") || TEST_TITLE.test(message);
