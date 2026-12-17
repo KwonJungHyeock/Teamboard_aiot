@@ -3,10 +3,10 @@
 // 흐름 줄기 — 인사이트 네 탭(핵심 지표 · 분석 · 전체 데이터 · 고객 응대) 맨 위에 같은 그림 하나.
 //   방문 → 가입 → 이용권 → 수업 → 유료 를 한 줄의 띠로 잇는다. 동그라미 크기 = 그 단계 사람 수,
 //   띠 위 숫자 = 최근 실제로 넘어간 사람, 띠를 따라 흐르는 점 = 그 양. 아래로 갈라지는 빨간 선 = 오늘 연락할 묶음.
-//   지금 보는 탭 · 지표가 다루는 단계만 진하게(active). 평평하게 — 상자 · 그림자 · 입체 없이 선과 원만.
+//   지금 보는 탭 · 지표가 다루는 단계만 진하게(active). 구슬 질감 · 바닥 그림자 · 빛 반사로 깊이를 주되, 상자 · 색 띠는 쓰지 않는다.
 //   숫자 기준은 lib/platform-flow.ts(compute() 와 같다, 내부 계정 뺌).
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useId, useMemo, useState, type MouseEvent } from "react";
 import { compute, type CalcInput, type CostData, type Settings } from "@/lib/platform-calc";
 import { computePulse, type ContactStats } from "@/lib/platform-pulse";
 import { flowModel, type FlowKey, type FlowModel } from "@/lib/platform-flow";
@@ -27,6 +27,7 @@ export function FlowSpine({ model, active = [], leaks = false, onNode, label = "
   label?: string;
 }) {
   const router = useRouter();
+  const uid = `fs${useId().replace(/:/g, "")}`;
   const [still, setStill] = useState(true);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -68,57 +69,83 @@ export function FlowSpine({ model, active = [], leaks = false, onNode, label = "
     <figure className={`fs${still ? " still" : ""}`} aria-label={`${label} — ${say}${leaks ? `. 연락할 회원 ${hot.map((l) => `${l.n.label} ${l.n.value}명`).join(", ") || "없음"}` : ""}`}>
       <div className="fs-scroll">
         <svg viewBox={`0 0 ${W} ${H}`} className="fs-svg" role="presentation">
-          {/* 단계 사이 띠 — 두께는 양쪽 동그라미 크기를 잇는다 */}
-          {L.flows.map((e) => {
+          <defs>
+            {/* 구슬 질감: 왼쪽 위가 밝고 오른쪽 아래가 짙은 빛 */}
+            {(["on", "off", "paid", "paidoff", "red"] as const).map((t) => (
+              <radialGradient key={t} id={`${uid}-${t}`} cx="34%" cy="28%" r="78%" className={`fs-gr ${t}`}>
+                <stop offset="0" className="g0" /><stop offset=".55" className="g1" /><stop offset="1" className="g2" />
+              </radialGradient>
+            ))}
+            {/* 띠: 앞 단계에서 뒤 단계로 옅어지는 빛 */}
+            {L.flows.map((e, i) => {
+              const a = L.pos.get(e.from)!, b = L.pos.get(e.to)!;
+              return (
+                <linearGradient key={i} id={`${uid}-r${i}`} gradientUnits="userSpaceOnUse" x1={a.x} x2={b.x} y1="0" y2="0" className="fs-gb">
+                  <stop offset="0" className="r0" /><stop offset="1" className="r1" />
+                </linearGradient>
+              );
+            })}
+            <linearGradient id={`${uid}-lk`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={CY + RMAX + 58} y2={YL}><stop offset="0" className="l0" /><stop offset="1" className="l1" /></linearGradient>
+          </defs>
+
+          {/* 단계 사이 띠 — 두께는 양쪽 구슬 크기를 잇고, 위 가장자리에 빛 한 줄 */}
+          {L.flows.map((e, i) => {
             const a = L.pos.get(e.from)!, b = L.pos.get(e.to)!;
             const ha = a.r * 0.62, hb = b.r * 0.62, mx = (a.x + b.x) / 2;
             const d = `M${a.x},${CY - ha} C${mx},${CY - ha} ${mx},${CY - hb} ${b.x},${CY - hb} L${b.x},${CY + hb} C${mx},${CY + hb} ${mx},${CY + ha} ${a.x},${CY + ha} Z`;
+            const top = `M${a.x},${CY - ha + 1.5} C${mx},${CY - ha + 1.5} ${mx},${CY - hb + 1.5} ${b.x},${CY - hb + 1.5}`;
             const mid = `M${a.x + a.r},${CY} L${b.x - b.r},${CY}`;
             const k = e.rate > 0 ? Math.max(1, Math.round((e.rate / L.maxRate) * 7)) : 0;
             const dur = 3.6;
             return (
               <g key={`${e.from}-${e.to}`} className={`fs-band${on(e.from) && on(e.to) ? " on" : ""}`}>
-                <path d={d} className="fs-rib" />
+                <path d={d} className="fs-rib" style={{ fill: `url(#${uid}-r${i})` }} />
+                <path d={top} className="fs-rib-hi" />
                 {!still && Array.from({ length: k }, (_, j) => (
-                  <circle key={j} r={2.6} className="fs-dot">
+                  <circle key={j} r={3} className="fs-dot">
                     <animateMotion dur={`${dur}s`} begin={`${-(dur / k) * j}s`} repeatCount="indefinite" path={mid} />
                   </circle>
                 ))}
-                <text x={mx} y={CY - Math.max(ha, hb) - 9} className="fs-rate"><title>{e.window}</title>{e.rate > 0 ? `+${e.rate.toLocaleString()}` : "0"}</text>
+                <text x={mx} y={CY - Math.max(ha, hb) - 10} className="fs-rate"><title>{e.window}</title>{e.rate > 0 ? `+${e.rate.toLocaleString()}` : "0"}</text>
               </g>
             );
           })}
 
-          {/* 연락할 묶음 — 부모 단계에서 아래로 갈라지는 선 */}
+          {/* 연락할 묶음 — 단계 아래에서 갈라져 내려오는 선, 끝에 빨간 구슬 */}
           {leaks && L.leak.map(({ n, x, p, today }) => {
             // 단계 이름 · 설명 아래에서 갈라져 나온다(글자를 가로지르지 않게)
-            const y0 = CY + RMAX + 54, x0 = p?.x ?? x;
-            const d = x0 === x ? `M${x0},${y0} L${x},${YL - 9}` : `M${x0},${y0} C${x0},${y0 + 40} ${x},${YL - 50} ${x},${YL - 9}`;
+            const y0 = CY + RMAX + 58, x0 = p?.x ?? x;
+            const d = x0 === x ? `M${x0},${y0} L${x},${YL - 10}` : `M${x0},${y0} C${x0},${y0 + 40} ${x},${YL - 50} ${x},${YL - 10}`;
             const hit = n.value > 0;
             return (
               <a key={n.key} href={n.href} className={`fs-leak${hit ? " hot" : ""}`} onClick={(e) => go(e, n.key, n.href)}>
                 <title>{`${n.label} ${n.value}명 — 눌러서 연락${today ? ` · 오늘 ${today}건 연락함` : ""}`}</title>
-                <path d={d} className="fs-lk" />
-                {hit && !still && <circle r={2.2} className="fs-ldot"><animateMotion dur="2.4s" repeatCount="indefinite" path={d} /></circle>}
-                {hit && <circle cx={x} cy={YL} r={11} className="fs-ring" />}
-                <circle cx={x} cy={YL} r={5.5} className="fs-pin" />
-                <text x={x} y={YL + 28} className="fs-ln"><tspan className="v">{n.value}</tspan><tspan className="u">명 </tspan>{n.label}</text>
-                {today > 0 && <text x={x} y={YL + 47} className="fs-today">오늘 {today}건 연락</text>}
+                <path d={d} className="fs-lk" style={hit ? { stroke: `url(#${uid}-lk)` } : undefined} />
+                {hit && !still && <circle r={2.4} className="fs-ldot"><animateMotion dur="2.4s" repeatCount="indefinite" path={d} /></circle>}
+                {hit && <circle cx={x} cy={YL} r={13} className="fs-ring" />}
+                <ellipse cx={x} cy={YL + 10} rx={6} ry={2} className="fs-floor" />
+                <circle cx={x} cy={YL} r={hit ? 7.5 : 5.5} className="fs-pin" style={hit ? { fill: `url(#${uid}-red)` } : undefined} />
+                <text x={x} y={YL + 30} className="fs-ln"><tspan className="v">{n.value}</tspan><tspan className="u">명 </tspan>{n.label}</text>
+                {today > 0 && <text x={x} y={YL + 49} className="fs-today">오늘 {today}건 연락</text>}
               </a>
             );
           })}
 
-          {/* 단계 동그라미 — 숫자는 위, 이름은 아래 */}
-          {L.st.map((n) => {
-            const p = L.pos.get(n.key)!;
+          {/* 단계 구슬 — 숫자는 위, 이름은 아래. 바닥 그림자 · 빛 반사로 깊이 */}
+          {L.st.map((n, i) => {
+            const p = L.pos.get(n.key)!, act = on(n.key), paid = n.key === "paid";
+            const g = `${uid}-${paid ? (act ? "paid" : "paidoff") : act ? "on" : "off"}`;
             return (
-              <a key={n.key} href={n.href} className={`fs-node${on(n.key) ? " on" : ""}${n.key === "paid" ? " paid" : ""}`} onClick={(e) => go(e, n.key, n.href)}>
+              <a key={n.key} href={n.href} className={`fs-node${act ? " on" : ""}${paid ? " paid" : ""}`} onClick={(e) => go(e, n.key, n.href)} style={{ animationDelay: `${i * 70}ms` }}>
                 <title>{`${n.label} ${n.value.toLocaleString()}${n.unit} · ${n.sub}`}</title>
                 <circle cx={p.x} cy={CY} r={RMAX + 6} className="fs-hit" />
-                <circle cx={p.x} cy={CY} r={p.r} className="fs-c" />
+                <ellipse cx={p.x} cy={CY + p.r + 5} rx={p.r * 0.7} ry={Math.max(2, p.r * 0.1)} className="fs-floor" />
+                {act && <circle cx={p.x} cy={CY} r={p.r + 6} className="fs-halo" />}
+                <circle cx={p.x} cy={CY} r={p.r} className="fs-c" style={{ fill: `url(#${g})` }} />
+                <ellipse cx={p.x - p.r * 0.3} cy={CY - p.r * 0.42} rx={p.r * 0.42} ry={p.r * 0.22} className="fs-spec" />
                 <text x={p.x} y={CY - RMAX - 14} className="fs-v">{n.value.toLocaleString()}<tspan className="u">{n.unit}</tspan></text>
-                <text x={p.x} y={CY + RMAX + 26} className="fs-l">{n.label}</text>
-                <text x={p.x} y={CY + RMAX + 44} className="fs-s">{n.sub}</text>
+                <text x={p.x} y={CY + RMAX + 31} className="fs-l">{n.label}</text>
+                <text x={p.x} y={CY + RMAX + 49} className="fs-s">{n.sub}</text>
               </a>
             );
           })}

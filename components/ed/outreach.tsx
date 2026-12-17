@@ -97,8 +97,14 @@ export function Outreach() {
       <div className="lw-grid">
         <section className="lw w4" aria-label="오늘의 팀 미션">
           <h2>오늘 팀 미션</h2>
-          <div className="lw-big"><Num v={String(P.todayContacts)} /><small> / {P.mission}명</small></div>
-          <div className="lw-pips" aria-hidden="true">{Array.from({ length: Math.min(P.mission, 20) }, (_, i) => <i key={i} className={i < P.todayContacts ? "on" : ""} />)}</div>
+          <div className="ot-mis">
+            <svg viewBox="0 0 96 96" className={`ot-ring${ring >= 1 ? " done" : ""}`} aria-hidden="true">
+              <defs><linearGradient id="ot-rg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" className="g0" /><stop offset="1" className="g1" /></linearGradient></defs>
+              <circle cx="48" cy="48" r="38" className="tr" />
+              <circle cx="48" cy="48" r="38" className="fl" pathLength={1} style={{ strokeDasharray: `${Math.max(0.001, ring)} 1` }} />
+            </svg>
+            <div className="lw-big"><Num v={String(P.todayContacts)} /><small> / {P.mission}명</small></div>
+          </div>
           <p className="lw-say">{ring >= 1 ? "달성! 내일도 이어 가요." : `${P.mission - P.todayContacts}명 남았어요.`}</p>
           <div className="lw-foot">
             <div className="pu-week" aria-label="최근 7일 미션">
@@ -147,7 +153,7 @@ export function Outreach() {
         <section className="lw w6" aria-label="배지">
           <h2>배지 <small>팀이 함께 모아요</small></h2>
           <div className="pu-badges">
-            {P.badges.map((b) => <div key={b.key} className={b.got ? "got" : ""} title={b.got ? "획득" : b.hint}><i className={`lw-dot${b.got ? " good" : ""}`} /><b>{b.label}</b><small>{b.got ? "획득!" : b.hint}</small></div>)}
+            {P.badges.map((b) => <div key={b.key} className={b.got ? "got" : ""} title={b.got ? "획득" : b.hint}><i className={`ot-medal${b.got ? " got" : ""}`} aria-hidden="true" /><b>{b.label}</b><small>{b.got ? "획득!" : b.hint}</small></div>)}
           </div>
         </section>
         <section className="lw w6" aria-label="이번 주 연락 기여">
@@ -155,7 +161,7 @@ export function Outreach() {
           {P.weekBoard.length === 0 ? <p className="lw-say">이번 주 첫 연락을 남겨 보세요</p> : (
             <div className="lw-table board">
               <div className="hd"><span>누가</span><span>연락</span></div>
-              {P.weekBoard.map((w, i) => <div key={w.who}><span><em className="ot-rank">{i + 1}</em>{w.who}</span><span className="num">{w.n}건</span></div>)}
+              {P.weekBoard.map((w, i) => <div key={w.who}><span><em className={`ot-rank r${i + 1}`}>{i + 1}</em>{w.who}</span><span className="num">{w.n}건</span></div>)}
             </div>
           )}
         </section>

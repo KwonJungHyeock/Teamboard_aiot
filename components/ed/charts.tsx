@@ -137,6 +137,11 @@ export function Chart({ labels, series, kind = "line", height = 180, fmt = (v) =
               <stop offset="1" className={`cx-s${s.color ?? k + 1}`} stopOpacity="0" />
             </linearGradient>
           ))}
+          {/* 막대 질감 — 위는 진하고 아래로 옅게 */}
+          <linearGradient id={`${id}b`} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" className={`cx-s${series[0]?.color ?? 1}`} stopOpacity="1" />
+            <stop offset="1" className={`cx-s${series[0]?.color ?? 1}`} stopOpacity=".5" />
+          </linearGradient>
         </defs>
         {ticks.map((t, k) => (
           <g key={k}>
@@ -155,7 +160,7 @@ export function Chart({ labels, series, kind = "line", height = 180, fmt = (v) =
         )}
         {kind === "bar" && series[0] && series[0].values.map((v, i) => {
           const h = Math.max(v > 0 ? 2 : 0, (v / max) * ih), x = xAt(i) - bw / 2, y = T + ih - h, r = Math.min(4, bw / 2, h);
-          return <path key={i} className={`cx-bar cx-f${series[0].color ?? 1}${tip?.i === i ? " on" : ""}`}
+          return <path key={i} className={`cx-bar cx-f${series[0].color ?? 1}${tip?.i === i ? " on" : ""}`} style={{ fill: `url(#${id}b)` }}
                        d={`M${x},${T + ih} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${T + ih} Z`} />;
         })}
         {kind === "line" && series.map((s, k) => {

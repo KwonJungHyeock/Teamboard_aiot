@@ -5,7 +5,7 @@
 .ed-page.lin { --lw-bg: #ffffff; --lw-line: #e6e6ea; --lw-head: #6e6e7a; --ink2: #1c1c21; --sub: #55555f; --faint: #6e6e7a; --surface-solid: var(--lw-bg); gap: 16px; }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .ed-page.lin { --lw-bg: #121214; --lw-line: #26262b; --lw-head: #8d8d97; --ink2: #f1f1f3; --sub: #b4b4bd; --faint: #8d8d97; } }
 :root[data-theme="dark"] .ed-page.lin { --lw-bg: #121214; --lw-line: #26262b; --lw-head: #8d8d97; --ink2: #f1f1f3; --sub: #b4b4bd; --faint: #8d8d97; }
-.ed-app:has(.ed-page.lin) { background: #ffffff; }
+.ed-app:has(.ed-page.lin) { background: radial-gradient(1200px 420px at 50% -120px, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%), linear-gradient(180deg, #f7f8fb 0, #ffffff 520px); }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .ed-app:has(.ed-page.lin) { background: #121214; } }
 :root[data-theme="dark"] .ed-app:has(.ed-page.lin) { background: #121214; }
 .ed-app:has(.ed-page.lin) .ed-bg { display: none; }
@@ -155,7 +155,7 @@ a.lw.link:hover { border-top-color: var(--ink2); text-decoration: none; }
 .ed-page.lin .pu-act:hover { background: color-mix(in srgb, var(--ink2) 3%, transparent); }
 .ed-page.lin .pu-act .due { color: var(--ink2); font-weight: 600; }
 .ed-page.lin .pu-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
-.ed-page.lin .pu-badges > div { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: 0; border-radius: 0; border-top: 1px solid var(--lw-line); background: none; box-shadow: none; text-align: left; filter: none; opacity: 1; }
+.ed-page.lin .pu-badges > div { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: 0; border-radius: 0; border-top: 1px solid var(--lw-line); background: none; box-shadow: none; text-align: left; filter: none; opacity: 1; }
 .ed-page.lin .pu-badges > div:nth-child(-n+2) { border-top: 0; }
 .ed-page.lin .pu-badges > div:not(.got) b { color: var(--lw-head); }
 .ed-page.lin .pu-badges b { font-weight: 600; font-size: 14px; }
@@ -228,55 +228,139 @@ a.lw.link:hover { border-top-color: var(--ink2); text-decoration: none; }
 @media (max-width: 640px) { .ed-page.lin .in-kpi { padding: 4px 0; } }
 
 
-/* ── 흐름 줄기 (components/ed/flow-spine.tsx) — 네 탭 맨 위 같은 그림. 평평한 원과 띠, 색은 파랑 하나 + 유료 초록 + 연락 빨강 ── */
-.fs { margin: 0 0 4px; min-width: 0; }
+/* ── 흐름 줄기 (components/ed/flow-spine.tsx) — 네 탭 맨 위 같은 그림. 점 무늬 무대 위의 구슬과 빛 띠.
+   색은 파랑(흐름) · 초록(유료) · 빨강(연락)만. 무대는 바탕 무늬일 뿐 상자가 아니다(테두리 · 그림자 없음, 가장자리는 흐리게 사라짐) ── */
+.fs { position: relative; margin: 0 0 4px; padding: 10px 0 4px; min-width: 0; isolation: isolate; }
+.fs::before { content: ""; position: absolute; inset: -8px -24px; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 70% at 50% 38%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    radial-gradient(color-mix(in srgb, var(--ink2, var(--ink)) 11%, transparent) 1px, transparent 1.4px) 0 0 / 20px 20px;
+  -webkit-mask-image: radial-gradient(70% 75% at 50% 45%, #000 45%, transparent 100%); mask-image: radial-gradient(70% 75% at 50% 45%, #000 45%, transparent 100%); }
 .fs-wait { aspect-ratio: 1200 / 186; }
 .fs + .kp-nums { margin-top: 6px; }
 .fs-scroll { overflow-x: auto; scrollbar-width: none; }
 .fs-svg { display: block; width: 100%; min-width: 760px; height: auto; overflow: visible; }
 .fs-svg text { paint-order: stroke; stroke: var(--lw-bg, #fff); stroke-width: 4px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
-.fs-rib { fill: color-mix(in srgb, var(--accent) 7%, transparent); transition: fill .3s; }
-.fs-band.on .fs-rib { fill: color-mix(in srgb, var(--accent) 15%, transparent); }
-.fs-dot { fill: var(--accent); opacity: .35; }
-.fs-band.on .fs-dot { opacity: .8; }
-.fs-rate { text-anchor: middle; font-size: 14px; font-weight: 700; fill: color-mix(in srgb, var(--accent) 55%, var(--lw-head, #6e6e7a)); }
+
+/* 구슬 빛깔 */
+.fs-gr.on .g0 { stop-color: color-mix(in srgb, #fff 55%, var(--accent)); } .fs-gr.on .g1 { stop-color: var(--accent); } .fs-gr.on .g2 { stop-color: color-mix(in srgb, #000 28%, var(--accent)); }
+.fs-gr.off .g0 { stop-color: #fff; } .fs-gr.off .g1 { stop-color: color-mix(in srgb, var(--accent) 16%, #fff); } .fs-gr.off .g2 { stop-color: color-mix(in srgb, var(--accent) 34%, #fff); }
+.fs-gr.paid .g0 { stop-color: color-mix(in srgb, #fff 55%, var(--green)); } .fs-gr.paid .g1 { stop-color: var(--green); } .fs-gr.paid .g2 { stop-color: color-mix(in srgb, #000 28%, var(--green)); }
+.fs-gr.paidoff .g0 { stop-color: #fff; } .fs-gr.paidoff .g1 { stop-color: color-mix(in srgb, var(--green) 16%, #fff); } .fs-gr.paidoff .g2 { stop-color: color-mix(in srgb, var(--green) 36%, #fff); }
+.fs-gr.red .g0 { stop-color: color-mix(in srgb, #fff 55%, var(--red)); } .fs-gr.red .g1 { stop-color: var(--red); } .fs-gr.red .g2 { stop-color: color-mix(in srgb, #000 25%, var(--red)); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .fs-gr.off .g0, :root:where(:not([data-theme="light"])) .fs-gr.paidoff .g0 { stop-color: color-mix(in srgb, #fff 18%, var(--lw-bg)); }
+  :root:where(:not([data-theme="light"])) .fs-gr.off .g1 { stop-color: color-mix(in srgb, var(--accent) 22%, var(--lw-bg)); } :root:where(:not([data-theme="light"])) .fs-gr.off .g2 { stop-color: color-mix(in srgb, var(--accent) 12%, var(--lw-bg)); } }
+:root[data-theme="dark"] .fs-gr.off .g0, :root[data-theme="dark"] .fs-gr.paidoff .g0 { stop-color: color-mix(in srgb, #fff 18%, var(--lw-bg)); }
+:root[data-theme="dark"] .fs-gr.off .g1 { stop-color: color-mix(in srgb, var(--accent) 22%, var(--lw-bg)); } :root[data-theme="dark"] .fs-gr.off .g2 { stop-color: color-mix(in srgb, var(--accent) 12%, var(--lw-bg)); }
+
+/* 띠 */
+.fs-gb .r0 { stop-color: var(--accent); stop-opacity: .3; } .fs-gb .r1 { stop-color: var(--accent); stop-opacity: .15; }
+.fs-rib { transition: opacity .3s; opacity: .45; }
+.fs-band.on .fs-rib { opacity: 1; filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--accent) 22%, transparent)); }
+.fs-rib-hi { fill: none; stroke: #fff; stroke-opacity: .55; stroke-width: 1.5; stroke-linecap: round; }
+.fs-dot { fill: #fff; stroke: var(--accent); stroke-width: 1.4; opacity: .55; }
+.fs-band.on .fs-dot { opacity: 1; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 70%, transparent)); }
+.fs-rate { text-anchor: middle; font-size: 14px; font-weight: 800; fill: color-mix(in srgb, var(--accent) 55%, var(--lw-head, #6e6e7a)); }
 .fs-band.on .fs-rate { fill: var(--accent); }
+
+/* 구슬 */
 .fs-node { cursor: pointer; outline: none; }
 .fs-hit { fill: transparent; }
-.fs-c { fill: color-mix(in srgb, var(--accent) 20%, var(--lw-bg, #fff)); transition: fill .3s, r .5s cubic-bezier(.22, 1, .36, 1); }
-.fs-node.on .fs-c { fill: var(--accent); }
-.fs-node.paid .fs-c { fill: color-mix(in srgb, var(--green) 22%, var(--lw-bg, #fff)); }
-.fs-node.paid.on .fs-c { fill: var(--green); }
-.fs-node:hover .fs-c, .fs-node:focus-visible .fs-c { stroke: var(--ink2, var(--ink)); stroke-width: 2; }
-.fs-v { text-anchor: middle; font-size: 24px; font-weight: 600; letter-spacing: -.02em; fill: var(--lw-head, #6e6e7a); }
+.fs-floor { fill: color-mix(in srgb, var(--ink2, var(--ink)) 16%, transparent); filter: blur(3px); }
+.fs-c { stroke: color-mix(in srgb, var(--accent) 22%, transparent); stroke-width: 1; transition: transform .35s cubic-bezier(.22, 1, .36, 1); transform-box: fill-box; transform-origin: center; }
+.fs-node.on .fs-c { stroke: none; filter: drop-shadow(0 8px 12px color-mix(in srgb, var(--accent) 38%, transparent)); }
+.fs-node.paid.on .fs-c { filter: drop-shadow(0 8px 12px color-mix(in srgb, var(--green) 38%, transparent)); }
+.fs-halo { fill: none; stroke: var(--accent); stroke-opacity: .16; stroke-width: 6; }
+.fs-node.paid .fs-halo { stroke: var(--green); }
+.fs-spec { fill: #fff; opacity: .5; pointer-events: none; filter: blur(1.2px); }
+.fs-node:not(.on) .fs-spec { opacity: .8; }
+.fs-node:hover .fs-c, .fs-node:focus-visible .fs-c { transform: scale(1.06); }
+.fs-node:focus-visible .fs-c { stroke: var(--ink2, var(--ink)); stroke-width: 2; }
+.fs-v { text-anchor: middle; font-size: 25px; font-weight: 700; letter-spacing: -.02em; fill: var(--lw-head, #6e6e7a); }
 .fs-node.on .fs-v { fill: var(--ink2, var(--ink)); }
 .fs-v .u { font-size: 13px; font-weight: 500; fill: var(--lw-head, #6e6e7a); }
 .fs-l { text-anchor: middle; font-size: 14px; font-weight: 600; fill: var(--lw-head, #6e6e7a); }
-.fs-node.on .fs-l { fill: var(--ink2, var(--ink)); }
+.fs-node.on .fs-l { fill: var(--ink2, var(--ink)); font-weight: 700; }
 .fs-s { text-anchor: middle; font-size: 12px; fill: var(--lw-head, #6e6e7a); }
+
+/* 연락 갈래 */
 .fs-leak { cursor: pointer; outline: none; }
 .fs-lk { fill: none; stroke: color-mix(in srgb, var(--ink2, var(--ink)) 14%, transparent); stroke-width: 1.2; stroke-dasharray: 3 5; }
-.fs-leak.hot .fs-lk { stroke: color-mix(in srgb, var(--red) 55%, transparent); stroke-width: 1.6; stroke-dasharray: none; }
-.fs-ldot { fill: var(--red); }
+.fs-leak.hot .fs-lk { stroke-width: 2; stroke-dasharray: none; stroke-linecap: round; }
+.fs-svg linearGradient .l0 { stop-color: var(--red); stop-opacity: .15; } .fs-svg linearGradient .l1 { stop-color: var(--red); stop-opacity: .75; }
+.fs-ldot { fill: #fff; stroke: var(--red); stroke-width: 1.2; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--red) 70%, transparent)); }
 .fs-pin { fill: color-mix(in srgb, var(--ink2, var(--ink)) 22%, var(--lw-bg, #fff)); }
-.fs-leak.hot .fs-pin { fill: var(--red); }
-.fs-ring { fill: none; stroke: var(--red); stroke-width: 1.4; opacity: .4; transform-box: fill-box; transform-origin: center; }
+.fs-leak.hot .fs-pin { filter: drop-shadow(0 4px 6px color-mix(in srgb, var(--red) 45%, transparent)); }
+.fs-leak:not(.hot) .fs-floor { display: none; }
+.fs-ring { fill: none; stroke: var(--red); stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
 .fs-ln { text-anchor: middle; font-size: 13px; font-weight: 500; fill: var(--lw-head, #6e6e7a); }
-.fs-ln .v { font-size: 17px; font-weight: 700; }
+.fs-ln .v { font-size: 18px; font-weight: 800; }
 .fs-ln .u { font-size: 12px; }
 .fs-leak.hot .fs-ln { fill: var(--ink2, var(--ink)); }
 .fs-leak.hot .fs-ln .v { fill: var(--red); }
-.fs-today { text-anchor: middle; font-size: 12px; font-weight: 600; fill: var(--green); }
+.fs-today { text-anchor: middle; font-size: 12px; font-weight: 700; fill: var(--green); }
 .fs-leak:hover .fs-ln, .fs-leak:focus-visible .fs-ln { text-decoration: underline; }
 @media (prefers-reduced-motion: no-preference) {
-  .fs:not(.still) .fs-ring { animation: fs-pulse 2.4s ease-out 3 backwards; opacity: 0; }
-  .fs-c { animation: fs-grow .7s cubic-bezier(.22, 1, .36, 1) backwards; transform-box: fill-box; transform-origin: center; }
+  .fs:not(.still) .fs-ring { animation: fs-pulse 2.4s ease-out 3 backwards; }
+  .fs-node { animation: fs-grow .7s cubic-bezier(.22, 1, .36, 1) backwards; }
 }
-@keyframes fs-pulse { from { transform: scale(.6); opacity: .55; } to { transform: scale(1.6); opacity: 0; } }
-.fs.still .fs-ring { display: none; }
-@keyframes fs-grow { from { transform: scale(.4); opacity: 0; } }
+@keyframes fs-pulse { from { transform: scale(.6); opacity: .55; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes fs-grow { from { opacity: 0; transform: translateY(10px); } }
 
 /* 숫자 탭 줄(핵심 지표 다섯 · 분석 네 구간) — 같은 모양. 분석은 네 칸 */
 .kp-nums.an-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; }
 .kp-num .an-alert { color: var(--red); font-weight: 700; }
 @media (max-width: 860px) { .kp-nums.an-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── 질감 · 깊이 (2026-12-17 대표: 「밋밋함 → 질감 · 깊이」) — 상자 · 색 띠 없이 빛과 그림자로만 ── */
+/* 구역 나눔 선: 양 끝이 흐려지는 회색 빛줄(색 없음) */
+.ed-page.lin :is(.lw, .pf-card, .kp-list, .in-gauges, .pf-webt, .cs-list), .ed-page.lin > .pf-table { border-top-color: transparent; background-image: linear-gradient(90deg, transparent, var(--lw-line) 12%, var(--lw-line) 88%, transparent); background-size: 100% 1px; background-repeat: no-repeat; background-position: top; }
+.ed-page.lin .kp-list { border-top: 1px solid transparent; }
+/* 큰 숫자: 위에서 아래로 살짝 짙어지는 잉크 */
+.ed-page.lin :is(.kp-num b, .an-num dd strong, .lw-big, .cx-gauge > b) { background: linear-gradient(180deg, color-mix(in srgb, var(--ink2) 72%, var(--lw-bg)), var(--ink2) 70%); -webkit-background-clip: text; background-clip: text; }
+.ed-page.lin :is(.kp-num b, .an-num dd strong, .lw-big, .cx-gauge > b) :is(small, .pf-d, .an-delta) { -webkit-text-fill-color: initial; }
+.ed-page.lin :is(.kp-num b, .lw-big, .cx-gauge > b) { -webkit-text-fill-color: transparent; }
+.ed-page.lin .an-num dd strong { -webkit-text-fill-color: transparent; }
+.ed-page.lin .an-num.hero dd strong { background-image: linear-gradient(180deg, color-mix(in srgb, #fff 25%, var(--stx)), var(--stx) 70%); }
+.ed-page.lin .kp-num.warn b { background-image: linear-gradient(180deg, color-mix(in srgb, #fff 25%, var(--amber)), color-mix(in srgb, #000 8%, var(--amber)) 70%); }
+.ed-page.lin .kp-num:not(.on):not(:hover) b { opacity: .72; }
+/* 고른 숫자 탭: 밑줄에 빛 */
+.ed-page.lin .kp-num.on::after { box-shadow: 0 2px 8px color-mix(in srgb, var(--ink2) 30%, transparent); }
+/* 목록 막대 · 진행 막대: 홈 파인 길 + 광택 있는 채움 */
+.ed-page.lin :is(.pf-hbar, .pf-funnel > div, .cx-brow) > i, .lw-bar em { height: 8px; background: color-mix(in srgb, var(--ink2) 6%, transparent); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink2) 12%, transparent); }
+.ed-page.lin :is(.pf-hbar, .pf-funnel > div) > i > b { opacity: 1; background: linear-gradient(180deg, color-mix(in srgb, #fff 30%, var(--accent)), var(--accent) 60%, color-mix(in srgb, #000 12%, var(--accent))); box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.lw-bar i { background: linear-gradient(180deg, color-mix(in srgb, #fff 30%, var(--ink2)), var(--ink2)); }
+.lw-table .ahead .lw-bar i, .lw-table .win .lw-bar i { background: linear-gradient(180deg, color-mix(in srgb, #fff 30%, var(--green)), var(--green) 60%, color-mix(in srgb, #000 12%, var(--green))); box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--green) 45%, transparent); }
+/* 단계 막대(분석 › 수업) */
+.ed-page.lin .an-step .br { background: linear-gradient(180deg, color-mix(in srgb, #fff 28%, var(--stx)), var(--stx) 55%, color-mix(in srgb, #000 14%, var(--stx))); box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--stx) 60%, transparent); }
+.ed-page.lin .an-step .tr { box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink2) 10%, transparent); }
+/* 그래프 막대 · 선: 은은한 그림자 */
+.ed-page.lin .cx-bar { filter: drop-shadow(0 4px 6px color-mix(in srgb, var(--accent) 22%, transparent)); }
+.ed-page.lin .cx-line { filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--accent) 30%, transparent)); }
+/* 상태 점: 작은 구슬 */
+.lw-dot { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 55%, var(--lw-head)), var(--lw-head)); }
+.lw-dot.good, .lw-dot.win, .lw-dot.ahead { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 55%, var(--green)), var(--green)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 16%, transparent); }
+.lw-dot.mid, .lw-dot.behind { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 55%, var(--amber)), var(--amber)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 16%, transparent); }
+.lw-dot.bad { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 55%, var(--red)), var(--red)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 16%, transparent); }
+/* 표 줄: 올리면 살짝 떠오르는 빛 */
+.ed-page.lin .pf-tr.row { transition: background .15s, box-shadow .15s; }
+.ed-page.lin .pf-tr.row:hover { box-shadow: 0 6px 16px -12px color-mix(in srgb, var(--ink2) 40%, transparent); }
+/* 고객 응대: 오늘 미션 고리 · 최근 7일 구슬 · 배지 메달 · 기여 순위 */
+.ot-mis { display: flex; align-items: center; gap: 18px; }
+.ot-ring { width: 92px; height: 92px; flex-shrink: 0; transform: rotate(-90deg); overflow: visible; }
+.ot-ring .tr { fill: none; stroke: color-mix(in srgb, var(--ink2) 7%, transparent); stroke-width: 9; }
+.ot-ring .fl { fill: none; stroke: url(#ot-rg); stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--accent) 40%, transparent)); transition: stroke-dasharray 1s cubic-bezier(.22, 1, .36, 1); }
+.ot-ring .g0 { stop-color: color-mix(in srgb, #fff 35%, var(--accent)); } .ot-ring .g1 { stop-color: var(--accent); }
+.ot-ring.done .g0 { stop-color: color-mix(in srgb, #fff 35%, var(--green)); } .ot-ring.done .g1 { stop-color: var(--green); }
+.ot-ring.done .fl { filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--green) 40%, transparent)); }
+.ed-page.lin .pu-week i { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--ink2) 12%, var(--lw-bg)) 75%); box-shadow: inset 0 -1px 2px color-mix(in srgb, var(--ink2) 10%, transparent); }
+.ed-page.lin .pu-week .part i { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 50%, var(--accent)), color-mix(in srgb, var(--accent) 60%, var(--lw-bg))); }
+.ed-page.lin .pu-week .hit i { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 50%, var(--green)), var(--green) 70%); box-shadow: 0 3px 6px color-mix(in srgb, var(--green) 40%, transparent); }
+.ot-medal { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--ink2) 14%, var(--lw-bg)) 75%); box-shadow: inset 0 -1px 2px color-mix(in srgb, var(--ink2) 12%, transparent); }
+.ot-medal.got { background: radial-gradient(circle at 35% 30%, #fff6d6, #f2b632 55%, #c98a12); box-shadow: 0 3px 8px rgba(201, 138, 18, .4), inset 0 -2px 3px rgba(120, 70, 0, .25); }
+.ot-rank { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; color: var(--lw-head);
+  background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--ink2) 10%, var(--lw-bg)) 80%); box-shadow: inset 0 -1px 2px color-mix(in srgb, var(--ink2) 10%, transparent); }
+.ot-rank.r1 { color: #6b4a00; background: radial-gradient(circle at 35% 30%, #fff6d6, #f2b632 60%, #c98a12); box-shadow: 0 2px 6px rgba(201, 138, 18, .35); }
+.ot-rank.r2 { color: #3d4450; background: radial-gradient(circle at 35% 30%, #fff, #c9ced6 60%, #9aa2ad); }
+.ot-rank.r3 { color: #5a3416; background: radial-gradient(circle at 35% 30%, #ffe8d6, #d99560 60%, #a8642e); }
+.ed-page.lin .cx-brow i b, .ed-page.lin .cx-split .bar > * { background-image: linear-gradient(180deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .12)); box-shadow: 0 2px 6px -2px rgba(30, 60, 160, .35); }
