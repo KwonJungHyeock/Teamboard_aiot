@@ -17,7 +17,7 @@ import { PriBadge } from "../Pri";
 import Composer from "../Composer";
 import { DateIn } from "../AddModal";
 import { DONE_DAYS, deleteTask, patchTask, restoreTask, useMeta, useTasks } from "../data";
-import { api, emitChanged, Seg, useTaskKeys, useToast } from "../ui";
+import { emitChanged, Seg, useTaskKeys, useToast } from "../ui";
 
 type Filter = "all" | Lane;
 const LANES: { k: Lane; label: string }[] = [
@@ -26,7 +26,6 @@ const LANES: { k: Lane; label: string }[] = [
 const SHADES = ["var(--ink)", "color-mix(in oklch, var(--ink) 70%, var(--panel2))", "color-mix(in oklch, var(--ink) 48%, var(--panel2))",
   "color-mix(in oklch, var(--ink) 30%, var(--panel2))", "color-mix(in oklch, var(--ink) 18%, var(--panel2))"];
 
-interface SavedView { id: number; name: string; filters: Record<string, string> }
 
 function dueText(t: EdTask, look: Look, today: string): string {
   if (look === "done") return "완료";
@@ -156,37 +155,7 @@ export default function Tasks() {
       })() } : undefined);
   };
 
-  // ── 저장한 조건 (saved-views · 개인) ──
-  const [views, setViews] = useState<SavedView[]>([]);
-  const loadViews = async () => {
-    try {
-      const d = await api<{ views: SavedView[] }>("/api/saved-views?target=tasks");
-      // 옛 업무 목록의 뷰와 섞이지 않게 — 이 화면에서 저장한 것만(v=ed)
-      setViews(d.views.filter((v) => v.filters?.v === "ed"));
-    } catch { /* 목록만 비운다 */ }
-  };
-  useEffect(() => { void loadViews(); }, []);
   const entries = edFilterEntries(fq);
-  const curKey = entries.map(([k, v]) => `${k}=${v}`).sort().join("&");
-  const viewKey = (v: SavedView) => Object.entries(v.filters).filter(([k]) => k !== "v").map(([k, x]) => `${k}=${x}`).sort().join("&");
-  const saveView = async () => {
-    const name = window.prompt("이 조건의 이름 (예: 이번 주 내 지남)")?.trim();
-    if (!name) return;
-    try {
-      await api("/api/saved-views", { method: "POST", body: { name, target: "tasks", filters: { v: "ed", ...Object.fromEntries(entries) } } });
-      await loadViews(); showToast(`「${name}」 조건을 저장했습니다`);
-    } catch (e) { showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
-  };
-  const applyView = (v: SavedView) => {
-    const n = new URLSearchParams();
-    for (const [k, x] of Object.entries(v.filters)) if (k !== "v" && (FILTER_KEYS as readonly string[]).includes(k)) n.set(k, x);
-    setQ(n.get("q") ?? "");
-    router.replace(n.toString() ? `${path}?${n}` : path, { scroll: false });
-  };
-  const dropView = async (v: SavedView) => {
-    if (!window.confirm(`저장한 조건 「${v.name}」을(를) 지울까요?`)) return;
-    try { await api(`/api/saved-views?id=${v.id}`, { method: "DELETE" }); await loadViews(); } catch (e) { showToast(e instanceof Error ? e.message : "지우지 못했습니다"); }
-  };
   const clearAll = () => { setQ(""); const n = new URLSearchParams(sp.toString()); FILTER_KEYS.forEach((k) => n.delete(k)); router.replace(n.toString() ? `${path}?${n}` : path, { scroll: false }); };
 
   // CSV — 서버가 만든다(화면과 같은 거르기 · 엑셀 수식 막기 · 우선순위 · 함께하는 사람 칸)
@@ -208,19 +177,7 @@ export default function Tasks() {
         {area && <span className="tsk-who"><i>#</i>{areaName ?? "카테고리"}<button type="button" onClick={() => setParam("area", null)} aria-label="카테고리 조건 지우기">✕</button></span>}
         {noDue && <span className="tsk-who"><i>—</i>기한 없음<button type="button" onClick={() => setParam("due", null)} aria-label="기한 조건 지우기">✕</button></span>}
         {entries.length > 0 && <button type="button" className="tsk-clear" onClick={clearAll}>조건 지우기</button>}
-        {entries.length > 0 && !views.some((v) => viewKey(v) === curKey) && <button type="button" className="tsk-clear" onClick={() => void saveView()}>이 조건 저장</button>}
       </div>
-      {views.length > 0 && (
-        <div className="tsk-views" aria-label="저장한 조건">
-          <span>저장한 조건</span>
-          {views.map((v) => (
-            <span key={v.id} className={`tsk-view${viewKey(v) === curKey ? " on" : ""}`}>
-              <button type="button" onClick={() => applyView(v)}>{v.name}</button>
-              <button type="button" className="x" onClick={() => void dropView(v)} aria-label={`${v.name} 지우기`}>✕</button>
-            </span>
-          ))}
-        </div>
-      )}
       <div className="tsk-find">
         <input ref={search} className="ed-input tsk-q" type="search" placeholder="업무 검색 — 제목 · 설명 · 담당 · 카테고리  ( / )" value={q} onChange={(e) => setQ(e.target.value)} aria-label="업무 검색" />
         <select className="ed-input" aria-label="담당" value={who ?? ""} onChange={(e) => setParam("who", e.target.value || null)}>

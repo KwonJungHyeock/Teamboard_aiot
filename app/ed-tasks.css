@@ -88,14 +88,6 @@
 }
 /* 2026-12 점검 — 칸 이름 옆 건수 · 저장한 조건 · 반복 표시 · 오래된 완료 · 휴대폰은 고른 칸만 */
 .tsk-row .tt em.rc { background: color-mix(in oklch,var(--violet) 12%,transparent); color: var(--violet); }
-.tsk-views { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -6px; }
-.tsk-views > span:first-child { font-size: 12px; font-weight: 700; color: var(--faint); margin-right: 2px; }
-.tsk-view { display: inline-flex; align-items: center; border-radius: 99px; background: var(--surface); box-shadow: var(--elev1); max-width: 100%; }
-.tsk-view > button { border: 0; cursor: pointer; background: transparent; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--sub); padding: 6px 4px 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
-.tsk-view > button.x { padding: 6px 10px 6px 6px; font-size: 10px; color: var(--faint); }
-.tsk-view > button.x:hover { color: var(--red); }
-.tsk-view.on { box-shadow: inset 0 0 0 1.5px color-mix(in oklch,var(--accent) 55%,transparent); }
-.tsk-view.on > button:first-child { color: var(--accent); }
 .tsk-note { flex-shrink: 0; padding: 8px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--amber); background: color-mix(in oklch,var(--amber) 10%,transparent); }
 .tsk-old { flex-shrink: 0; margin: 6px 4px 0; border: 0; cursor: pointer; background: transparent; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--faint); padding: 8px 6px; text-align: left; }
 .tsk-old:hover { color: var(--accent); }

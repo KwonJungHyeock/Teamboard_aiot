@@ -12,7 +12,6 @@ import "../ed-login.css";
 const REASON: Record<string, string> = {
   inactive: "비활성화된 계정입니다. 관리자에게 문의하세요",
   expired: "로그인이 만료되었습니다. 다시 로그인하면 보던 화면으로 돌아갑니다",
-  autofail: "자동 로그인 링크가 맞지 않습니다",
 };
 
 export default function LoginPage() {
