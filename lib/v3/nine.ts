@@ -63,7 +63,7 @@ export const MENU: MenuItem[] = [
       tab("수업", "an/run", { match: [p("an/run")] }),
       tab("콘텐츠", "an/content", { match: [p("an/content")] }),
       // 비용 · 매출 첫 화면은 분석 구간 ④, 자세한 비용(insights) · 가격 분석(unit)은 거기서 들어간다
-      tab("비용 · 매출", "an/money", { match: [p("an/money"), p("insights"), p("unit")] }),
+      tab("비용 · 매출", "an/money", { match: [p("an/money"), p("insights")] }),
       tab("회원", "platform"),
       tab("고객상담", "consult"),
     ],

@@ -8,6 +8,7 @@ import "../../../ed-insights.css";
 import "../../../ed-charts.css";
 import "../../../ed-linear.css";
 import "../../../ed-analysis.css";
+import "../../../ed-pulse.css"; // 가격 분석(UnitPrice)이 비용 · 매출 아래에 들어온다
 
 export const dynamic = "force-dynamic";
 const STAGES: StageKey[] = ["in", "run", "content", "money"];

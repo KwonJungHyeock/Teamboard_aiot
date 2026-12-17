@@ -72,6 +72,7 @@ export const HOME_PATH = `${V3_BASE}/calendar`;
 export const V3_MOVED: Record<string, string> = {
   [`${V3_BASE}/new`]: `${V3_BASE}/my`,      // 옛 「새 업무」 — 한 줄 등록창과 상세 드로어로 합쳤다
   [`${V3_BASE}/team`]: `${V3_BASE}/control`, // 옛 「팀」 — 팀원별 현황으로 합쳤다
+  [`${V3_BASE}/unit`]: `${V3_BASE}/an/money#price`, // 옛 「가격 분석」 — 비용 · 매출 화면 아래로 합쳤다(2026-12-17)
 };
 
 /**

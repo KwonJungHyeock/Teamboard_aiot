@@ -127,3 +127,7 @@
 /* 고객 분석 화면 (실제 데이터) */
 .an-links { display: inline-flex; gap: 6px; margin-left: 8px; flex-wrap: wrap; }
 .an-gap { margin-top: 8px; }
+
+/* 가격 분석 — 비용 · 매출 화면 아래 한 구역 (2026-12-17 합침). 위와 얇은 선으로 나눈다 */
+.un-embed { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; padding-top: 28px; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+.un-embed > .pf-head .ed-h1 { font-size: 22px; }

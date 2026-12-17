@@ -1,6 +1,6 @@
 "use client";
 
-// 회원 단가 · 가격 분석 (/v3/unit) — 회원 1명이 한 달에 쓰게 하는 비용 · 트래픽 · 콘텐츠 소비, 가입 유형별 차이,
+// 회원 단가 · 가격 분석 (고객 › 비용 · 매출 화면 아래, 2026-12-17 합침. 옛 /v3/unit 은 그리로 보낸다) — 회원 1명이 한 달에 쓰게 하는 비용 · 트래픽 · 콘텐츠 소비, 가입 유형별 차이,
 // 지금 가격의 마진 · 손익분기, 「회원이 이만큼이면?」 시나리오. 계산: lib/platform-calc.ts + lib/platform-unit.ts
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { compute, type CalcInput, type CostData, type Settings, type WebProj } from "@/lib/platform-calc";
@@ -21,7 +21,13 @@ const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}원`;
 const wonS = (v: number) => (Math.abs(v) >= 10_000 ? `${(v / 10_000).toFixed(Math.abs(v) >= 1_000_000 ? 0 : 1)}만원` : won(v));
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-export default function UnitPrice() {
+export default function UnitPrice({ embedded = false }: { embedded?: boolean }) {
+  // 비용 · 매출 화면 안에 들어갈 때는 쪽 틀 대신 한 구역이 된다
+  // 함수로 부른다(컴포넌트로 만들면 그릴 때마다 안쪽이 새로 붙어 입력 칸이 초점을 잃는다)
+  const wrap = (children: React.ReactNode) => embedded
+    ? <section id="price" className="un-embed pf in lin" aria-label="가격 분석">{children}</section>
+    : <div className="ed-page pf in lin">{children}</div>;
+  const H = embedded ? "h2" : "h1";
   const [raw, setRaw] = useState<Raw | null>(null);
   const [ins, setIns] = useState<Ins | null>(null);
   const [web, setWeb] = useState<WebProj[]>([]);
@@ -48,11 +54,11 @@ export default function UnitPrice() {
   const [paid, setPaid] = useState(10);
   const [plan, setPlan] = useState(0);
 
-  if (err) return <div className="ed-page pf in lin"><h1 className="ed-h1">가격 분석</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf in lin"><h1 className="ed-h1">가격 분석</h1><div className="ed-empty">계산하는 중</div></div>;
+  if (err) return wrap(<><H className="ed-h1">가격 분석</H><div className="ed-err">{err}</div></>);
+  if (!raw || !ins) return wrap(<><H className="ed-h1">가격 분석</H><div className="ed-empty">계산하는 중</div></>);
   if (!C || !U) return (
-    <div className="ed-page pf in lin"><h1 className="ed-h1">가격 분석</h1>
-      <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>「플랫폼 데이터」에 데이터가 들어오면 계산합니다.</p></div></div>
+    wrap(<><H className="ed-h1">가격 분석</H>
+      <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>「플랫폼 데이터」에 데이터가 들어오면 계산합니다.</p></div></>)
   );
   const M = U.perMember;
   const T = C.targets;
@@ -65,10 +71,10 @@ export default function UnitPrice() {
   const steps = [0.25, 0.5, 1, 2, 4, 8, 16].map((k) => Math.max(1, Math.round(Math.max(A, 10) * k)));
   const one = (m: number) => pr.filter((r) => r.capacity === 1).find((r) => r.months === m);
 
-  return (
-    <div className="ed-page pf in lin">
+  return wrap(
+    <>
       <div className="pf-head">
-        <h1 className="ed-h1">가격 분석</h1>
+        <H className="ed-h1">가격 분석</H>
         <span className="pf-when">활성 회원 {nowActive}명 기준(30일 안에 들어온 회원 · 내부 계정 제외) · 한 달</span>
         <em className="cx-chip mid pu-adm">관리자용</em>
         <span className="pf-sp" />
@@ -165,6 +171,6 @@ export default function UnitPrice() {
           </section>
         )}
       </div>
-    </div>
+    </>
   );
 }

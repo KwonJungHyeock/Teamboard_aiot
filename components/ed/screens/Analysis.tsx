@@ -10,6 +10,7 @@ import { AnHead, Breakdown, MetricCards, Pending, PeopleList, StageStrip, StepFu
 import { Bars, Chart, Split } from "../charts";
 import { KitChart } from "../kit-chart";
 import { api } from "../ui";
+import UnitPrice from "./UnitPrice";
 import { compute, type CostData, type Settings } from "@/lib/platform-calc";
 import { shortKit } from "@/lib/platform-map";
 import { analysisModel, delta, type Analysis, type WebIn } from "@/lib/platform-analysis";
@@ -126,7 +127,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
         <AnHead stage="money" verdict={{
           tone: A.money.ratio === null ? "mid" : A.money.ratio > 1 ? "bad" : "good",
           text: A.money.perNow ? <>수업 1회당 비용 <b>{won(A.money.perNow)}원</b>{A.money.perSessWeeks[0] ? <> · 8주 전 {won(A.money.perSessWeeks[0])}원</> : null}</> : <>이번 주 수업이 없어 1회당 비용을 못 냄</>,
-          act: <span className="an-links"><Link href={`${V3_BASE}/insights`} className="ed-btn sm">비용 자세히</Link><Link href={`${V3_BASE}/unit`} className="ed-btn sm">가격 분석</Link></span>,
+          act: <span className="an-links"><Link href={`${V3_BASE}/insights`} className="ed-btn sm">비용 자세히</Link><a href="#price" className="ed-btn sm">가격 분석</a></span>,
         }} />
         <MetricCards items={[
           { label: "수업 1회당 비용", value: A.money.perNow ? won(A.money.perNow) : "–", unit: "원", base: `이번 주 ${A.money.sessWeeks[7]}회`, delta: strip.money.delta, hero: true },
@@ -147,6 +148,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
             <Split fmt={(v) => `${won(v)}원`} parts={[{ label: "고정", value: A.money.fixed, color: 1 }, { label: "변동", value: A.money.variable, color: 2 }]} />
             <h2 className="an-row-ttl an-gap">서버 전송량 <Pending>2차 수집</Pending></h2></section>
         </div>
+        <UnitPrice embedded />
       </>}
 
       {stage === "in" && <>

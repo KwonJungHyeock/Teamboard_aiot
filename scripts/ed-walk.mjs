@@ -25,7 +25,7 @@ const tok = (u) => { const p = Buffer.from(JSON.stringify({ ...u, exp: Math.floo
 let pass = 0, fail = 0;
 const chk = (id, c, n) => { if (c) { pass++; console.log(`OK   ${id.padEnd(34)} ${n}`); } else { fail++; console.log(`FAIL ${id.padEnd(34)} ${n}`); } };
 
-const ALL_SCREENS = ["/v3/control", "/v3/my", "/v3/log", "/v3/report", "/v3/tasks", "/v3/goals", "/v3/stats", "/v3/calendar", "/v3/about", "/v3/room", "/v3/me", "/v3/settings", "/v3/docs", "/v3/platform", "/v3/insights", "/v3/unit", "/v3/pulse", "/v3/an/in", "/v3/an/run", "/v3/an/content", "/v3/an/money"];
+const ALL_SCREENS = ["/v3/control", "/v3/my", "/v3/log", "/v3/report", "/v3/tasks", "/v3/goals", "/v3/stats", "/v3/calendar", "/v3/about", "/v3/room", "/v3/me", "/v3/settings", "/v3/docs", "/v3/platform", "/v3/insights", "/v3/pulse", "/v3/an/in", "/v3/an/run", "/v3/an/content", "/v3/an/money"];
 // ONLY=/v3/calendar,/v3/about — 바꾼 화면만 빠르게
 const SCREENS = process.env.ONLY ? process.env.ONLY.split(",").filter((x) => ALL_SCREENS.includes(x)) : ALL_SCREENS;
 const SIZES = [[1440, 900], [1100, 900], [980, 700]];
