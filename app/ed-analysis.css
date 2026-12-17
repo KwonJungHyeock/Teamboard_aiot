@@ -16,23 +16,9 @@
 .an-delta.mid { background: color-mix(in srgb, var(--amber) 16%, transparent); color: color-mix(in srgb, #000 22%, var(--amber)); }
 :root[data-theme="dark"] .an-delta.good, :root[data-theme="dark"] .an-delta.bad, :root[data-theme="dark"] .an-delta.mid { color: var(--ink); }
 
-/* ① 흐름 띠 — 상자 없이 한 줄: 동그라미를 선이 잇는다 */
-.an-strip { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 26px; }
-.an-rail { position: absolute; left: 12.5%; right: 12.5%; top: 21px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--st1), var(--st2), var(--st3), var(--st4)); }
-.an-st { all: unset; box-sizing: border-box; position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; min-width: 0; padding: 0 4px 6px; border-radius: 12px; }
-.an-st:focus-visible { outline: 2px solid var(--st); outline-offset: 2px; }
 .an-node { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ringbg); color: var(--st, var(--stx));
   box-shadow: 0 0 0 3px var(--st, var(--stx)), 0 4px 10px -4px color-mix(in srgb, var(--st, var(--stx)) 60%, transparent); margin-bottom: 6px; transition: transform .2s var(--ease); }
 .an-node .an-ico { width: 20px; height: 20px; }
-.an-st:hover .an-node { transform: translateY(-2px); }
-.an-st.on .an-node { background: var(--st); color: #fff; transform: scale(1.08); }
-.an-st-l { font-size: 13.5px; color: var(--sub); font-weight: 700; }
-.an-st.on .an-st-l { color: var(--ink); }
-.an-st-v { display: flex; align-items: baseline; gap: 3px; }
-.an-st-v strong { font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.1; }
-.an-st-v small { font-size: 13px; color: var(--sub); }
-.an-st-w { font-size: 12.5px; color: var(--sub); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
-.an-st-a { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 800; color: var(--red); }
 
 /* ② 머리 */
 .an-head { display: flex; flex-direction: column; gap: 8px; margin: 0 0 18px; }
@@ -62,7 +48,7 @@
 .an-step .nm { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .an-step .nm i { font-style: normal; font-size: 12px; font-weight: 800; color: var(--faint); width: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 .an-step .tr { height: 24px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 5%, transparent); overflow: hidden; display: flex; }
-.an-step .br { display: block; height: 100%; border-radius: 6px; background: linear-gradient(180deg, color-mix(in srgb, #fff 14%, var(--stx)), var(--stx)); animation: anGrow .9s var(--ease) backwards; transform-origin: left; }
+.an-step .br { display: block; height: 100%; border-radius: 6px; background: var(--stx); animation: anGrow .9s var(--ease) backwards; transform-origin: left; }
 @keyframes anGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .an-step .hatch { display: flex; align-items: center; width: 100%; padding: 0 10px; font-size: 12px; font-weight: 700; color: var(--faint);
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 7%, transparent) 0 5px, transparent 5px 10px); }
@@ -113,8 +99,6 @@
 
 @media (max-width: 1000px) { .an-nums { gap: 14px 28px; } }
 @media (max-width: 640px) {
-  .an-strip { gap: 2px; } .an-node { width: 36px; height: 36px; } .an-rail { top: 17px; }
-  .an-st-v strong { font-size: 21px; } .an-st-l { font-size: 12px; } .an-st-w { font-size: 11px; } .an-st-w .an-delta { display: none; }
   .an-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .an-num dd strong { font-size: 28px; } .an-num.hero dd strong { font-size: 32px; }
   .an-q { font-size: 19px; } .an-verdict { font-size: 15px; }
   .an-step { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm nu" "tr tr"; gap: 4px 10px; }
@@ -122,7 +106,7 @@
   .an-drop, .an-people { margin-left: 0; }
   .an-people li { grid-template-columns: minmax(0, 1fr) auto auto; } .an-people li .d:nth-of-type(2) { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .an-step .br { animation: none; } .an-st { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .an-step .br { animation: none; } }
 
 /* 고객 분석 화면 (실제 데이터) */
 .an-links { display: inline-flex; gap: 6px; margin-left: 8px; flex-wrap: wrap; }

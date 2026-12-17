@@ -13,12 +13,13 @@ import { compute, type CalcInput, type CostData, type Settings } from "@/lib/pla
 import { computePulse, type ContactStats } from "@/lib/platform-pulse";
 import { isInternal, passState, pfLabel, seoulDate, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser } from "@/lib/platform-words";
 import { shortKit } from "@/lib/platform-map";
-import { api, useToast } from "../ui";
+import { useToast } from "../ui";
+import { pfGet } from "../pf-cache";
 import { Glossary } from "../platform-help";
 import { RequestUpload } from "../request-upload";
 import { Chart, Num, SrcBadge, type Source } from "../charts";
-import { FlowBoard } from "../flow-board";
-import { flowModel } from "@/lib/platform-flow";
+import { FlowSpine } from "../flow-spine";
+import { flowModel, type FlowKey } from "@/lib/platform-flow";
 import type { WebView } from "@/lib/vercel-web";
 import { ALWAYS_OUT, METRIC, WEEK_RULE, weekStart, type Metric } from "@/lib/metric-catalog";
 
@@ -56,6 +57,8 @@ const dday = (iso: string | null, now: number) => {
   return d < 0 ? `${-d}일 지남` : d === 0 ? "오늘" : `D-${d}`;
 };
 const ALL = "/v3/platform";
+// 지표마다 흐름 줄기에서 진하게 보일 단계
+const SPINE: Record<Key, FlowKey[]> = { ns: ["class"], active7: ["signup", "pass", "class"], soon: ["paid"], before: ["pass"], cost: ["paid"] };
 
 export default function Pulse() {
   const [raw, setRaw] = useState<Raw | null>(null);
@@ -65,16 +68,17 @@ export default function Pulse() {
   const [err, setErr] = useState("");
   const [sel, setSel] = useState<Key>("ns");
   const [toast, show] = useToast();
-  const load = async () => {
+  const load = async (fresh = true) => {
     try {
-      const [r, i, c] = await Promise.all([api<Raw>("/api/ed/platform"), api<Ins>("/api/ed/platform/insights"), api<ContactStats>("/api/ed/platform/contact").catch(() => null)]);
+      const o = { fresh };
+      const [r, i, c] = await Promise.all([pfGet<Raw>("/api/ed/platform", o), pfGet<Ins>("/api/ed/platform/insights", o), pfGet<ContactStats>("/api/ed/platform/contact", o).catch(() => null)]);
       setRaw(r); setIns(i); setCs(c); setErr("");
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(false); }, []);
   useEffect(() => {
     try { const k = new URLSearchParams(window.location.search).get("k"); if (k === "s14") setSel("ns"); else if (k && KEYS.includes(k as Key)) setSel(k as Key); } catch { /* 주소 없음 */ }
-    api<WebView>("/api/ed/platform/web").then((w) => {
+    pfGet<WebView>("/api/ed/platform/web").then((w) => {
       const f = w.configured ? w.projects.find((p) => p.name === "eduino-aiot-frontend") : undefined;
       setWeb7(f?.v7 ? f.v7.visitors : null);
     }).catch(() => setWeb7(null));
@@ -211,6 +215,8 @@ export default function Pulse() {
         <RequestUpload big kits={raw.kits} internal={raw.internal} onDone={(t) => { show(t); void load(); }} />
       )}
 
+      {flow && <FlowSpine model={flow} active={SPINE[E.key]} leaks />}
+
       <div className="kp-nums" role="tablist" aria-label="핵심 지표 다섯">
         {evs.map((e) => {
           const d = e.prev !== undefined ? e.value - e.prev : 0;
@@ -260,12 +266,6 @@ export default function Pulse() {
         </div>
       </section>
 
-      {flow && P && (
-        <section className="kp-flow" aria-label="회원 흐름">
-          <h2 title="노드를 누르면 그 목록으로">회원 흐름</h2>
-          <FlowBoard model={flow} lines={P.lines} note="회원 숫자 매일 새벽 4시 · 연락은 바로" />
-        </section>
-      )}
       {toast}
     </div>
   );

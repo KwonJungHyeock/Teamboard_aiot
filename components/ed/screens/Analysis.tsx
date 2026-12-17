@@ -1,7 +1,7 @@
 "use client";
 
 // 인사이트 분석 (/v3/an/in · run · content · money) — 유입 → 수업 → 콘텐츠 → 비용·매출.
-//   맨 위 흐름 띠에서 네 구간을 한눈에, 아래는 고른 구간 하나만: 결론 한 문장 → 숫자 → 그림.
+//   맨 위 흐름 줄기(지금 구간이 보는 단계만 진하게) → 네 구간 숫자 탭, 아래는 고른 구간 하나만: 결론 한 문장 → 숫자 → 그림.
 //   계산은 lib/platform-analysis.ts, 그리기 조각은 components/ed/an-kit.tsx.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,10 @@ import { RegionFix } from "../region-fix";
 import { mapModel } from "@/lib/platform-map";
 import type { Region } from "@/lib/kr-region";
 import { isInternal } from "@/lib/platform-words";
-import { api, useToast } from "../ui";
+import { useToast } from "../ui";
+import { pfGet } from "../pf-cache";
+import { FlowSpineLive } from "../flow-spine";
+import type { FlowKey } from "@/lib/platform-flow";
 import UnitPrice from "./UnitPrice";
 import { compute, type CostData, type Settings } from "@/lib/platform-calc";
 import { shortKit } from "@/lib/platform-map";
@@ -30,6 +33,8 @@ export interface AnRaw {
   activity?: PfActivity[] | null; internal: PfInternal; regions?: Record<string, string>; me?: { admin: boolean };
 }
 export interface AnIns { settings: Settings; cost: { configured: boolean } & CostData }
+// 구간마다 흐름 줄기에서 진하게 보일 단계
+const SPINE: Record<StageKey, FlowKey[]> = { in: ["web", "signup"], run: ["pass", "class"], content: ["class"], money: ["paid"] };
 const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}`;
 
 export default function AnalysisScreen({ stage }: { stage: StageKey }) {
@@ -38,9 +43,9 @@ export default function AnalysisScreen({ stage }: { stage: StageKey }) {
   const [web, setWeb] = useState<WebIn | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
-    Promise.all([api<AnRaw>("/api/ed/platform"), api<AnIns>("/api/ed/platform/insights")])
+    Promise.all([pfGet<AnRaw>("/api/ed/platform"), pfGet<AnIns>("/api/ed/platform/insights")])
       .then(([r, i]) => { setRaw(r); setIns(i); }).catch((e) => setErr(e instanceof Error ? e.message : "불러오지 못했습니다"));
-    api<WebView>("/api/ed/platform/web").then((w) => {
+    pfGet<WebView>("/api/ed/platform/web").then((w) => {
       const f = w.configured ? w.projects.find((p) => p.name === "eduino-aiot-frontend") : undefined;
       setWeb(f ? { v7: f.v7?.visitors ?? null, p7: f.p7?.visitors ?? null, refs: f.refs ?? [] } : null);
     }).catch(() => setWeb(null));
@@ -92,6 +97,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
   return (
     <div className="ed-page pf in lin an-page">
       <h1 className="ed-h1">인사이트 분석</h1>
+      <FlowSpineLive active={SPINE[stage]} label="분석이 보는 흐름" />
       <StageStrip current={stage} values={strip} onGo={go} />
 
       {stage === "run" && <>

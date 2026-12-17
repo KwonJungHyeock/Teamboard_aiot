@@ -12,6 +12,8 @@ import { importRequestForm, type ImportResult } from "@/lib/ed/insight-import";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
 import { api, Modal, Seg, useToast } from "../ui";
 import { Glossary } from "../platform-help";
+import { pfGet } from "../pf-cache";
+import { FlowSpineLive } from "../flow-spine";
 
 interface Raw {
   latest: { takenAt: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -37,16 +39,16 @@ export default function Insights() {
   const [sec, setSec] = useState<"sum" | "cost" | "rev" | "fc">("sum");
   const [toast, show] = useToast();
 
-  const load = useCallback(async (refresh = false) => {
+  const load = useCallback(async (refresh = false, fresh = true) => {
     setBusy(true);
     try {
-      const [r, i] = await Promise.all([api<Raw>("/api/ed/platform"), api<Ins>(`/api/ed/platform/insights${refresh ? "?refresh=1" : ""}`)]);
+      const [r, i] = await Promise.all([pfGet<Raw>("/api/ed/platform", { fresh }), refresh ? api<Ins>("/api/ed/platform/insights?refresh=1") : pfGet<Ins>("/api/ed/platform/insights", { fresh })]);
       setRaw(r); setIns(i); setErr("");
-      api<WebView>("/api/ed/platform/web").then((w) => setWeb(w.configured ? w.projects : [])).catch(() => setWeb([]));
+      pfGet<WebView>("/api/ed/platform/web").then((w) => setWeb(w.configured ? w.projects : [])).catch(() => setWeb([]));
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
     finally { setBusy(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(false, false); }, [load]);
 
   const input = useMemo<CalcInput | null>(() => {
     if (!raw?.latest || !ins) return null;
@@ -83,6 +85,7 @@ export default function Insights() {
           <button type="button" className="ed-btn sm pri" onClick={() => setSetOpen(true)}>설정</button>
         </div>}
       </div>
+      <FlowSpineLive active={["paid"]} label="비용 · 매출이 보는 흐름" />
       {!ins.cost.configured && <div className="pf-stale">Vercel 토큰이 아직 없어 Vercel 비용이 0으로 계산됩니다. teamboard-aiot 환경변수 VERCEL_ANALYTICS_TOKEN 을 넣어 주세요.</div>}
       {ins.cost.error && <div className="pf-stale">Vercel 비용을 새로 못 가져왔습니다: {ins.cost.error}</div>}
       <Seg<"sum" | "cost" | "rev" | "fc"> value={sec} onChange={setSec} options={[

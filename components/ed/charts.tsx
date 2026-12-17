@@ -38,33 +38,23 @@ export function Num({ v, ms = 900 }: { v: string; ms?: number }) {
 
 // ── 반원 게이지 ────────────────────────────────────────────────────
 // 눈금 41개가 왼쪽부터 차례로 켜지고, 끝점(빛나는 점)이 호를 따라 돈다. 목표 눈금은 길고 진하게.
-const TICKS = 41;
 export function Gauge({ label, value, display, sub, tone, marks }: {
   label: string; value: number | null; display: string; sub: string; tone: Tone;
   /** 0~1 위치에 눈금(목표 등) */
   marks?: { at: number; label: string }[];
 }) {
+  // 평평한 미터(2026-12-17 인사이트 결 통일) — 큰 숫자 · 가는 줄 하나 · 목표 눈금. 반원 · 입체 없이.
   const v = value === null ? 0 : Math.max(0, Math.min(1, value));
   const [on, setOn] = useState(false);
   useEffect(() => { const r = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(r); }, []);
-  const at = (f: number, r: number) => { const a = Math.PI * (1 - f); return [100 + r * Math.cos(a), 100 - r * Math.sin(a)]; };
-  const lit = value === null ? -1 : Math.round(v * (TICKS - 1));
   return (
     <figure className={`cx-gauge ${tone}${on ? " on" : ""}`} aria-label={`${label} ${value === null ? "값 없음" : display} · ${TONE_LABEL[tone]}`}>
-      <svg viewBox="0 0 200 112" aria-hidden="true">
-        {Array.from({ length: TICKS }, (_, i) => {
-          const f = i / (TICKS - 1), [x1, y1] = at(f, 70), [x2, y2] = at(f, 86);
-          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className={`tk${i <= lit ? " lit" : ""}`} style={{ transitionDelay: `${(i / TICKS) * 0.85}s` }} />;
-        })}
-        {marks?.map((m) => { const [a, b] = at(m.at, 62), [c, d] = at(m.at, 94); return <line key={m.label} x1={a} y1={b} x2={c} y2={d} className="mk"><title>{m.label}</title></line>; })}
-        {value !== null && (
-          <g className="tip" style={{ transform: `rotate(${on ? v * 180 : 0}deg)` }}>
-            <circle cx={22} cy={100} r={9} className="halo" /><circle cx={22} cy={100} r={4.5} className="dot" />
-          </g>
-        )}
-      </svg>
-      <b><Num v={display} /></b>
       <figcaption><span>{label}</span>{value !== null && tone !== "none" && <em className={`cx-chip ${tone}`}>{TONE_LABEL[tone]}</em>}</figcaption>
+      <b><Num v={display} /></b>
+      <span className="cx-meter" aria-hidden="true">
+        {value !== null && <i style={{ width: `${on ? v * 100 : 0}%` }} />}
+        {marks?.map((m) => <s key={m.label} style={{ left: `${Math.max(0, Math.min(1, m.at)) * 100}%` }} title={m.label} />)}
+      </span>
       <small>{sub}</small>
     </figure>
   );

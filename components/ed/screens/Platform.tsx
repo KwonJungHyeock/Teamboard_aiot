@@ -16,6 +16,9 @@ import {
   type ClassTier, type PassState, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser,
 } from "@/lib/platform-words";
 import { api, Drawer, Modal, Seg } from "../ui";
+import { pfGet } from "../pf-cache";
+import { FlowSpineLive } from "../flow-spine";
+import type { FlowKey } from "@/lib/platform-flow";
 import { Glossary, GlossaryList } from "../platform-help";
 import { compute, type CostData, type Settings } from "@/lib/platform-calc";
 import type { SupportStats } from "@/lib/platform-contact";
@@ -38,6 +41,9 @@ const NONE: PfInternal = { domains: [], ids: [] };
 const HIDE_KEY = "pf:hideInternal";
 type Tab = "people" | "passes" | "classes" | "days" | "web" | "cost" | "terms";
 const TABS: Tab[] = ["people", "passes", "classes", "days", "web", "cost", "terms"];
+// 표마다 흐름 줄기에서 진하게 보일 단계 · 단계를 누르면 그 표로
+const SPINE: Record<Tab, FlowKey[]> = { people: ["signup"], passes: ["pass"], classes: ["class"], days: [], web: ["web"], cost: ["paid"], terms: [] };
+const TAB_OF: Partial<Record<FlowKey, Tab>> = { web: "web", signup: "people", pass: "passes", class: "classes", paid: "cost" };
 
 const DAY = 86_400_000;
 const kst = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
@@ -82,11 +88,11 @@ export default function Platform() {
     try { const u = new URL(window.location.href); u.searchParams.set("tab", t); u.searchParams.delete("f"); u.searchParams.delete("u"); window.history.replaceState(null, "", u); } catch { /* 주소 없음 */ }
   };
 
-  const load = useCallback(async () => {
-    try { setRaw(await api<Omit<View, "cfg">>("/api/ed/platform")); setErr(""); }
+  const load = useCallback(async (fresh = true) => {
+    try { setRaw(await pfGet<Omit<View, "cfg">>("/api/ed/platform", { fresh })); setErr(""); }
     catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(false); }, [load]);
 
   if (err) return <div className="ed-page pf lin"><h1 className="ed-h1">전체 데이터</h1><div className="ed-err">{err}</div></div>;
   if (!v) return <div className="ed-page pf lin"><h1 className="ed-h1">전체 데이터</h1><div className="ed-empty">불러오는 중</div></div>;
@@ -128,6 +134,7 @@ export default function Platform() {
         )}
         <Glossary />
       </div>
+      <FlowSpineLive active={SPINE[tab]} label="표가 다루는 흐름" onNode={(k) => { const t = TAB_OF[k]; if (t) setTab(t); return !!t; }} />
       <Seg<Tab> value={tab} onChange={setTab} options={[
         { v: "people", label: "회원", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
         { v: "passes", label: "이용권" }, { v: "classes", label: "클래스" }, { v: "days", label: "날짜별" },
@@ -144,7 +151,7 @@ export default function Platform() {
       {tab === "cost" && <Cost v={v} now={now} />}
       {tab === "terms" && <div className="pf-terms pf-key"><GlossaryList />{v.me.admin && <AccessLog />}</div>}
 
-      {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={load} />}
+      {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={() => void load()} />}
     </div>
   );
 }

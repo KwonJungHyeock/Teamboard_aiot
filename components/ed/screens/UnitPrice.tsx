@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { compute, type CalcInput, type CostData, type Settings, type WebProj } from "@/lib/platform-calc";
 import { computeUnit, costAt, scenario } from "@/lib/platform-unit";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
-import { api } from "../ui";
+import { pfGet } from "../pf-cache";
 import { Glossary } from "../platform-help";
 import { Bars, Chart, Gauge, Num, Split, Term, toneOf } from "../charts";
 
@@ -34,9 +34,9 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
   const [err, setErr] = useState("");
   const load = useCallback(async () => {
     try {
-      const [r, i] = await Promise.all([api<Raw>("/api/ed/platform"), api<Ins>("/api/ed/platform/insights")]);
+      const [r, i] = await Promise.all([pfGet<Raw>("/api/ed/platform"), pfGet<Ins>("/api/ed/platform/insights")]);
       setRaw(r); setIns(i); setErr("");
-      api<{ configured: boolean; projects?: WebProj[] }>("/api/ed/platform/web").then((w) => setWeb(w.projects ?? [])).catch(() => setWeb([]));
+      pfGet<{ configured: boolean; projects?: WebProj[] }>("/api/ed/platform/web").then((w) => setWeb(w.projects ?? [])).catch(() => setWeb([]));
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
   }, []);
   useEffect(() => { void load(); }, [load]);

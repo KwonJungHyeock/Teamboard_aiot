@@ -8,6 +8,10 @@ import { compute, type CalcInput, type CostData, type Settings, type Targets } f
 import { ACT_LABEL, computePulse, type Act, type ActKind, type ContactStats } from "@/lib/platform-pulse";
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
 import { api, Modal, useToast } from "./ui";
+import { pfGet } from "./pf-cache";
+import { FlowSpine } from "./flow-spine";
+import { flowModel } from "@/lib/platform-flow";
+import type { WebView } from "@/lib/vercel-web";
 import { Num } from "./charts";
 import { OpsStrip } from "./ops-strip";
 
@@ -30,18 +34,26 @@ export function Outreach() {
   const [goalOpen, setGoalOpen] = useState(false);
   const [party, setParty] = useState(0);
   const [toast, show] = useToast();
-  const load = useCallback(async () => {
+  const [web7, setWeb7] = useState<number | null>(null);
+  const load = useCallback(async (fresh = true) => {
     try {
-      const [r, i, c] = await Promise.all([api<Raw>("/api/ed/platform"), api<Ins>("/api/ed/platform/insights"), api<ContactStats>("/api/ed/platform/contact").catch(() => null)]);
+      const o = { fresh };
+      const [r, i, c] = await Promise.all([pfGet<Raw>("/api/ed/platform", o), pfGet<Ins>("/api/ed/platform/insights", o), pfGet<ContactStats>("/api/ed/platform/contact", o).catch(() => null)]);
       setRaw(r); setIns(i); setCs(c); setErr("");
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(false); }, [load]);
+  useEffect(() => {
+    pfGet<WebView>("/api/ed/platform/web").then((w) => {
+      const f = w.configured ? w.projects.find((p) => p.name === "eduino-aiot-frontend") : undefined;
+      setWeb7(f?.v7 ? f.v7.visitors : null);
+    }).catch(() => setWeb7(null));
+  }, []);
   // 다른 팀원이 남긴 연락도 보이게 — 화면이 보이는 동안 45초마다
   useEffect(() => {
     const t = setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      api<ContactStats>("/api/ed/platform/contact").then(setCs).catch(() => {});
+      pfGet<ContactStats>("/api/ed/platform/contact", { fresh: true }).then(setCs).catch(() => {});
     }, 45_000);
     return () => clearInterval(t);
   }, []);
@@ -52,13 +64,14 @@ export function Outreach() {
     cost: ins.cost.configured ? ins.cost : null, web: [], settings: ins.settings,
   } : null), [raw, ins]);
   const C = useMemo(() => (input ? compute(input) : null), [input]);
-  // 흐름판의 「만료 임박」 같은 노드에서 오면(#act-…) 목록이 그려진 뒤 그 묶음으로
+  // 흐름 줄기의 「만료 임박」 같은 노드에서 오면(#act-…) 목록이 그려진 뒤 그 묶음으로
   useEffect(() => {
     if (!raw || !window.location.hash.startsWith("#act")) return;
     const t = setTimeout(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" }), 80);
     return () => clearTimeout(t);
   }, [raw]);
   const P = useMemo(() => (input && C ? computePulse(input, C, cs) : null), [input, C, cs]);
+  const flow = useMemo(() => (input && P ? flowModel(input, P.acts, cs, web7) : null), [input, P, cs, web7]);
   const lastContact = useMemo(() => {
     const l = [...(cs?.last ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
     if (!l) return null;
@@ -73,11 +86,13 @@ export function Outreach() {
   const ring = Math.min(1, P.todayContacts / Math.max(1, P.mission));
   const onLogged = (wasBelow: boolean, nowCount: number) => {
     void load();
-    if (wasBelow && nowCount >= P.mission) { setParty(Date.now()); show(`오늘 미션 달성! 🔥 ${P.streak + (P.todayContacts >= P.mission ? 0 : 1)}일 연속`); }
+    if (wasBelow && nowCount >= P.mission) { setParty(Date.now()); show(`오늘 미션 달성! ${P.streak + (P.todayContacts >= P.mission ? 0 : 1)}일 연속`); }
   };
 
   return (
     <div className="pu ot">
+      {flow && <FlowSpine model={flow} active={["signup", "pass", "paid"]} leaks label="연락할 회원이 나오는 곳"
+        onNode={(k) => { const el = document.getElementById(`act-${k}`); if (!el) return false; el.scrollIntoView({ behavior: "smooth", block: "start" }); return true; }} />}
       <OpsStrip takenAt={raw.latest.takenAt} collector={raw.latest.source === "collector"} openSessions={raw.latest.extra.quality?.openSessions} last={lastContact} polling />
       <div className="lw-grid">
         <section className="lw w4" aria-label="오늘의 팀 미션">
@@ -89,7 +104,7 @@ export function Outreach() {
             <div className="pu-week" aria-label="최근 7일 미션">
               {P.week.map((w) => <span key={w.d} className={w.hit ? "hit" : w.n ? "part" : ""} title={`${w.d.slice(5)} · ${w.n}건`}><i />{["일", "월", "화", "수", "목", "금", "토"][new Date(`${w.d}T00:00:00Z`).getUTCDay()]}</span>)}
             </div>
-            <small>🔥 {P.streak}일 연속 · 최고 {P.best}일</small>
+            <small>{P.streak}일 연속 · 최고 {P.best}일</small>
           </div>
         </section>
 
@@ -109,7 +124,7 @@ export function Outreach() {
                     <span><i className={`lw-dot ${st}`} />{g.label}</span>
                     <span className="num"><b>{f(g.done)}</b> / {f(g.goal)}</span>
                     <span className="lw-bar" title={`오늘까지 페이스 ${f(g.pace)}`}><em><i style={{ width: `${Math.min(1, g.done / g.goal) * 100}%` }} /><s style={{ left: `${Math.min(1, g.pace / g.goal) * 100}%` }} /></em></span>
-                    <span className="num">{g.done >= g.goal ? "달성 🎉" : f(Math.ceil(g.todayNeed))}</span>
+                    <span className="num">{g.done >= g.goal ? "달성" : f(Math.ceil(g.todayNeed))}</span>
                   </div>
                 );
               })}
@@ -119,7 +134,7 @@ export function Outreach() {
 
         <section id="acts" className="lw w12 pu-acts" aria-label="오늘 연락할 회원">
           <h2 title={canAct ? "결과를 누르면 팀 미션에 더해져요" : "보기 전용 계정은 기록할 수 없어요"}>오늘 연락할 회원 <small>{P.acts.length}명{canAct ? "" : " · 보기 전용"}</small></h2>
-          {P.acts.length === 0 ? <p className="lw-say">지금은 연락할 회원이 없어요 👍</p> : (
+          {P.acts.length === 0 ? <p className="lw-say">지금은 연락할 회원이 없어요</p> : (
             (Object.keys(ACT_LABEL) as ActKind[]).filter((k) => P.acts.some((a) => a.kind === k)).map((k) => (
               <div key={k} id={`act-${k}`} className="pu-group">
                 <h3 title={`${ACT_LABEL[k].why} · ${ACT_LABEL[k].say}`}>{ACT_LABEL[k].title} <small>{P.acts.filter((a) => a.kind === k).length}명</small></h3>
@@ -132,7 +147,7 @@ export function Outreach() {
         <section className="lw w6" aria-label="배지">
           <h2>배지 <small>팀이 함께 모아요</small></h2>
           <div className="pu-badges">
-            {P.badges.map((b) => <div key={b.key} className={b.got ? "got" : ""} title={b.got ? "획득" : b.hint}><i>{b.icon}</i><b>{b.label}</b><small>{b.got ? "획득!" : b.hint}</small></div>)}
+            {P.badges.map((b) => <div key={b.key} className={b.got ? "got" : ""} title={b.got ? "획득" : b.hint}><i className={`lw-dot${b.got ? " good" : ""}`} /><b>{b.label}</b><small>{b.got ? "획득!" : b.hint}</small></div>)}
           </div>
         </section>
         <section className="lw w6" aria-label="이번 주 연락 기여">
@@ -140,7 +155,7 @@ export function Outreach() {
           {P.weekBoard.length === 0 ? <p className="lw-say">이번 주 첫 연락을 남겨 보세요</p> : (
             <div className="lw-table board">
               <div className="hd"><span>누가</span><span>연락</span></div>
-              {P.weekBoard.map((w, i) => <div key={w.who}><span>{i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : ""}{w.who}</span><span className="num">{w.n}건</span></div>)}
+              {P.weekBoard.map((w, i) => <div key={w.who}><span><em className="ot-rank">{i + 1}</em>{w.who}</span><span className="num">{w.n}건</span></div>)}
             </div>
           )}
         </section>

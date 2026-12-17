@@ -2,7 +2,7 @@
 
 // 분석 틀 — 인사이트 분석 탭(유입 · 수업 · 콘텐츠 · 비용·매출)이 모두 같은 뼈대로 보이게 하는 조각.
 //   규칙(docs/design/README.md): 박스 색 띠 · 뻔한 박스(카드 줄 · 상자 안 상자) · 글 많음 금지 — scripts/look-audit.mjs 0건.
-//   ① 흐름 띠: 모든 탭 맨 위, 상자 없이 한 줄 — 번호 동그라미를 선이 잇고(흐름 순서대로 파랑이 진해짐) 아래에 숫자 하나.
+//   ① 구간 탭: 흐름 줄기(flow-spine) 아래, 핵심 지표 숫자 줄과 같은 모양 — 큰 숫자 · 이름 · 고른 것 밑줄.
 //   ② 머리: 구간 이름 + 결론 한 문장(그림 + 말).
 //   ③ 숫자 줄: 상자 없이 큰 숫자 + 짧은 이름 + 지난주 대비. 분모는 작게.
 //   ④ 단계 막대: 단계마다 남은 사람, 사이의 −n 을 누르면 그 사람 목록.
@@ -30,25 +30,22 @@ export function Ico({ d, cls = "an-ico" }: { d: string; cls?: string }) {
 }
 export const DeltaTag = ({ d }: { d?: Delta }) => (d ? <span className={`an-delta ${d.tone}`}>{d.text}</span> : null);
 
-// ① 흐름 띠 — 상자 없이 한 줄로 이어진 흐름. 동그라미(번호) 사이를 선이 잇고, 아래에 숫자 하나 · 짧은 이름.
+// ① 구간 탭 — 핵심 지표의 숫자 줄과 같은 모양(상자 없이 큰 숫자 · 이름 · 고른 것 밑줄). 위의 흐름 줄기가 단계 그림을 맡는다.
 export function StageStrip({ current, values, onGo }: {
   current: StageKey | null;
   values: Record<StageKey, { value: string; unit: string; what: string; delta?: Delta; alert?: string }>;
   onGo: (k: StageKey) => void;
 }) {
   return (
-    <nav className="an-strip" aria-label="고객 흐름 — 유입에서 비용·매출까지">
-      <span className="an-rail" aria-hidden="true" />
+    <nav className="kp-nums an-tabs" aria-label="분석 네 구간 — 유입에서 비용·매출까지">
       {STAGES.map((s) => {
         const v = values[s.key], on = current === s.key;
         return (
-          <button key={s.key} type="button" className={`an-st st${s.no}${on ? " on" : ""}`} aria-current={on ? "page" : undefined} onClick={() => onGo(s.key)}
-            aria-label={`${s.no} ${s.label} — ${v.what} ${v.value}${v.unit}${v.alert ? `, ${v.alert}` : ""}`}>
-            <span className="an-node"><Ico d={s.icon} /></span>
-            <b className="an-st-l">{s.no} {s.label}</b>
-            <span className="an-st-v"><strong>{v.value}</strong><small>{v.unit}</small></span>
-            <span className="an-st-w">{v.what} <DeltaTag d={v.delta} /></span>
-            {v.alert && <span className="an-st-a"><ToneIcon tone="bad" />{v.alert}</span>}
+          <button key={s.key} type="button" className={`kp-num${on ? " on" : ""}`} aria-current={on ? "page" : undefined} onClick={() => onGo(s.key)}
+            title={s.q} aria-label={`${s.no} ${s.label} — ${v.what} ${v.value}${v.unit}${v.alert ? `, ${v.alert}` : ""}`}>
+            <b className="tn">{v.value}<small>{v.unit}</small><DeltaTag d={v.delta} /></b>
+            <span>{s.no} {s.label}</span>
+            <small>{v.what}{v.alert && <em className="an-alert"> · {v.alert}</em>}</small>
           </button>
         );
       })}
