@@ -113,7 +113,8 @@ export function catColor(name: string | null | undefined): string {
 }
 
 // 담당자 색 — 달력 막대 · 점 · 필터 견본이 같은 색을 쓴다. 빨강(지남) · violet(팀 일정) · teal(나만)은 피한다.
-const PERSON = ["#2F6FDE", "#E07A1F", "#2E9E5B", "#D6457A", "#B8900E", "#4F6BAA", "#A3409F", "#5E8C1F", "#8A5A2B", "#C26A4E", "#3A8FA8", "#6B7280"];
+// 남색 · 노랑 스킨에 맞춘 톤(2026-12-18) — 앞 다섯은 색약 구분 검사 통과(dataviz validate_palette)
+const PERSON = ["#2E6FA8", "#C98A05", "#0E9384", "#D0654E", "#7A6CB3", "#5E8A3A", "#B4577E", "#4F86A8", "#9A7A45", "#6B7280"];
 /** 구성원 순서(meta.people)대로 색을 나눠 준다 — 화면마다 같은 사람은 같은 색 */
 export function personColors(people: { id: number }[]): Map<number, string> {
   return new Map(people.map((p, i) => [p.id, PERSON[i % PERSON.length]]));

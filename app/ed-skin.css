@@ -11,7 +11,7 @@
   --sk-sheet: #fff;
   --sk-drop: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 16px 32px -18px rgba(7, 24, 39, .35), 0 46px 80px -44px rgba(7, 24, 39, .6);
 }
-[data-theme=dark] .ed-app.sk { --accent: #6fb4e6; --violet: #7fb6dc; --teal: #6cc4c4; --sk-sheet: var(--surface);
+[data-theme=dark] .ed-app.sk { --accent: #6fb4e6; --violet: #7fb6dc; --teal: #6cc4c4; --sk-sheet: #162033;
   --sk-drop: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 46px 80px -40px rgba(0, 0, 0, .85); }
 
 /* 남색 띠 — 머리부터 달력 윗부분까지. 오른쪽 가운데에 인트로의 비행기 · 로켓 그림자를 작게 */
@@ -91,3 +91,56 @@
 .ed-app.sk .cal-dh .tt { color: var(--sk-navy); }
 [data-theme=dark] .ed-app.sk .cal-dh .tt { color: var(--ink); }
 .ed-app.sk .cal-in { background: color-mix(in oklch, var(--sk-sea) 6%, var(--panel2)); }
+
+/* ── 달력 안 요소 — 남색 잉크 · 바다색 · 청록 · 산호 한 톤으로 (2026-12-18 시안 2) ── */
+.ed-app.sk { --green: #1f9a86; --red: #d4513f; --sk-ink: #0e2a40; --sk-hair: color-mix(in oklch, var(--sk-navy) 9%, transparent); }
+[data-theme=dark] .ed-app.sk { --green: #4cc3ad; --red: #ff7a66; --sk-ink: var(--ink); --sk-hair: rgba(255, 255, 255, .07); }
+/* 요일 머리 — 작은 글자 · 넓은 자간, 아래 가는 선 */
+.ed-app.sk .cal-wh { box-shadow: inset 0 -1px 0 var(--sk-hair); margin-bottom: 0; }
+.ed-app.sk .cal-wh span { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk .cal-wh .sun { color: var(--red); } .ed-app.sk .cal-wh .sat { color: var(--accent); }
+.ed-app.sk .cal-c { box-shadow: inset 0 1px 0 var(--sk-hair); }
+.ed-app.sk .cal-grid > .cal-c:nth-child(-n+7) { box-shadow: none; }
+/* 주말 두 줄 — 아주 옅은 남색 */
+.ed-app.sk .cal-c.wkend { background: color-mix(in oklch, var(--sk-navy) 2.5%, transparent); }
+/* 날짜 숫자 */
+.ed-app.sk .cal-n { color: var(--sk-ink); font-weight: 700; }
+.ed-app.sk .cal-n.out { color: color-mix(in oklch, var(--sk-ink) 22%, transparent); }
+.ed-app.sk .cal-n.sun { color: var(--red); } .ed-app.sk .cal-n.sat { color: var(--accent); }
+.ed-app.sk .cal-n.today { color: var(--sk-navy); }
+.ed-app.sk .cal-cnt { color: color-mix(in oklch, var(--sk-ink) 40%, transparent); }
+/* 일정 · 업무 막대 — 담당자 색 옅은 바탕 + 남색 글자. 늦은 것은 산호 글자만 */
+.ed-app.sk .cal-ev { height: 20px; border-radius: 6px; font-weight: 600; color: color-mix(in oklch, var(--violet) 55%, var(--sk-ink)); background: color-mix(in oklch, var(--violet) 12%, var(--sk-sheet)); }
+.ed-app.sk .cal-ev.tk { color: color-mix(in oklch, var(--pc) 45%, var(--sk-ink)); background: color-mix(in oklch, var(--pc) 14%, var(--sk-sheet)); }
+.ed-app.sk .cal-ev.tk:hover { background: color-mix(in oklch, var(--pc) 22%, var(--sk-sheet)); }
+.ed-app.sk .cal-ev.tk.over { color: var(--red); }
+.ed-app.sk .cal-ev.me { color: var(--teal); }
+/* 칸 안 업무 줄 */
+.ed-app.sk .cal-it span { color: var(--sk-ink); font-weight: 600; }
+.ed-app.sk .cal-it.over span { color: var(--red); }
+.ed-app.sk .cal-it.over i { box-shadow: 0 0 0 2px color-mix(in oklch, var(--red) 25%, transparent); }
+.ed-app.sk .cal-more { color: var(--accent); }
+/* 칸 아래 일의 양 — 둥근 캡슐 대신 가는 선, 바다색 · 청록 · 산호 */
+.ed-app.sk .cal-load { height: 3px; left: 10px; right: 10px; bottom: 6px; background: var(--sk-hair); }
+.ed-app.sk .cal-add { color: var(--sk-navy); background: var(--sk-y); box-shadow: 0 4px 10px -4px rgba(201, 138, 5, .7); }
+
+/* 날짜 패널 — 남색 잉크 · 바다색 강조 */
+.ed-app.sk .cal-myh b, .ed-app.sk .cal-dh .tt { color: var(--sk-ink); }
+.ed-app.sk .cal-dh .tt { font-size: 22px; font-weight: 800; letter-spacing: -.03em; }
+.ed-app.sk .cal-dh .ct { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk .cal-mys em { color: var(--sk-ink); font-size: 16px; }
+.ed-app.sk .cal-mys .red em { color: var(--red); }
+.ed-app.sk .cal-my { border-bottom-color: var(--sk-hair); }
+.ed-app.sk .cal-dl input { border-bottom-color: var(--sk-hair); }
+.ed-app.sk .cal-row:hover { background: color-mix(in oklch, var(--sk-sea) 6%, transparent); }
+.ed-app.sk .cal-rb .tt { color: var(--sk-ink); font-weight: 600; }
+.ed-app.sk .cal-empty b { color: var(--sk-ink); }
+.ed-app.sk .cal-df { box-shadow: 0 -1px 0 var(--sk-hair); }
+.ed-app.sk .cal-in { background: color-mix(in oklch, var(--sk-navy) 5%, var(--sk-sheet)); box-shadow: inset 0 0 0 1px var(--sk-hair); }
+.ed-app.sk .cal-more-in { background: var(--sk-navy); color: #fff; box-shadow: none; }
+.ed-app.sk .cal-nowr button.go { background: var(--sk-navy); }
+.ed-app.sk .cal-nd { color: color-mix(in oklch, var(--sk-ink) 55%, transparent); }
+[data-theme=dark] .ed-app.sk .cal-more-in, [data-theme=dark] .ed-app.sk .cal-nowr button.go { background: #fff; color: var(--sk-navy); }
+/* 늦은 업무 — 글자 전체를 빨갛게 칠하지 않고, 앞 점만 산호 + 둘레 */
+.ed-app.sk .cal-ev.tk.over, .ed-app.sk .cal-it.over span { color: color-mix(in oklch, var(--red) 70%, var(--sk-ink)); }
+.ed-app.sk .cal-ev.tk.over::before { background: var(--red); box-shadow: 0 0 0 2.5px color-mix(in oklch, var(--red) 25%, transparent); }
