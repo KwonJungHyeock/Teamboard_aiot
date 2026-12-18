@@ -17,6 +17,7 @@ import { Drawer, Modal, typing, useToast } from "./ui";
 import AddModal, { type AddPreset } from "./AddModal";
 import CalFeed from "./CalFeed";
 import { loadRequestCount } from "./data";
+import Intro, { INTRO_BOOT } from "./Intro";
 
 export interface FrameUser { id: number; name: string; roleLabel: string; lead: boolean; admin: boolean; mustChange?: boolean }
 
@@ -556,6 +557,9 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
 
   return (
     <div className={`ed-app${scroll ? " scroll" : ""}`}>
+      {/* 시작 인트로 — 그날 처음이면 화면이 그려지기 전에 바탕부터 덮는다 */}
+      <script dangerouslySetInnerHTML={{ __html: INTRO_BOOT }} />
+      <Intro />
       <Backdrop />
       <header className="ed-top">
         <Link href={`${V3_BASE}/calendar`} className="ed-logo" aria-label="홈으로">
