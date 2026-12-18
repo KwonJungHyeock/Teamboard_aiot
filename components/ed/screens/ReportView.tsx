@@ -28,6 +28,10 @@ const shiftMonth = (m: string, d: number) => {
 const iso = (s: string) => s.replace(" ", "T").replace(/\+00(:00)?$/, "Z");
 const kstMd = (s: string) => md(new Date(Date.parse(iso(s)) + 9 * 3600 * 1000).toISOString().slice(0, 10));
 const lineOf = (s: Src) => `- ${s.text}${s.done ? " (완료)" : ""}`;
+/** 재료가 본문에 들어갔는가 — 줄 그대로가 아니라 글만 견준다(띄어쓰기 · 기호 · 「(완료)」 무시).
+ *  AI 초안이 줄 모양을 조금 바꿔도 「쓴 재료」로 센다(2026-12-18, 전엔 0/N 이 되고 같은 줄이 또 붙었다) */
+const norm = (t: string) => t.replace(/\(완료\)/g, "").replace(/[\s\-–·•*_`~,.!?()[\]「」'"]/g, "").toLowerCase();
+const usedIn = (nb: string, s: Src) => { const k = norm(s.text); return k.length > 0 && nb.includes(k); };
 const mdK = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일(${wd(d)})`;
 
 export default function ReportView({ lead, initMonth, initTab, fixed = false }: { lead: boolean; initMonth: string; initTab: "mine" | "team"; fixed?: boolean }) {
@@ -138,7 +142,8 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
   /** 재료 넣기 — `## 카테고리` 아래에 한 줄. 없으면 머리를 만든다 */
   const insert = (items: Src[]) => {
     if (locked) return;
-    const fresh = items.filter((s) => !body.includes(lineOf(s)));
+    const nb = norm(body);
+    const fresh = items.filter((s) => !usedIn(nb, s));
     if (!fresh.length) return;
     let b = body;
     for (const s of fresh) {
@@ -235,7 +240,8 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
     return Array.from(m.entries()).map(([cat, xs]) => ({ cat, color: xs[0].color, xs: xs.sort((a, b) => b.day.localeCompare(a.day)) }))
       .sort((a, b) => b.xs.length - a.xs.length);
   }, [src]);
-  const used = src.filter((s) => body.includes(lineOf(s))).length;
+  const nbody = useMemo(() => norm(body), [body]);
+  const used = src.filter((s) => usedIn(nbody, s)).length;
   const rows = team ?? [];
   const waiting = rows.filter((m) => m.state === "submitted").length;
   const sent = rows.filter((m) => m.state === "submitted" || m.state === "read");
@@ -312,7 +318,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
                   <div className="rep-gh"><i style={{ background: g.color }} /><b>{g.cat}</b><small>{g.xs.length}</small>
                     <button type="button" onClick={() => insert(g.xs)} disabled={locked}>모두 넣기</button></div>
                   {g.xs.map((s) => {
-                    const u = body.includes(lineOf(s));
+                    const u = usedIn(nbody, s);
                     return (
                       <button key={s.key} type="button" className={`rep-it${u ? " u" : ""}`} onClick={() => insert([s])} disabled={locked}
                               style={flash[s.key] ? { animation: `used${flash[s.key] % 2 ? "A" : "B"} .9s ease-out` } : undefined}>

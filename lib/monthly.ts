@@ -151,8 +151,10 @@ export async function facts(actorId: number, period: string) {
     `SELECT w.logged_on::text AS day, w.body, c.name AS cat FROM work_log w LEFT JOIN work_log_category c ON c.id = w.category_id
       WHERE w.owner_actor_id = $1 AND w.is_active AND w.logged_on >= $2::date AND w.logged_on < $3::date
       ORDER BY w.logged_on, w.id LIMIT 300`, [actorId, from, to]);
-  const done = await query<{ title: string }>(
-    `SELECT t.title FROM task t WHERE t.is_active AND ${MINE("t", "$1")} AND t.status = 'done'
+  // 끝낸 업무도 카테고리(영역)를 붙인다 — 화면의 재료 묶음 · 초안의 `## 카테고리` 와 같은 이름(2026-12-18)
+  const done = await query<{ title: string; cat: string | null }>(
+    `SELECT t.title, ar.name AS cat FROM task t LEFT JOIN area ar ON ar.id = t.area_id
+      WHERE t.is_active AND ${MINE("t", "$1")} AND t.status = 'done'
         AND (t.completed_at AT TIME ZONE 'Asia/Seoul')::date >= $2::date
         AND (t.completed_at AT TIME ZONE 'Asia/Seoul')::date < $3::date
       ORDER BY t.completed_at LIMIT 100`, [actorId, from, to]);
@@ -160,15 +162,16 @@ export async function facts(actorId: number, period: string) {
     `SELECT DISTINCT m.title FROM meeting m JOIN meeting_attendee x ON x.meeting_id = m.id AND x.actor_id = $1
       WHERE m.is_active AND (m.started_at AT TIME ZONE 'Asia/Seoul')::date >= $2::date
         AND (m.started_at AT TIME ZONE 'Asia/Seoul')::date < $3::date LIMIT 30`, [actorId, from, to]);
-  return { period, from, to: addDays(to, -1), logs, done: done.map((d) => d.title), meetings: meetings.map((m) => m.title) };
+  return { period, from, to: addDays(to, -1), logs, done: done.map((d) => ({ title: d.title, cat: d.cat ?? "기타" })), meetings: meetings.map((m) => m.title) };
 }
 
 const RULES = (unit: "달" | "주") => `절대 규칙:
 - 주어진 사실(JSON)에 없는 일 · 수치 · 성과 · 평가를 만들지 않는다. 부풀리지 않는다.
 - 개수는 JSON 의 값을 그대로 쓴다. 비슷한 기록은 한 줄로 묶어도 되지만 없는 내용을 더하지 않는다.
-- 한국어, 짧은 문장. 마크다운 제목은 아래 순서로 쓴다(## 로 시작):
-  이번 ${unit} 요약 · 한 일 · 끝낸 업무 · 회의 · 다음 ${unit}에 이어서 할 것
-- 「한 일」은 기록의 카테고리별로 묶는다(카테고리가 없으면 「기타」).
+- 한국어, 짧은 문장. 마크다운 제목(## 로 시작)은 이 순서로 쓴다:
+  ## 요약 → 카테고리마다 ## <카테고리 이름> → ## 회의 → ## 다음 ${unit}에 이어서 할 것
+- 카테고리 제목은 JSON 의 cat 값을 글자 그대로 쓴다(없으면 「기타」). 기록(logs)과 끝낸 업무(done)를 같은 카테고리 아래에 함께 둔다.
+- 카테고리 아래 줄은 「- 」로 시작하고, 끝낸 업무 줄은 제목을 그대로 쓰고 끝에 「 (완료)」를 붙인다.
 - 「다음 ${unit}에 이어서 할 것」은 기록에서 「진행 중 · 다음에 · 이어서」처럼 끝나지 않은 것으로 읽히는 것만. 없으면 「없음」.
 - 해당 사실이 없는 칸은 「없음」 한 줄.`;
 const SYSTEM_MONTH = `당신은 「AI 로봇 플랫폼팀」 팀원 한 사람의 월간 업무 보고 초안을 쓰는 보조입니다. 읽는 사람은 팀장입니다.\n\n${RULES("달")}`;
