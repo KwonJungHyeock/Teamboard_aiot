@@ -62,7 +62,7 @@ function Backup() {
     <section className="ed-sec q q4">
       <h2>전체 내려받기</h2>
       <p className="me-faint" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
-        업무 · 문서 · 회의록 · 팀 보고 · 월간 보고 · 목표 · 고객상담을 CSV 파일로 묶어 zip 하나로 받습니다.
+        업무 · 문서 · 회의록 · 팀 실적 보고 · 월간 보고 · 목표 · 고객상담을 CSV 파일로 묶어 zip 하나로 받습니다.
         내가 화면에서 볼 수 있는 것만 담기고, 업무일지는 내 것만, 고객 연락처와 플랫폼 고객 데이터는 빠집니다.
       </p>
       <div><button type="button" className="ed-btn pri" disabled={busy} onClick={() => void run()}>{busy ? "만드는 중" : "zip 내려받기"}</button></div>

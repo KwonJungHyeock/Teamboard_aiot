@@ -24,16 +24,16 @@ export function ReportsSwitch({ on, waiting = 0 }: { on: "reports" | "members"; 
   const router = useRouter();
   return (
     <div className="ed-seg rep-sw" role="tablist">
-      <button type="button" role="tab" aria-selected={on === "reports"} className={on === "reports" ? "on" : undefined} onClick={() => router.push("/v3/reports")}>팀 보고서</button>
+      <button type="button" role="tab" aria-selected={on === "reports"} className={on === "reports" ? "on" : undefined} onClick={() => router.push("/v3/reports")}>팀 실적 보고</button>
       <button type="button" role="tab" aria-selected={on === "members"} className={on === "members" ? "on" : undefined} onClick={() => router.push("/v3/reports?v=members")}>
-        팀원 월간 보고{waiting > 0 && <small className="tn"> {waiting}</small>}
+        팀원 보고 확인{waiting > 0 && <small className="tn"> {waiting}</small>}
       </button>
     </div>
   );
 }
 
 interface TeamRow { actorId: number; name: string; state: "none" | "writing" | "submitted" | "read" }
-const ST_WORD: Record<TeamRow["state"], string> = { none: "안 씀", writing: "쓰는 중", submitted: "제출", read: "확인함" };
+const ST_WORD: Record<TeamRow["state"], string> = { none: "미작성", writing: "작성 중", submitted: "제출함", read: "읽음" };
 
 export default function TeamReports({ lead = false, members = null }: { lead?: boolean; members?: { month: string; due: string } | null }) {
   const router = useRouter();
@@ -49,7 +49,7 @@ export default function TeamReports({ lead = false, members = null }: { lead?: b
     try {
       const d = await api<{ reports: Row[]; canEdit: boolean }>(`/api/team-reports?kind=${kind}`);
       setRows(d.reports ?? []); setCanEdit(!!d.canEdit);
-    } catch (e) { setRows(null); setErr(e instanceof Error ? e.message : "팀 보고를 불러오지 못했습니다"); }
+    } catch (e) { setRows(null); setErr(e instanceof Error ? e.message : "팀 실적 보고를 불러오지 못했습니다"); }
   }, [kind]);
   useEffect(() => { void load(); }, [load]);
   // 팀원 월간 보고 — 팀장만. 사람마다 한 칸(이름 + 상태 낱말), 누르면 그 사람 보고를 읽고 확인
@@ -73,7 +73,7 @@ export default function TeamReports({ lead = false, members = null }: { lead?: b
   return (
     <div className="ed-page trp">
       <div className="trp-top">
-        <h1 className="ed-h1">팀 보고</h1>
+        <h1 className="ed-h1">팀 실적 보고</h1>
         <Seg value={kind} onChange={setK} options={[{ v: "month", label: "월간" }, { v: "quarter", label: "분기" }, { v: "year", label: "연간" }]} />
       </div>
       {members && team && team.length > 0 && (() => {
@@ -100,7 +100,7 @@ export default function TeamReports({ lead = false, members = null }: { lead?: b
       })()}
       <section className="trp-sheet">
         <div className="trp-sh">
-          <b>{KIND_WORD[kind]} 보고서</b><span className="tn">{rows?.length ?? ""}</span>
+          <b>{KIND_WORD[kind]} 실적 보고</b><span className="tn">{rows?.length ?? ""}</span>
           <span style={{ flex: 1 }} />
           {canEdit && (<>
             {kind === "month" && (
@@ -121,12 +121,12 @@ export default function TeamReports({ lead = false, members = null }: { lead?: b
         </div>
         {err ? <div className="ed-err trp-err">{err} <button type="button" className="ed-btn sm" onClick={() => void load()}>다시 불러오기</button></div>
           : rows === null ? <div className="ed-empty">불러오는 중</div>
-          : rows.length === 0 ? <div className="ed-empty">{`${KIND_WORD[kind]} 보고 없음`}</div> : (
+          : rows.length === 0 ? <div className="ed-empty">{`${KIND_WORD[kind]} 실적 보고 없음`}</div> : (
           <div className="trp-rows" data-user-text>
             {rows.map((r) => (
               <div key={r.id} className="trp-ln">
                 <Link href={`/v3/reports/${r.id}`} className="m">
-                  <span className={`st${r.status === "final" ? " final" : ""}`}><i />{r.status === "final" ? "확정" : "작성중"}</span>
+                  <span className={`st${r.status === "final" ? " final" : ""}`}><i />{r.status === "final" ? "발표본" : "초안"}</span>
                   <b>{r.title}</b>
                   <small>{r.label}</small>
                   <span className="n tn">{r.counts ? `업무 ${r.counts.total} · 완료 ${r.counts.done}` : `상세 ${r.items}건`}</span>

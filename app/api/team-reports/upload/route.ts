@@ -30,7 +30,7 @@ export async function POST(request: Request) {
         const type = String(JSON.parse(clientPayload ?? "{}").type ?? "");
         if (!reportId || !REPORT_TYPES[type]) throw new Error("올릴 수 없는 파일입니다.");
         const r = await queryOne<{ status: string }>(`SELECT status FROM team_report WHERE id = $1 AND is_active`, [reportId]);
-        if (!r || (r.status !== "draft" && REPORT_TYPES[type] !== "pdf")) throw new Error("작성중인 보고에만 올립니다.");
+        if (!r || (r.status !== "draft" && REPORT_TYPES[type] !== "pdf")) throw new Error("초안인 보고에만 올립니다.");
         return { allowedContentTypes: [type], maximumSizeInBytes: maxFor(type), addRandomSuffix: false };
       },
       onUploadCompleted: async () => { /* 줄에 붙이는 건 화면이 올린 뒤 POST …/assets 로 한다 */ },

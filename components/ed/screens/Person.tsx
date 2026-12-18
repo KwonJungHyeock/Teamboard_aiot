@@ -21,7 +21,7 @@ const shift = (at: string, kind: "month" | "quarter", d: number) => {
   return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
 };
 const ROLE: Record<string, string> = { admin: "관리자", lead: "팀장", member: "팀원" };
-const MSTATE = (s: { status: string; readAt: string | null }) => (s.readAt ? "확인함" : s.status === "submitted" ? "제출" : "쓰는 중");
+const MSTATE = (s: { status: string; readAt: string | null }) => (s.readAt ? "읽음" : s.status === "submitted" ? "제출함" : "작성 중");
 
 export default function Person({ personId, meId }: { personId: number; meId: number }) {
   const router = useRouter();

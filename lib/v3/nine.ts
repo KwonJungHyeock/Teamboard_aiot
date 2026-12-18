@@ -46,8 +46,8 @@ export const MENU: MenuItem[] = [
     // 팀장의 「팀원 보고 확인」은 팀 보고 안에 있다(2026-12-17)
     tabs: [
       tab("업무일지", "log"),
-      tab("월간 보고", "report"),
-      tab("팀 보고", "reports"),
+      tab("내 월간 보고", "report"),
+      tab("팀 실적 보고", "reports"),
     ],
   },
   // 문서 — 노션처럼 쓰는 페이지 · 데이터베이스 표(2026-12-15)

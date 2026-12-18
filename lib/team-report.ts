@@ -228,7 +228,7 @@ export async function unfinishedSubs(kind: ReportKind, start: string): Promise<s
   const out: string[] = [];
   for (const sp of subPeriods(kind, start)) {
     const r = await queryOne<{ status: string }>(`SELECT status FROM team_report WHERE is_active AND kind = $1 AND period_start = $2::date`, [sp.kind, sp.start]);
-    if (r?.status !== "final") out.push(`${periodLabel(sp.kind, sp.start)} ${r ? "작성중" : "없음"}`);
+    if (r?.status !== "final") out.push(`${periodLabel(sp.kind, sp.start)} ${r ? "초안" : "없음"}`);
   }
   return out;
 }

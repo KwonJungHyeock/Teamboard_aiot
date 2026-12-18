@@ -242,7 +242,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
   const missing = rows.filter((m) => m.state === "none" || m.state === "writing").length;
   const [y, mo] = month.split("-").map(Number);
   const sel = rows.find((m) => m.actorId === tsel) ?? null;
-  const TAG: Record<TeamRow["state"], [string, string]> = { read: ["확인함", "green"], submitted: ["제출", "accent"], writing: ["쓰는 중", "amber"], none: ["미작성", "none"] };
+  const TAG: Record<TeamRow["state"], [string, string]> = { read: ["읽음", "green"], submitted: ["제출함", "accent"], writing: ["작성 중", "amber"], none: ["미작성", "none"] };
   const subOf = (m: TeamRow) => (m.report?.submittedAt && (m.state === "submitted" || m.state === "read") ? `${kstMd(m.report.submittedAt)} 제출` : m.state === "writing" ? "작성 중" : "아직 없음");
   const unitWord = "월간";
   const perLabel = `${y}년 ${mo}월`;
@@ -256,7 +256,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
     <div className="rep-page">
       <div className="rep-head">
         <div className="l">
-          <h1 className="ed-h1">{tab === "team" ? "팀 보고" : `내 ${unitWord} 보고`}</h1>
+          <h1 className="ed-h1">{tab === "team" ? "팀원 보고 확인" : `내 ${unitWord} 보고`}</h1>
           <div className="log-mon rep-mon">
             <button type="button" onClick={() => move(-1)} aria-label="이전 달">‹</button>
             <span className="tn">{perLabel}</span>
@@ -272,7 +272,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
           <section className="rep-doc">
             <div className="rep-bar">
               <div className="rep-steps">
-                {["쓰는 중", "제출", "확인"].map((label, i) => (
+                {["작성 중", "제출함", "읽음"].map((label, i) => (
                   <div key={label} className="st">
                     <span className={`d${stepIdx > i ? " ok" : stepIdx === i ? " cur" : ""}`}>{stepIdx > i ? "✓" : i + 1}</span>
                     <span className={`l${stepIdx === i ? " cur" : ""}`}>{label}</span>
@@ -330,7 +330,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
       ) : (
         <div className="rep-tw">
           <div className="rep-tbar">
-            <span className="cnt tn">제출 {sent.length} · 쓰는 중 {rows.filter((m) => m.state === "writing").length} · 미작성 {rows.filter((m) => m.state === "none").length}</span>
+            <span className="cnt tn">제출함 {sent.length} · 작성 중 {rows.filter((m) => m.state === "writing").length} · 미작성 {rows.filter((m) => m.state === "none").length}</span>
             {due && (
               <label className="rep-dl">마감
                 <select className="ed-input" value={due.day} onChange={(e) => void setDueDay(Number(e.target.value))} aria-label="월간 보고 마감일">
@@ -375,10 +375,10 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
                     {sel.state === "submitted" && sel.report && (
                       <div className="rep-ack">
                         <input className="ed-input" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="한 줄 코멘트" aria-label="코멘트" maxLength={500} />
-                        <button type="button" className="ed-btn pri" onClick={() => void ack(sel.report!)}>확인</button>
+                        <button type="button" className="ed-btn pri" onClick={() => void ack(sel.report!)}>읽음 표시</button>
                       </div>
                     )}
-                    {sel.state === "read" && <span className="rep-ok">확인함 ✓</span>}
+                    {sel.state === "read" && <span className="rep-ok">읽음 ✓</span>}
                   </div>
                   <div className={`rep-txt${sel.report?.body ? "" : " none"}`}>
                     {sel.state === "submitted" || sel.state === "read" ? sel.report?.body : sel.state === "writing" ? "아직 내지 않았어요" : "아직 작성하지 않았어요"}

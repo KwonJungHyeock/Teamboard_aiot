@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     const type = (request.headers.get("content-type") ?? "").split(";")[0].trim();
     if (!REPORT_TYPES[type]) return NextResponse.json({ error: "올릴 수 없는 파일입니다." }, { status: 400 });
     const r = await queryOne<{ status: string }>(`SELECT status FROM team_report WHERE id = $1 AND is_active`, [reportId]);
-    if (!r || (r.status !== "draft" && REPORT_TYPES[type] !== "pdf")) return NextResponse.json({ error: "작성중인 보고에만 올립니다." }, { status: 409 });
+    if (!r || (r.status !== "draft" && REPORT_TYPES[type] !== "pdf")) return NextResponse.json({ error: "초안인 보고에만 올립니다." }, { status: 409 });
     const body = Buffer.from(await request.arrayBuffer());
     if (body.byteLength > maxFor(type)) return NextResponse.json({ error: `파일이 큽니다(최대 ${maxFor(type) / 1048576}MB).` }, { status: 413 });
     const path = newReportPath(reportId, u.searchParams.get("name") ?? "file");

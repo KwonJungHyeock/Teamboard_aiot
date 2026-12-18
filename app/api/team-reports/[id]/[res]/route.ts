@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: { params: { id: string;
   try {
     const s = requireSession();
     if (params.res === "members") {
-      if (!isLeadUser(s)) return NextResponse.json({ error: "팀원 월간 보고는 팀장만 봅니다." }, { status: 403 });
+      if (!isLeadUser(s)) return NextResponse.json({ error: "팀원 보고 확인은 팀장만 합니다." }, { status: 403 });
       const r = await getReportRow(Number(params.id) || 0);
       if (!r) return NextResponse.json({ error: "보고를 찾을 수 없습니다." }, { status: 404 });
       return NextResponse.json({ reports: await memberMonthly(r.kind, r.period_start) });

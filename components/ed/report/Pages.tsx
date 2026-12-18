@@ -135,7 +135,7 @@ export function buildPages(d: ReportData, mode: Mode, posters?: Record<number, s
       </div>
       {a.trend.length > 0 && (
         <div className="rp-trend">
-          {a.trend.map((t) => <div key={t.start}><span>{t.label}</span><b>{t.counts.total}</b><em>완료 {t.counts.done} · {t.status === "final" ? "확정" : t.status === "draft" ? "작성중" : "보고 없음"}</em></div>)}
+          {a.trend.map((t) => <div key={t.start}><span>{t.label}</span><b>{t.counts.total}</b><em>완료 {t.counts.done} · {t.status === "final" ? "발표본" : t.status === "draft" ? "초안" : "보고 없음"}</em></div>)}
         </div>
       )}
     </Page>

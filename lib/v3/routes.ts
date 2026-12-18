@@ -58,7 +58,7 @@ export const ROUTE_PAIRS: RoutePair[] = [
   // 2026-10 설정 — 막음 표의 설정 줄을 지우고 새 화면으로 잇는다
   { old: "/settings", v3: `${V3_BASE}/settings`, what: "설정 (옛 설정)" },
   // 2026-12 점검 — 옛 보고 북마크가 「아직 열지 않음」으로 갔다. 팀 보고 화면이 이미 있다
-  { old: "/reports", v3: `${V3_BASE}/reports`, what: "팀 보고 (옛 보고)" },
+  { old: "/reports", v3: `${V3_BASE}/reports`, what: "팀 실적 보고 (옛 보고)" },
   // 「새 업무」에는 짝이 되는 **옛 경로가 없다** — 옛 화면에서 등록은 모달이라
   // 주소가 없다. 짝표에 안 적는다: 없는 경로를 적으면 아무도 안 지나가는 규칙이 된다.
 ];

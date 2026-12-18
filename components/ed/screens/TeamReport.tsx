@@ -84,23 +84,23 @@ export default function TeamReport({ id }: { id: number }) {
     try {
       const path = await uploadReportFile(d.report.id, b, pdfName(d));
       await api(`/api/team-reports/${id}`, { method: "PATCH", body: { pdfPath: path } });
-      showToast("확정 PDF 를 보관했습니다");
+      showToast("발표본 PDF 를 보관했습니다");
     } catch (e) { showToast(e instanceof Error ? `PDF 보관 실패 — ${e.message}` : "PDF 보관 실패"); }
     finally { setBusy(""); await load(); }
   };
   const finalize = async () => {
     if (!d) return;
     const warn = d.warnings.length ? `\n\n하위 보고: ${d.warnings.join(" · ")}` : "";
-    if (!window.confirm(`「${d.report.title}」를 확정할까요?\n지금의 숫자를 굳히고 PDF 를 만들어 보관합니다.${warn}`)) return;
+    if (!window.confirm(`「${d.report.title}」를 발표본으로 확정할까요?\n지금의 숫자를 굳히고 PDF 를 만들어 보관합니다.${warn}`)) return;
     if (!(await call(`/api/team-reports/${id}`, "PATCH", { status: "final" }))) return;
     setEdit(false);
     await new Promise((r) => setTimeout(r, 200));
     await archivePdf();
   };
-  const reopen = async () => { if (window.confirm("확정을 해제할까요? 굳힌 숫자와 보관한 PDF 가 비워지고 다시 작성중이 됩니다.")) await call(`/api/team-reports/${id}`, "PATCH", { status: "draft" }); };
+  const reopen = async () => { if (window.confirm("초안으로 되돌릴까요? 굳힌 숫자와 보관한 PDF 가 비워집니다.")) await call(`/api/team-reports/${id}`, "PATCH", { status: "draft" }); };
   const remove = async () => { if (window.confirm("이 보고를 지울까요?")) { if (await call(`/api/team-reports/${id}`, "DELETE")) router.push("/v3/reports"); } };
 
-  if (err) return <div className="ed-page"><div className="ed-err">{err}</div><Link href="/v3/reports">팀 보고 목록</Link></div>;
+  if (err) return <div className="ed-page"><div className="ed-err">{err}</div><Link href="/v3/reports">팀 실적 보고 목록</Link></div>;
   if (!d) return <div className="ed-page"><div className="ed-empty">불러오는 중</div></div>;
   const r = d.report;
   const item = d.items.find((i) => i.id === sel) ?? null;
@@ -108,21 +108,21 @@ export default function TeamReport({ id }: { id: number }) {
   return (
     <div className="ed-page trp">
       <div className="trp-top">
-        <Link href="/v3/reports" className="ed-crumb">팀 보고 /</Link>
+        <Link href="/v3/reports" className="ed-crumb">팀 실적 보고 /</Link>
         <h1 className="ed-h1">{r.title}</h1>
-        <span className={`trp-st${r.status === "final" ? " final" : ""}`}>{r.status === "final" ? `확정 · ${r.finalizedBy ?? ""}` : "작성중"}</span>
+        <span className={`trp-st${r.status === "final" ? " final" : ""}`}>{r.status === "final" ? `발표본 · ${r.finalizedBy ?? ""}` : "초안"}</span>
         <button type="button" className="ed-btn pri" onClick={() => setShow(0)}>발표</button>
         <button type="button" className="ed-btn" disabled={!!busy} onClick={() => void downloadPdf()}>{busy || "PDF 내보내기"}</button>
-        {r.pdfPath && <a className="ed-btn" href={fileUrl(r.pdfPath)} download={pdfName(d)}>확정 PDF</a>}
+        {r.pdfPath && <a className="ed-btn" href={fileUrl(r.pdfPath)} download={pdfName(d)}>발표본 PDF</a>}
         {d.isLead && r.status === "final" && !r.pdfPath && <button type="button" className="ed-btn" disabled={!!busy} onClick={() => void archivePdf()}>PDF 보관 다시</button>}
         {d.canEdit && <button type="button" className={`ed-btn${edit ? " pri" : ""}`} onClick={() => setEdit(!edit)}>{edit ? "편집 닫기" : "편집"}</button>}
         {/* 확정은 작성중일 때만 · 하위 보고가 덜 확정됐으면 꺼 둔다(누르면 늘 409 였다, 2026-12-18) */}
         {d.canEdit && r.status !== "final" && <button type="button" className="ed-btn" disabled={!!busy || d.warnings.length > 0}
-          title={d.warnings.length ? "하위 보고가 모두 확정된 뒤에 확정할 수 있습니다" : undefined} onClick={() => void finalize()}>확정</button>}
-        {d.isLead && r.status === "final" && <button type="button" className="ed-btn gh" onClick={() => void reopen()}>확정 해제</button>}
+          title={d.warnings.length ? "하위 보고가 모두 발표본이 된 뒤에 확정할 수 있습니다" : undefined} onClick={() => void finalize()}>발표본 확정</button>}
+        {d.isLead && r.status === "final" && <button type="button" className="ed-btn gh" onClick={() => void reopen()}>초안으로</button>}
         {d.canEdit && <button type="button" className="ed-btn gh red" onClick={() => void remove()}>지우기</button>}
       </div>
-      {d.warnings.length > 0 && <div className="trp-warn">하위 보고가 확정되지 않았습니다 — {d.warnings.join(" · ")}. 작성은 되지만 확정은 모두 확정된 뒤에 됩니다.</div>}
+      {d.warnings.length > 0 && <div className="trp-warn">하위 보고가 아직 초안입니다 — {d.warnings.join(" · ")}. 모두 발표본이 되면 확정할 수 있습니다.</div>}
       <div className={`trp-body${edit ? " edit" : ""}`}>
         <div className="trp-pages">
           {pages.map((p) => (
@@ -164,7 +164,7 @@ function Editor({ d, tab, setTab, item, setSel, row, drop, add, call, toast }: {
   add: (res: string, b: Record<string, unknown>) => Promise<boolean>; call: (u: string, m: string, b?: unknown) => Promise<boolean>; toast: (s: string) => void;
 }) {
   const r = d.report;
-  const TABS: [Tab, string][] = [["setup", "구성"], ["pick", "업무 넣기"], ["items", "항목"], ["requests", "결정·요청"], ...(r.kind !== "month" ? [["issues", "이슈"] as [Tab, string]] : []), ["plans", "계획"], ["members", "팀원 월간 보고"], ["tidy", `정리 필요 ${d.agg.tidy.length}`]];
+  const TABS: [Tab, string][] = [["setup", "구성"], ["pick", "업무 넣기"], ["items", "항목"], ["requests", "결정·요청"], ...(r.kind !== "month" ? [["issues", "이슈"] as [Tab, string]] : []), ["plans", "계획"], ["members", "팀원 보고 확인"], ["tidy", `정리 필요 ${d.agg.tidy.length}`]];
   return (
     <aside className="trp-side">
       <div className="ed-chips">{TABS.map(([k, l]) => <button key={k} type="button" className={`ed-chip${tab === k ? " on" : ""}`} onClick={() => setTab(k)}>{l}</button>)}</div>
@@ -424,10 +424,10 @@ function Members({ d, add, call }: { d: ReportData; add: (r: string, b: Record<s
   return (
     <>
       <p className="trp-hint">팀원이 낸 개인 월간 보고입니다. 줄 옆 버튼으로 계획 · 결정/요청 · 핵심 멘트에 넣습니다.</p>
-      {!list.length && <p className="trp-hint">이 기간에 낸 팀원 월간 보고가 없습니다.</p>}
+      {!list.length && <p className="trp-hint">이 기간에 팀원이 낸 보고가 없습니다.</p>}
       {list.map((m) => (
         <div key={m.id} className="trp-asset trp-mem">
-          <div className="trp-row"><b style={{ flex: 1 }}>{m.name}</b><small>{Number(m.month.slice(5))}월{m.read ? " · 확인함" : ""}</small></div>
+          <div className="trp-row"><b style={{ flex: 1 }}>{m.name}</b><small>{Number(m.month.slice(5))}월{m.read ? " · 읽음" : ""}</small></div>
           {m.body.split("\n").map((raw, i) => {
             const l = raw.trim();
             if (!l || /^#\s/.test(l)) return null;
