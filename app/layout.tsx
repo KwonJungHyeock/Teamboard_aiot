@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import "./ed.css";
-import "./ed-intro.css"; // 시작 인트로   // 디자인 v1.0 — 토큰 · 공통 프레임 · 공통 부품 (2026-10 리디자인)
+import "./ed.css"; // 디자인 v1.0 — 토큰 · 공통 프레임 · 공통 부품 (2026-10 리디자인)
+import "./ed-intro.css"; // 시작 인트로
+import "./ed-skin.css"; // 남색 · 노랑 스킨 (시안: 홈 일정)
 import { APP_NAME, ORG_NAME, TEAM_NAME } from "@/lib/brand";
 
 // Pretendard Variable — self-host woff2 (CDN 런타임 의존 제거, 오프라인·CLS 0).

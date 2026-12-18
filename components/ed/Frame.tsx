@@ -230,6 +230,9 @@ const splitWho = (t: Tick) => {
   return { name, rest };
 };
 
+// 남색 · 노랑 스킨(시작 인트로와 같은 결) — 시안 단계라 홈 일정에만. 넓힐 때는 이 조건만 바꾼다.
+const skinOn = (p: string) => p === V3_BASE || p.startsWith(`${V3_BASE}/calendar`);
+
 const LIVE_FOLD = "ed-live-folded";
 /** LIVE 티커 — 최신 활동 1줄. 20초마다 묻고, 바뀌면 tickIn. 누르면 최근 활동 창 */
 function LiveTicker({ onOpen }: { onOpen: () => void }) {
@@ -556,7 +559,7 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
   useEffect(() => { if (!/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setKbd("Ctrl K"); }, []);
 
   return (
-    <div className={`ed-app${scroll ? " scroll" : ""}`}>
+    <div className={`ed-app${scroll ? " scroll" : ""}${skinOn(path) ? " sk" : ""}`}>
       {/* 시작 인트로 — 그날 처음이면 화면이 그려지기 전에 바탕부터 덮는다 */}
       <script dangerouslySetInnerHTML={{ __html: INTRO_BOOT }} />
       <Intro />

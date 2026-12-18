@@ -1,0 +1,93 @@
+/*
+ * 남색 · 노랑 스킨 — 시작 인트로(ed-intro.css)와 같은 결. 2026-12-18 시안: 홈 일정(.ed-app.sk, Frame 의 skinOn)부터.
+ * 규칙: 바탕은 짙은 남색 띠 하나, 노랑은 「지금 할 것」 두 점만(+ 업무 · 오늘). 글자색으로 노랑을 쓰지 않는다(흰 바탕 대비 부족).
+ * 넓힐 때는 Frame 의 skinOn 조건만 바꾸고, 화면별 머리 색은 아래 「띠 위 글자」 묶음에 그 화면 머리 선택자를 더한다.
+ */
+.ed-app.sk {
+  --sk-navy: #0e2a40; --sk-deep: #071827; --sk-sea: #1f4d69; --sk-y: #ffc72c; --sk-y2: #f0ac10;
+  --sk-on: rgba(232, 240, 247, .78); --sk-dim: rgba(220, 232, 242, .5); --sk-glass: rgba(255, 255, 255, .07); --sk-ring: inset 0 0 0 1px rgba(255, 255, 255, .1);
+  --accent: #1d5d8c; --violet: #2a6a96; --teal: #2c8a8a;
+  --blobA: rgba(31, 77, 105, .10); --blobB: rgba(255, 199, 44, .07);
+  --sk-sheet: #fff;
+  --sk-drop: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 16px 32px -18px rgba(7, 24, 39, .35), 0 46px 80px -44px rgba(7, 24, 39, .6);
+}
+[data-theme=dark] .ed-app.sk { --accent: #6fb4e6; --violet: #7fb6dc; --teal: #6cc4c4; --sk-sheet: var(--surface);
+  --sk-drop: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 46px 80px -40px rgba(0, 0, 0, .85); }
+
+/* 남색 띠 — 머리부터 달력 윗부분까지. 오른쪽 가운데에 인트로의 비행기 · 로켓 그림자를 작게 */
+.ed-app.sk::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 300px; z-index: 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 420'%3E%3Cdefs%3E%3Cfilter id='b' x='-50%25' y='-50%25' width='200%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3C/defs%3E%3Cg filter='url%28%23b%29' opacity='.62'%3E%3Cg transform='translate%28139 150%29 rotate%2858 72 130%29 scale%281.43%29'%3E%3Cpath fill='%23020c15' d='M50 0C71 26 79 62 79 110V160H21V110C21 62 29 26 50 0Z M21 118L0 178L21 166Z M79 118L100 178L79 166Z M35 160H65L59 182H41Z'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate%28126 109%29 scale%28.7%29'%3E%3Cpath fill='%23ffc72c' d='M232 8L8 74L98 88Z'/%3E%3Cpath fill='%23c98a05' d='M98 88L86 146L124 96Z'/%3E%3Cpath fill='%23f0ac10' d='M232 8L86 146L124 96Z'/%3E%3Cpath fill='%23ffd451' d='M232 8L124 96L196 104Q204 104 206 96Z'/%3E%3C/g%3E%3C/svg%3E") no-repeat 63% 60px / 190px auto,
+    radial-gradient(120% 160% at 85% 0%, #1f4d69 0%, #0e2a40 48%, #071827 100%); }
+@media (max-width: 1180px) { .ed-app.sk::after { background-size: 0 0, auto; } }
+[data-theme=dark] .ed-app.sk::after { box-shadow: 0 1px 0 rgba(255, 255, 255, .05); }
+
+/* ── 머리(로고 · 메뉴 · 오른쪽 단추) ── */
+.ed-app.sk .ed-logo { color: #fff; }
+.ed-app.sk .ed-logo .lt { display: none; } .ed-app.sk .ed-logo .dk { display: block; }
+.ed-app.sk .ed-logo b span:last-child { color: var(--sk-dim); }
+.ed-app.sk .ed-nav { background: var(--sk-glass); box-shadow: var(--sk-ring); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ed-app.sk .ed-nav a { color: var(--sk-on); }
+.ed-app.sk .ed-nav a:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.ed-app.sk .ed-nav a.on { background: #fff; color: var(--sk-navy); box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .6); }
+.ed-app.sk .ed-top .ed-pill, .ed-app.sk .ed-acct > summary { background: var(--sk-glass); box-shadow: var(--sk-ring); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--sk-on); }
+.ed-app.sk .ed-top .ed-pill:hover { color: #fff; background: rgba(255, 255, 255, .11); }
+.ed-app.sk .ed-acct > summary .nm { color: #fff; }
+.ed-app.sk .ed-acct > summary .cv, .ed-app.sk .ed-find kbd { color: var(--sk-dim); }
+.ed-app.sk .ed-find kbd { background: rgba(255, 255, 255, .08); }
+.ed-app.sk .ed-bell .nd, .ed-app.sk .ed-bell .ed-cnt, .ed-app.sk .ed-av .nd { box-shadow: 0 0 0 2px var(--sk-navy); }
+.ed-app.sk .ed-bell .nd { background: var(--sk-y); }
+/* 노랑 한 점 ① — 새 업무 */
+.ed-app.sk .ed-top .ed-add { background: var(--sk-y); color: var(--sk-navy); box-shadow: 0 10px 22px -10px rgba(255, 199, 44, .75); }
+.ed-app.sk .ed-top .ed-add:hover { background: #ffd451; color: var(--sk-navy); opacity: 1; }
+
+/* ── 띠 위 글자 — 하위 탭 · 제목 · 달 옮기기 · 거르기 ── */
+.ed-app.sk .ed-sub { background: rgba(0, 0, 0, .2); box-shadow: var(--sk-ring); }
+.ed-app.sk .ed-sub a { color: var(--sk-on); }
+.ed-app.sk .ed-sub a:hover { color: #fff; }
+.ed-app.sk .ed-sub a.on { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
+.ed-app.sk .cal-head .ed-h1 { color: #fff; }
+.ed-app.sk .cal-mv, .ed-app.sk .cal-vw { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk .cal-mv button, .ed-app.sk .cal-vw button { color: var(--sk-on); }
+.ed-app.sk .cal-mv button:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.ed-app.sk .cal-mv span { color: #fff; }
+.ed-app.sk .cal-vw button.on { background: #fff; color: var(--sk-navy); box-shadow: none; }
+.ed-app.sk .cal-today { background: var(--sk-glass); box-shadow: var(--sk-ring); color: #fff; }
+.ed-app.sk .cal-today:hover { background: rgba(255, 255, 255, .12); }
+.ed-app.sk .cal-head .ed-btn.pri { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .cal-who .lb { color: var(--sk-dim); }
+.ed-app.sk .cal-wc { background: rgba(255, 255, 255, .06); color: var(--sk-on); }
+.ed-app.sk .cal-wc:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+.ed-app.sk .cal-wc.on { background: rgba(255, 255, 255, .15); color: #fff; box-shadow: inset 0 0 0 1.5px var(--pc, #fff); }
+.ed-app.sk .cal-wc.all.on { background: #fff; color: var(--sk-navy); box-shadow: none; }
+
+/* ── 종이 두 장 — 달력 · 날짜 패널. 띠 위에 떠 있는 깊은 그림자 ── */
+.ed-app.sk .cal-sec, .ed-app.sk .cal-day { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; }
+.ed-app.sk .cal-sec { padding: 10px 14px 12px; }
+
+/* 달 칸 — 칸 상자 대신 주마다 가는 선 한 줄. 주말은 숫자 색만 */
+.ed-app.sk .cal-grid { gap: 0; }
+.ed-app.sk .cal-wh { gap: 0; padding: 6px 0 10px; }
+.ed-app.sk .cal-wh span { font-size: 12px; letter-spacing: .04em; }
+.ed-app.sk .cal-c { border-radius: 0; box-shadow: inset 0 1px 0 color-mix(in oklch, var(--ink) 8%, transparent); }
+.ed-app.sk .cal-c.wkend { background: transparent; }
+.ed-app.sk .cal-c:hover { background: color-mix(in oklch, var(--sk-sea) 5%, transparent); }
+.ed-app.sk .cal-c.run { background: color-mix(in oklch, var(--sk-sea) 4%, transparent); }
+.ed-app.sk .cal-c.sel { background: color-mix(in oklch, var(--sk-sea) 10%, transparent); }
+.ed-app.sk .cal-c.rng, .ed-app.sk .cal-c.drop { background: color-mix(in oklch, var(--sk-sea) 13%, transparent); }
+/* 노랑 한 점 ② — 오늘 */
+.ed-app.sk .cal-c.today { background: color-mix(in oklch, var(--sk-y) 13%, transparent); }
+.ed-app.sk .cal-c.sel.today { background: color-mix(in oklch, var(--sk-y) 22%, transparent); }
+.ed-app.sk .cal-n.today { background: var(--sk-y); color: var(--sk-navy); box-shadow: 0 6px 14px -5px rgba(240, 172, 16, .85); }
+.ed-app.sk .cal-add { border-radius: 99px; }
+.ed-app.sk .cal-add:hover { background: var(--sk-navy); color: #fff; }
+
+/* 업무 막대 · 주 보기 카드 — 왼쪽 색 띠 대신 앞에 담당자 색 점 하나 */
+.ed-app.sk .cal-ev.tk { box-shadow: none; padding-left: 7px; }
+.ed-app.sk .cal-ev.tk::before { content: ""; flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--pc); }
+.ed-app.sk .cal-ev.tk:focus-visible { box-shadow: inset 0 0 0 1.5px var(--pc); }
+.ed-app.sk .cal-card, .ed-app.sk .cal-card.con { box-shadow: var(--elev1); }
+
+/* 날짜 패널 — 노랑은 쓰지 않고 남색 한 톤 */
+.ed-app.sk .cal-dh .tt { color: var(--sk-navy); }
+[data-theme=dark] .ed-app.sk .cal-dh .tt { color: var(--ink); }
+.ed-app.sk .cal-in { background: color-mix(in oklch, var(--sk-sea) 6%, var(--panel2)); }
