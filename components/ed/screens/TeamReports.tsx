@@ -32,7 +32,10 @@ export function ReportsSwitch({ on, waiting = 0 }: { on: "reports" | "members"; 
   );
 }
 
-export default function TeamReports({ lead = false }: { lead?: boolean }) {
+interface TeamRow { actorId: number; name: string; state: "none" | "writing" | "submitted" | "read" }
+const ST_WORD: Record<TeamRow["state"], string> = { none: "안 씀", writing: "쓰는 중", submitted: "제출", read: "확인함" };
+
+export default function TeamReports({ lead = false, members = null }: { lead?: boolean; members?: { month: string; due: string } | null }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>("month");
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -49,6 +52,12 @@ export default function TeamReports({ lead = false }: { lead?: boolean }) {
     } catch (e) { setRows(null); setErr(e instanceof Error ? e.message : "팀 보고를 불러오지 못했습니다"); }
   }, [kind]);
   useEffect(() => { void load(); }, [load]);
+  // 팀원 월간 보고 — 팀장만. 사람마다 한 칸(이름 + 상태 낱말), 누르면 그 사람 보고를 읽고 확인
+  const [team, setTeam] = useState<TeamRow[] | null>(null);
+  useEffect(() => {
+    if (!members) return;
+    void api<{ team: TeamRow[] }>(`/api/ed/report/team?m=${members.month}`).then((d) => setTeam(d.team)).catch(() => setTeam([]));
+  }, [members]);
 
   const years = Array.from({ length: 3 }, (_, i) => String(Number(today.slice(0, 4)) - 1 + i));
   const create = async () => {
@@ -65,44 +74,69 @@ export default function TeamReports({ lead = false }: { lead?: boolean }) {
     <div className="ed-page trp">
       <div className="trp-top">
         <h1 className="ed-h1">팀 보고</h1>
-        {lead && <ReportsSwitch on="reports" />}
         <Seg value={kind} onChange={setK} options={[{ v: "month", label: "월간" }, { v: "quarter", label: "분기" }, { v: "year", label: "연간" }]} />
       </div>
-      {canEdit && (
-        <div className="trp-new">
-          {/* 브라우저 달 고르개는 영어(「December 2026」)로 나와서 ‹ 2026년 12월 › 로 바꿨다(2026-12-17) */}
-          {kind === "month" && (
-            <div className="log-mon rep-mon">
-              <button type="button" onClick={() => setPick(shiftMon(pick, -1))} aria-label="이전 달">‹</button>
-              <span className="tn">{pick.slice(0, 4)}년 {Number(pick.slice(5, 7))}월</span>
-              <button type="button" onClick={() => setPick(shiftMon(pick, 1))} aria-label="다음 달">›</button>
+      {members && team && team.length > 0 && (() => {
+        const mo = Number(members.month.slice(5, 7));
+        const left = Math.round((Date.parse(`${members.due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
+        const wait = team.filter((p) => p.state === "submitted").length;
+        return (
+          <div className="trp-mem">
+            <Link href={`/v3/reports?v=members&m=${members.month}`} className="h">
+              <b>{mo}월 팀원 보고</b>
+              <span className="tn">{team.filter((p) => p.state === "submitted" || p.state === "read").length}/{team.length}</span>
+              <small>마감 {Number(members.due.slice(5, 7))}.{Number(members.due.slice(8))}{left >= 0 ? ` · D-${left}` : " · 지남"}</small>
+            </Link>
+            <div className="ppl">
+              {team.map((p) => (
+                <Link key={p.actorId} href={`/v3/reports?v=members&m=${members.month}`} className={`p ${p.state}`} title={`${p.name} · ${ST_WORD[p.state]}`}>
+                  <i />{p.name}<em>{ST_WORD[p.state]}</em>
+                </Link>
+              ))}
             </div>
-          )}
-          {kind === "quarter" && (
-            <select className="ed-input" value={pick} onChange={(e) => setPick(e.target.value)} style={{ width: 170 }}>
-              {years.flatMap((y) => [1, 2, 3, 4].map((q) => <option key={`${y}-${q}`} value={`${y}-Q${q}`}>{y}년 {q}분기</option>))}
-            </select>
-          )}
-          {kind === "year" && <select className="ed-input" value={pick} onChange={(e) => setPick(e.target.value)} style={{ width: 170 }}>{years.map((y) => <option key={y} value={y}>{y}년</option>)}</select>}
-          <button type="button" className="ed-btn pri" onClick={() => void create()}>보고 만들기</button>
+            {wait > 0 && <Link href={`/v3/reports?v=members&m=${members.month}`} className="go">확인 {wait}건</Link>}
+          </div>
+        );
+      })()}
+      <section className="trp-sheet">
+        <div className="trp-sh">
+          <b>{KIND_WORD[kind]} 보고서</b><span className="tn">{rows?.length ?? ""}</span>
+          <span style={{ flex: 1 }} />
+          {canEdit && (<>
+            {kind === "month" && (
+              <div className="log-mon rep-mon">
+                <button type="button" onClick={() => setPick(shiftMon(pick, -1))} aria-label="이전 달">‹</button>
+                <span className="tn">{pick.slice(0, 4)}년 {Number(pick.slice(5, 7))}월</span>
+                <button type="button" onClick={() => setPick(shiftMon(pick, 1))} aria-label="다음 달">›</button>
+              </div>
+            )}
+            {kind === "quarter" && (
+              <select className="ed-input" value={pick} onChange={(e) => setPick(e.target.value)} style={{ width: 150 }}>
+                {years.flatMap((y) => [1, 2, 3, 4].map((q) => <option key={`${y}-${q}`} value={`${y}-Q${q}`}>{y}년 {q}분기</option>))}
+              </select>
+            )}
+            {kind === "year" && <select className="ed-input" value={pick} onChange={(e) => setPick(e.target.value)} style={{ width: 120 }}>{years.map((y) => <option key={y} value={y}>{y}년</option>)}</select>}
+            <button type="button" className="ed-btn pri sm" onClick={() => void create()}>만들기</button>
+          </>)}
         </div>
-      )}
-      {err ? <div className="ed-err trp-err">{err} <button type="button" className="ed-btn sm" onClick={() => void load()}>다시 불러오기</button></div>
-        : rows === null ? <div className="ed-empty">불러오는 중</div>
-        : rows.length === 0 ? <div className="ed-empty">{`${KIND_WORD[kind]} 보고 없음`}</div> : (
-        <div className="trp-cards">
-          {rows.map((r) => (
-            <div key={r.id} className="trp-card">
-              <Link href={`/v3/reports/${r.id}`} style={{ color: "inherit", textDecoration: "none", display: "flex", flexDirection: "column", gap: 8 }}>
-                <div className="trp-row"><span className={`trp-st${r.status === "final" ? " final" : ""}`}>{r.status === "final" ? "확정" : "작성중"}</span><small>{r.label}</small></div>
-                <b>{r.title}</b>
-                <div className="n">{r.counts && <><span>업무 {r.counts.total}</span><span>완료 {r.counts.done}</span></>}<span>상세 {r.items}건</span></div>
-              </Link>
-              {r.pdf && <a className="ed-btn sm" style={{ alignSelf: "flex-start" }} href={`/api/team-reports/${r.id}/pdf`}>PDF 받기</a>}
-            </div>
-          ))}
-        </div>
-      )}
+        {err ? <div className="ed-err trp-err">{err} <button type="button" className="ed-btn sm" onClick={() => void load()}>다시 불러오기</button></div>
+          : rows === null ? <div className="ed-empty">불러오는 중</div>
+          : rows.length === 0 ? <div className="ed-empty">{`${KIND_WORD[kind]} 보고 없음`}</div> : (
+          <div className="trp-rows" data-user-text>
+            {rows.map((r) => (
+              <div key={r.id} className="trp-ln">
+                <Link href={`/v3/reports/${r.id}`} className="m">
+                  <span className={`st${r.status === "final" ? " final" : ""}`}><i />{r.status === "final" ? "확정" : "작성중"}</span>
+                  <b>{r.title}</b>
+                  <small>{r.label}</small>
+                  <span className="n tn">{r.counts ? `업무 ${r.counts.total} · 완료 ${r.counts.done}` : `상세 ${r.items}건`}</span>
+                </Link>
+                {r.pdf ? <a className="pdf" href={`/api/team-reports/${r.id}/pdf`}>PDF</a> : <span className="pdf" />}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
       {toast}
     </div>
   );

@@ -281,3 +281,41 @@
 .rl-empty { padding: 10px 8px 14px; font-size: 13px; color: var(--faint); line-height: 1.5; }
 
 .rl-row button.go { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
+
+/* ── 2026-12-18 한 장 배치 — 안건 | 회의록 | 결정 · 할 일. 채팅은 오른쪽 단추, 자료 · 영상은 가운데 단추 ─────── */
+.rm-main { grid-template-columns: 232px minmax(0,1fr) 340px; }
+.rm-ag { min-height: 0; overflow: auto; padding: 10px; border-radius: 22px; background: var(--surface); box-shadow: var(--elev1); scrollbar-width: thin; animation: qIn .55s var(--ease) backwards; }
+.rm-ag .rm-ps .h { padding: 6px 8px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.rm-ag .rm-it { border-radius: 10px; }
+.rm-ag-in { display: none; }
+@media (max-width: 1180px) {
+  .rm-main { grid-template-columns: minmax(0,1fr) 320px; }
+  .rm-ag { display: none; }
+  .rm-ag-in { display: block; }
+}
+@media (max-width: 979px) { .rm-main { grid-template-columns: minmax(0,1fr); } }
+/* 회의록일 때 무대는 밝은 종이 한 장 — 상자 안 상자 없이 */
+.rm-stage.lite { background: var(--surface); box-shadow: var(--elev1); }
+.rm-stage.lite .rm-glow, .rm-stage.lite .rm-dots { display: none; }
+.rm-stage.lite .rm-sseg { background: var(--panel2); }
+.rm-stage.lite .rm-sseg button { color: var(--sub); }
+.rm-stage.lite .rm-sseg button:hover { color: var(--ink); }
+.rm-stage.lite .rm-sseg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--elev1); }
+.rm-stage.lite .rm-cur { color: var(--faint); }
+.rm-stage.lite .rm-dh { color: var(--ink); }
+.rm-stage.lite .rm-dh .w { color: var(--faint); }
+.rm-stage.lite .rm-dh .b { background: transparent; color: var(--sub); }
+.rm-stage.lite .rm-dh .b:hover { background: var(--panel2); color: var(--ink); }
+.rm-stage.lite .rm-nseg { background: transparent; padding: 0; gap: 4px; }
+.rm-stage.lite .rm-nseg button { color: var(--faint); padding: 4px 8px; }
+.rm-stage.lite .rm-nseg button.on { background: var(--panel2); color: var(--ink); border-radius: 8px; }
+.rm-stage.lite .rm-paper { background: transparent; box-shadow: none; border-radius: 0; border-top: 1px solid var(--line); margin: 0 -16px; }
+.rm-stage.lite .rm-paper textarea { color: var(--ink); padding: 18px 22px; font-size: 15px; }
+.rm-stage.lite .rm-paper textarea::placeholder { color: var(--faint); }
+/* 오른쪽 머리 — 제목 + 채팅 단추(탭 대신) */
+.rm-ph { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 16px 16px 10px; border-bottom: 1px solid var(--line); }
+.rm-ph > b { font-size: 14px; font-weight: 800; }
+.rm-ph .bk { border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; color: var(--sub); padding: 0; }
+.rm-ph .ch { position: relative; border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 11px; border-radius: 99px; background: var(--panel2); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+.rm-ph .ch .tn { color: var(--faint); font-weight: 600; }
+.rm-ph .ch .bd { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; font-size: 10px; font-weight: 800; background: var(--red); color: #fff; }

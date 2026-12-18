@@ -155,3 +155,35 @@
 .trp-mem .ln .t { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .trp-mem .ln .ed-btn.sm { flex-shrink: 0; padding: 3px 7px; font-size: 11.5px; }
 .trp-err { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 0; }
+
+/* ── 2026-12-18 시안 — 팀원 보고 한 줄 + 보고서 한 장(카드 격자 대신 가는 선 줄) ── */
+.trp-top h1 { flex: 1; }
+.trp-mem { display: flex; align-items: center; gap: 18px; padding: 14px 18px; border-radius: 18px; background: var(--surface); box-shadow: var(--elev1); flex-wrap: wrap; }
+.trp-mem .h { display: flex; align-items: baseline; gap: 8px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.trp-mem .h b { font-size: 15px; font-weight: 800; }
+.trp-mem .h .tn { font-size: 15px; font-weight: 700; color: var(--sub); }
+.trp-mem .h small { font-size: 12px; color: var(--faint); }
+.trp-mem .ppl { flex: 1; display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.trp-mem .p { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 99px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; background: var(--panel2); }
+.trp-mem .p i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.trp-mem .p em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--faint); }
+.trp-mem .p.writing i { background: var(--amber); }
+.trp-mem .p.submitted i { background: var(--accent); } .trp-mem .p.submitted em { color: var(--accent); }
+.trp-mem .p.read i { background: var(--green); }
+.trp-mem .go { font-size: 13px; font-weight: 700; padding: 8px 13px; border-radius: 11px; background: var(--ink); color: var(--bg); text-decoration: none; white-space: nowrap; }
+.trp-sheet { display: flex; flex-direction: column; border-radius: 20px; background: var(--surface); box-shadow: var(--elev1); padding: 6px 8px 10px; }
+.trp-sh { display: flex; align-items: center; gap: 8px; padding: 12px 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.trp-sh > b { font-size: 15px; font-weight: 800; } .trp-sh > .tn { font-size: 13px; color: var(--faint); }
+.trp-sh .rep-mon { margin: 0; }
+.trp-rows { display: flex; flex-direction: column; }
+.trp-ln { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+.trp-ln:last-child { border-bottom: 0; }
+.trp-ln .m { flex: 1; min-width: 0; display: grid; grid-template-columns: 78px minmax(0,1fr) auto 150px; align-items: center; gap: 14px; padding: 15px 10px; color: var(--ink); text-decoration: none; border-radius: 10px; }
+.trp-ln .m:hover { background: var(--panel2); }
+.trp-ln .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--amber); }
+.trp-ln .st i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.trp-ln .st.final { color: var(--green); }
+.trp-ln b { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trp-ln small { font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+.trp-ln .n { font-size: 12.5px; color: var(--sub); text-align: right; white-space: nowrap; }
+.trp-ln .pdf { width: 52px; font-size: 12px; font-weight: 700; color: var(--accent); text-align: center; }

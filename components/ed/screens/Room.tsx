@@ -24,7 +24,7 @@ import { addDays, initial, isEnter, md, todayKst } from "@/lib/ed/core";
 import { printMinutes, saveText, saveWord, type MinutesDoc } from "@/lib/ed/minutes-export";
 import { uploadMeetingFile } from "@/lib/ed/meeting-upload";
 import { Modal, Seg, useToast } from "../ui";
-import MeetingNotes, { hm, type NotesState } from "./MeetingNotes";
+import MeetingNotes, { type NotesState } from "./MeetingNotes";
 
 type Kind = "agenda" | "link" | "decision" | "action" | "note" | "chat" | "file";
 interface Item { id: number; kind: Kind; body: string; url: string | null; meta: Record<string, unknown>; createdBy: string; createdById: number; createdAt: string }
@@ -40,7 +40,6 @@ interface Minutes { attendees: string[]; agenda: { body: string; done: boolean }
 type Stage = "files" | "notes" | "video";
 type Pane = "chat" | "plan";
 
-const REACTS = ["👍", "👏", "🙌", "❓"];
 const EXT_BG: Record<string, string> = {
   PDF: "#e5484d", PPTX: "#d98a06", PPT: "#d98a06", XLSX: "#1fa971", XLS: "#1fa971", CSV: "#1fa971", DOCX: "#2f5bea", DOC: "#2f5bea",
   HWP: "#1f8fd6", HWPX: "#1f8fd6", MP4: "#7c5cd6", MOV: "#7c5cd6", WEBM: "#7c5cd6", ZIP: "#586174", LINK: "#0f6b4f",
@@ -79,9 +78,9 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const [m, setM] = useState<MeetingData>(init);
   const [now, setNow] = useState<number | null>(null);
   const ended = m.status === "ended";
-  const hasFiles = init.items.some((i) => i.kind === "file" || i.kind === "link");
-  const [stage, setStage] = useState<Stage>(hasFiles ? "files" : "notes");
-  const [pane, setPane] = useState<Pane>("chat");
+  // 한 장 배치(2026-12-18): 가운데는 늘 회의록부터, 오른쪽은 결정 · 할 일부터 — 채팅 · 자료 · 영상은 단추로
+  const [stage, setStage] = useState<Stage>("notes");
+  const [pane, setPane] = useState<Pane>("plan");
   const [view, setView] = useState<number | null>(null);          // 자료 크게 보기(항목 번호)
   const [follow, setFollow] = useState(true);                       // 남이 띄운 자료를 따라간다
   const [text, setText] = useState("");
@@ -92,7 +91,6 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const [share, setShare] = useState(false);
   const [copied, setCopied] = useState(false);
   const [unread, setUnread] = useState(0);
-  const [floats, setFloats] = useState<{ id: number; e: string; x: string }[]>([]);
   const [newIds, setNewIds] = useState<Set<number>>(new Set());
   const [notesNew, setNotesNew] = useState(false);
   const [uploading, setUploading] = useState(0);
@@ -110,16 +108,10 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const stageRef = useRef<HTMLDivElement>(null);
   const api = useRef<JitsiApi | null>(null);
   const seen = useRef<Set<number>>(new Set(init.items.map((i) => i.id)));
-  const reacts = useRef<Map<number, number>>(new Map(init.items.map((i) => [i.id, reactCount(i).reduce((a, [, v]) => a + v.length, 0)])));
   const paneRef = useRef(pane); paneRef.current = pane;
   const stageNow = useRef(stage); stageNow.current = stage;
   const dragDepth = useRef(0);
 
-  const burst = useCallback((e: string) => {
-    const id = Date.now() + Math.random();
-    setFloats((fs) => [...fs, { id, e, x: `${20 + Math.random() * 50}%` }]);
-    setTimeout(() => setFloats((fs) => fs.filter((f) => f.id !== id)), 1900);
-  }, []);
 
   const pull = useCallback(async () => {
     const r = await fetch(`/api/meetings/${init.id}`, { cache: "no-store" }).catch(() => null);
@@ -132,18 +124,12 @@ export default function Room({ initial: init, me, lead, domain, people }: {
       const others = fresh.filter((i) => (i.kind === "chat" || i.kind === "file") && i.createdById !== me.id).length;
       if (others && paneRef.current !== "chat") setUnread((u) => u + others);
     }
-    for (const i of d.meeting.items) {
-      const n = reactCount(i).reduce((a, [, v]) => a + v.length, 0);
-      const prev = reacts.current.get(i.id) ?? 0;
-      if (n > prev) { const byOther = reactCount(i).find(([, v]) => v.some((x) => x !== me.id)); if (byOther) burst(byOther[0]); }
-      reacts.current.set(i.id, n);
-    }
     setM((prev) => {
       const r0 = prev.notes?.rev ?? 0, n1 = d.meeting.notes;
       if (n1 && n1.rev > r0 && n1.by && n1.by !== me.name && stageNow.current !== "notes") setNotesNew(true);
       return d.meeting;
     });
-  }, [init.id, me.id, me.name, burst]);
+  }, [init.id, me.id, me.name]);
 
   useEffect(() => {
     setNow(Date.now());
@@ -313,13 +299,6 @@ export default function Room({ initial: init, me, lead, domain, people }: {
     void uploadAll(Array.from(e.dataTransfer.files));
   };
 
-  const react = async (e: string) => {
-    burst(e);
-    const target = [...chat].reverse().find((i) => i.createdById !== me.id) ?? chat[chat.length - 1];
-    if (!target || ended) return;
-    const r = await send(`/api/meetings/${m.id}/react`, { itemId: target.id, emoji: e });
-    if (r?.ok) { reacts.current.set(target.id, (reacts.current.get(target.id) ?? 0) + 1); void pull(); }
-  };
   const nextAgenda = async () => { if (curItem && !ended) await act(curItem.id, "toggle"); };
   const checkAction = async (i: Item) => {
     const ok = await act(i.id, "check");
@@ -434,6 +413,25 @@ export default function Room({ initial: init, me, lead, domain, people }: {
     void pull();
   };
 
+  // 안건 — 왼쪽 줄(넓을 때) · 오른쪽 패널 맨 위(좁을 때). 같은 것을 두 자리에 그린다
+  const agendaSec = (
+              <div className="rm-ps ag">
+                <div className="h"><b>안건</b><span className="tn">{agenda.filter((a) => a.meta.done).length}/{agenda.length}</span>
+                  {curItem && !ended && <button type="button" className="nx" onClick={() => void nextAgenda()}>다음 →</button>}</div>
+                {agenda.map((it, i) => {
+                  const done = !!it.meta.done, isCur = i === cur;
+                  return (
+                    <div key={it.id} className={`rm-it${isCur ? " cur" : ""}${done ? " past" : ""}`}>
+                      <span className={`num${isCur ? " cur" : done ? " ok" : ""}`}>{done ? "✓" : i + 1}</span>
+                      <div className="tx"><span className="b">{it.body}</span></div>
+                      {!ended && (it.createdById === me.id || host_) && <button type="button" className="rm" onClick={() => void act(it.id, "remove")} aria-label="내리기">✕</button>}
+                    </div>
+                  );
+                })}
+                {!ended && <PlanIn value={plan.agenda} ph="+ 안건 · Enter" onChange={(v) => setPlan((p) => ({ ...p, agenda: v }))} onEnter={() => void submitPlan("agenda")} />}
+              </div>
+  );
+
   return (
     <>
       <div className="rm-head">
@@ -468,18 +466,18 @@ export default function Room({ initial: init, me, lead, domain, people }: {
       <div className={`rm-main${drag ? " drop" : ""}`} onDragEnter={onDragEnter} onDragLeave={onDragLeave}
            onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={onDrop}>
         {drag && <div className="rm-dropov"><b>놓으면 회의 자료로 올립니다</b><span>여러 개 · 최대 50MB</span></div>}
-        <section className="rm-stage">
+        <aside className="rm-ag" aria-label="안건">{agendaSec}</aside>
+        <section className={`rm-stage${stage === "notes" ? " lite" : ""}`}>
           <div className="rm-glow" /><div className="rm-dots" />
           <div className="rm-top">
             <div className="rm-sseg" role="tablist" aria-label="스테이지">
-              {([["files", `자료${mats.length ? ` ${mats.length}` : ""}`], ["notes", "회의록"], ["video", "영상"]] as [Stage, string][]).map(([k, l]) => (
+              {([["notes", "회의록"], ["files", `자료${mats.length ? ` ${mats.length}` : ""}`], ["video", "영상"]] as [Stage, string][]).map(([k, l]) => (
                 <button key={k} type="button" role="tab" aria-selected={stage === k} className={stage === k ? "on" : undefined}
                         onClick={() => { setStage(k); if (k === "notes") setNotesNew(false); }}>
                   {l}{k === "notes" && notesNew && <i className="dot" />}
                 </button>
               ))}
             </div>
-            {stage === "notes" && m.notes?.at && <span className="rm-cur">마지막 수정 · {m.notes.by} {hm(m.notes.at)}</span>}
             {stage !== "notes" && curItem && <span className="rm-cur">지금 안건 · {curItem.body}</span>}
             <span style={{ flex: 1 }} />
             {uploading > 0 && <span className="rm-upl">올리는 중 {uploading}개</span>}
@@ -576,7 +574,6 @@ export default function Room({ initial: init, me, lead, domain, people }: {
               </div>
             )}
           </div>
-          {floats.map((f) => <span key={f.id} className="rm-float" style={{ left: f.x }}>{f.e}</span>)}
           {stage === "video" && !ended && (
             <div className="rm-dock">
               <div>
@@ -589,13 +586,16 @@ export default function Room({ initial: init, me, lead, domain, people }: {
         </section>
 
         <aside className="rm-panel">
-          <div className="rm-tabs two" role="tablist">
-            <button type="button" role="tab" aria-selected={pane === "chat"} className={pane === "chat" ? "on" : undefined} onClick={() => { setPane("chat"); setUnread(0); }}>
-              채팅<span className="tn">{chat.length}</span>{unread > 0 && <b className="bd">{unread}</b>}
-            </button>
-            <button type="button" role="tab" aria-selected={pane === "plan"} className={pane === "plan" ? "on" : undefined} onClick={() => setPane("plan")}>
-              안건 · 결정 · 할 일<span className="tn">{agenda.length + decisions.length + actions.length}</span>
-            </button>
+          <div className="rm-ph">
+            {pane === "chat"
+              ? <><button type="button" className="bk" onClick={() => setPane("plan")}>← 결정 · 할 일</button><b>채팅</b></>
+              : <b>결정 · 할 일</b>}
+            <span style={{ flex: 1 }} />
+            {pane !== "chat" && (
+              <button type="button" className="ch" onClick={() => { setPane("chat"); setUnread(0); }}>
+                채팅<span className="tn">{chat.length}</span>{unread > 0 && <b className="bd">{unread}</b>}
+              </button>
+            )}
           </div>
 
           {pane === "chat" ? (
@@ -633,7 +633,6 @@ export default function Room({ initial: init, me, lead, domain, people }: {
               </div>
               {!ended && (
                 <div className="rm-foot">
-                  <div className="rx">{REACTS.map((e) => <button key={e} type="button" onClick={() => void react(e)}>{e}</button>)}</div>
                   <div className="rm-in">
                     <label title="파일 올리기(여러 개)" aria-label="파일 올리기">📎<input type="file" multiple onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; void uploadAll(fs); }} /></label>
                     <input value={text} onChange={(e) => setText(e.target.value)} placeholder="메시지 · Enter" aria-label="메시지"
@@ -646,21 +645,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
             </>
           ) : (
             <div className="rm-plan">
-              <div className="rm-ps">
-                <div className="h"><b>안건</b><span className="tn">{agenda.filter((a) => a.meta.done).length}/{agenda.length}</span>
-                  {curItem && !ended && <button type="button" className="nx" onClick={() => void nextAgenda()}>다음 →</button>}</div>
-                {agenda.map((it, i) => {
-                  const done = !!it.meta.done, isCur = i === cur;
-                  return (
-                    <div key={it.id} className={`rm-it${isCur ? " cur" : ""}${done ? " past" : ""}`}>
-                      <span className={`num${isCur ? " cur" : done ? " ok" : ""}`}>{done ? "✓" : i + 1}</span>
-                      <div className="tx"><span className="b">{it.body}</span></div>
-                      {!ended && (it.createdById === me.id || host_) && <button type="button" className="rm" onClick={() => void act(it.id, "remove")} aria-label="내리기">✕</button>}
-                    </div>
-                  );
-                })}
-                {!ended && <PlanIn value={plan.agenda} ph="+ 안건 · Enter" onChange={(v) => setPlan((p) => ({ ...p, agenda: v }))} onEnter={() => void submitPlan("agenda")} />}
-              </div>
+              <div className="rm-ag-in">{agendaSec}</div>
               <div className="rm-ps">
                 <div className="h"><b>결정</b><span className="tn">{decisions.length}</span></div>
                 {decisions.map((it) => (

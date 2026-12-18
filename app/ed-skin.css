@@ -212,3 +212,39 @@
 .ed-app.sk .ed-pri.urgent { background: color-mix(in oklch, var(--red) 14%, transparent); color: var(--red); }
 .ed-app.sk .ed-pri.high { background: color-mix(in oklch, var(--amber) 16%, transparent); color: color-mix(in oklch, var(--amber) 75%, var(--sk-ink)); }
 .ed-app.sk .my-mk.rc { background: color-mix(in oklch, var(--accent) 11%, transparent); color: var(--accent); }
+
+/* ── 회의(2026-12-18 시안) — 목록 · 회의 한 장. 머리는 띠 위 흰 글자, 종이 세 장은 같은 그림자 ── */
+.ed-app.sk .ed-head .ed-h1 { color: #fff; }
+.ed-app.sk .ed-crumb { color: var(--sk-dim); }
+.ed-app.sk .rm-tl h1 { color: #fff; }
+.ed-app.sk .rm-live { color: #ff8a7a; }
+.ed-app.sk .rm-live.off { color: var(--sk-dim); }
+.ed-app.sk .rm-clock { color: #fff; font-weight: 500; }
+.ed-app.sk .rm-clock.off { color: var(--sk-dim); }
+.ed-app.sk .rm-faces span { box-shadow: 0 0 0 2px var(--sk-navy); }
+.ed-app.sk .rm-link { background: var(--sk-glass); box-shadow: var(--sk-ring); color: var(--sk-on); }
+.ed-app.sk .rm-link:hover { color: #fff; background: rgba(255, 255, 255, .12); }
+.ed-app.sk .rm-end { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .rm-doclink { color: #9fd0f2; }
+.ed-app.sk :is(.rm-ag, .rm-stage.lite, .rm-panel, .rl-sec, .rl-dec) { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; }
+.ed-app.sk .rm-ag { padding: 10px 10px; }
+.ed-app.sk .rm-it.cur { background: color-mix(in oklch, var(--sk-sea) 9%, transparent); }
+.ed-app.sk .rm-it .num.cur { background: var(--sk-navy); }
+[data-theme=dark] .ed-app.sk .rm-it .num.cur { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .rm-ps .nx { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk .rm-ps .nx { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .rm-stage.lite .rm-nseg button.on { background: color-mix(in oklch, var(--sk-navy) 8%, transparent); }
+.ed-app.sk .rl-row .go { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk .rl-row .go { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .rm-stage:not(.lite) { background: var(--sk-deep); }
+.ed-app.sk:has(.rm-head)::after { background-size: 0 0, auto; }
+
+/* ── 팀 보고(2026-12-18 시안) ── */
+.ed-app.sk .trp-top .ed-h1 { color: #fff; }
+.ed-app.sk .trp-top .ed-seg { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk .trp-top .ed-seg button { color: var(--sk-on); }
+.ed-app.sk .trp-top .ed-seg button.on { background: #fff; color: var(--sk-navy); box-shadow: none; }
+.ed-app.sk :is(.trp-mem, .trp-sheet) { background: var(--sk-sheet); box-shadow: var(--sk-drop); }
+.ed-app.sk .trp-mem .go, .ed-app.sk .trp-sh .ed-btn.pri { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk :is(.trp-mem .go, .trp-sh .ed-btn.pri) { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .trp-mem .p { background: color-mix(in oklch, var(--sk-navy) 6%, transparent); }
