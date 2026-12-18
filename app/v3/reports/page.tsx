@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { getLiveSession } from "@/lib/auth";
 import { hasLead } from "@/lib/types";
-import { kstToday } from "@/lib/home";
+import { defaultReportMonth } from "@/lib/monthly";
 import TeamReports from "@/components/ed/screens/TeamReports";
 import ReportView from "@/components/ed/screens/ReportView";
 import "../../ed-reports.css";
@@ -17,7 +17,7 @@ export default async function V3Reports({ searchParams }: { searchParams: { v?: 
   if (!live) redirect("/api/auth/logout?reason=inactive");
   const lead = hasLead(live.user.role) || live.user.adminGrant;
   if (searchParams.v === "members" && lead) {
-    const month = /^(\d{4}-(0[1-9]|1[0-2])|W\d{4}-\d{2}-\d{2})$/.test(searchParams.m ?? "") ? searchParams.m! : kstToday().slice(0, 7);
+    const month = /^(\d{4}-(0[1-9]|1[0-2])|W\d{4}-\d{2}-\d{2})$/.test(searchParams.m ?? "") ? searchParams.m! : await defaultReportMonth(null);
     return <ReportView key={month} lead initMonth={month} initTab="team" fixed />;
   }
   return <TeamReports lead={lead} />;

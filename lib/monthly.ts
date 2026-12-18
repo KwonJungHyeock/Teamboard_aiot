@@ -207,9 +207,11 @@ export async function saveDraft(actorId: number, month: string, body: string): P
  */
 export interface TeamRow { actorId: number; name: string; state: "none" | "writing" | "submitted" | "read"; report: MonthlyReport | null }
 export async function teamStatus(month: string, leadId: number): Promise<TeamRow[]> {
-  const people = await query<{ id: number; name: string }>(
-    `SELECT a.id, a.display_name AS name FROM actor a JOIN account ac ON ac.actor_id = a.id
-      WHERE a.is_active AND a.type = 'human' AND a.id <> $1 ORDER BY a.id`, [leadId]);
+  // 쓰는 사람만 — 팀장 · 관리자는 받는 사람이라 뺀다(자동 알림과 같은 기준. 전에는 넣어서 「미작성」 수와 「알림 보내기」가 대표 · 관리자에게도 갔다, 2026-12-18)
+  const people = (await query<{ id: number; name: string; role: string; admin_grant: boolean | null }>(
+    `SELECT a.id, a.display_name AS name, ac.role, (to_jsonb(ac) ->> 'admin_grant')::boolean AS admin_grant
+       FROM actor a JOIN account ac ON ac.actor_id = a.id
+      WHERE a.is_active AND a.type = 'human' AND a.id <> $1 ORDER BY a.id`, [leadId])).filter((p) => !hasLead(p.role) && !p.admin_grant);
   const rows = await query<Row>(`SELECT ${COLS} ${FROM} WHERE r.month = $1`, [month]);
   const by = new Map(rows.map((r) => [r.actor_id, toReport(r)]));
   return people.map((p) => {
@@ -242,6 +244,20 @@ export const dueDateOf = (month: string, day: number) => {
   const nx = rangeOf(month).to;   // 다음 달 1일
   return `${nx.slice(0, 8)}${String(day).padStart(2, "0")}`;
 };
+/**
+ * 월간 보고 화면을 주소에 달 없이 열 때의 기본 달 — 지난달 마감(다음 달 N일)이 아직 안 지났고
+ * 지난달 보고를 안 냈으면 지난달(전에는 늘 이번 달이라, 마감 독촉을 받고 들어가면 빈 새 달이 떴다, 2026-12-18).
+ * actorId 가 없으면(팀장 「팀원 보고」) 마감 전이면 지난달.
+ */
+export async function defaultReportMonth(actorId: number | null, today = kstDay()): Promise<string> {
+  const thisM = today.slice(0, 7);
+  const d = new Date(`${thisM}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1);
+  const prevM = d.toISOString().slice(0, 7);
+  if (today > dueDateOf(prevM, await dueDay())) return thisM;
+  if (actorId == null) return prevM;
+  const r = await queryOne<{ status: string }>(`SELECT status FROM monthly_report WHERE actor_id = $1 AND month = $2`, [actorId, prevM]);
+  return r?.status === "submitted" ? thisM : prevM;
+}
 export async function dueOf(month: string): Promise<{ day: number; date: string }> {
   const day = await dueDay();
   return { day, date: dueDateOf(month, day) };
@@ -262,7 +278,7 @@ async function remindPeople(period: string, ids: number[], snippet: string, key:
       snippet, dedupeKey: `${key}:${id}` }).catch(() => "skipped" as const);
     if (r === "created") { sent++; pushed.push(id); }
   }
-  if (pushed.length) await notify(pushed, "due", { title: `${kindName(period)} 보고`, body: snippet, url: "/v3/report", tag: `report-${period}` }).catch(() => 0);
+  if (pushed.length) await notify(pushed, "due", { title: `${kindName(period)} 보고`, body: snippet, url: `/v3/report?m=${period}`, tag: `report-${period}` }).catch(() => 0);
   return sent;
 }
 

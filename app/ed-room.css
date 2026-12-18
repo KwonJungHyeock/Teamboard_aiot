@@ -39,10 +39,6 @@
 .rm-dots { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle,rgba(255,255,255,.06) 1px,transparent 1.4px); background-size: 22px 22px;
   -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%,#000,transparent); mask-image: radial-gradient(ellipse 70% 60% at 50% 45%,#000,transparent); }
 .rm-top { position: relative; z-index: 2; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 14px 16px 0; min-width: 0; }
-.rm-rec { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 99px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.85);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rm-rec i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
-.rm-rec i.off { background: rgba(255,255,255,.4); }
 .rm-cur { min-width: 0; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rm-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .rm-off { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }

@@ -48,6 +48,8 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
   const [team, setTeam] = useState<TeamRow[] | null>(null);
   const [tsel, setTsel] = useState<number | null>(null);
   const [comment, setComment] = useState("");
+  // 다른 사람을 고르면 코멘트 칸을 비운다 — 앞 사람에게 쓰던 말이 다음 사람에게 가지 않게(2026-12-18)
+  useEffect(() => { setComment(""); }, [tsel]);
   const [busy, setBusy] = useState(false);
   const [intro, setIntro] = useState(true);
   const [, setTick] = useState(0);

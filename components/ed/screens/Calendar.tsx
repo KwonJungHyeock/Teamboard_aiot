@@ -21,7 +21,7 @@ import { PriBadge } from "../Pri";
 import { createTask, loadRequestCount, patchTask, teamPeople, useMeta, useTasks } from "../data";
 import { api, Drawer, emitChanged, useFocusParam, useOnChanged, useToast } from "../ui";
 import AddModal, { type AddPreset } from "../AddModal";
-import { canStart, planWhen, usePlannedMeetings, useStartPlanned, type PlannedMeeting } from "./MeetingPlan";
+import { canStart, planEnded, planWhen, usePlannedMeetings, useStartPlanned, type PlannedMeeting } from "./MeetingPlan";
 
 const WK = ["일", "월", "화", "수", "목", "금", "토"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -539,7 +539,8 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
                 {nowPlans.filter((p) => !homeNow.live.some((m) => m.id === p.meetingId)).map((p: PlannedMeeting) => (
                   <div key={`p${p.id}`} className="cal-nowr plan">
                     <span className="tt">회의 예약 · {planWhen(p)} {p.title}</span>
-                    {canStart(p) ? <button type="button" className="go" onClick={() => void startPlanned(p)}>{p.meetingLive ? "들어가기" : "시작"}</button> : <span className="w">예정</span>}
+                    {planEnded(p) ? <Link className="go" href={`/v3/room/${p.meetingId}`}>기록 보기</Link>
+                      : canStart(p) ? <button type="button" className="go" onClick={() => void startPlanned(p)}>{p.meetingLive ? "들어가기" : "시작"}</button> : <span className="w">예정</span>}
                   </div>
                 ))}
               </div>

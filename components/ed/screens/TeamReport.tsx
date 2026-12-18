@@ -116,7 +116,9 @@ export default function TeamReport({ id }: { id: number }) {
         {r.pdfPath && <a className="ed-btn" href={fileUrl(r.pdfPath)} download={pdfName(d)}>확정 PDF</a>}
         {d.isLead && r.status === "final" && !r.pdfPath && <button type="button" className="ed-btn" disabled={!!busy} onClick={() => void archivePdf()}>PDF 보관 다시</button>}
         {d.canEdit && <button type="button" className={`ed-btn${edit ? " pri" : ""}`} onClick={() => setEdit(!edit)}>{edit ? "편집 닫기" : "편집"}</button>}
-        {d.canEdit && <button type="button" className="ed-btn" disabled={!!busy} onClick={() => void finalize()}>확정</button>}
+        {/* 확정은 작성중일 때만 · 하위 보고가 덜 확정됐으면 꺼 둔다(누르면 늘 409 였다, 2026-12-18) */}
+        {d.canEdit && r.status !== "final" && <button type="button" className="ed-btn" disabled={!!busy || d.warnings.length > 0}
+          title={d.warnings.length ? "하위 보고가 모두 확정된 뒤에 확정할 수 있습니다" : undefined} onClick={() => void finalize()}>확정</button>}
         {d.isLead && r.status === "final" && <button type="button" className="ed-btn gh" onClick={() => void reopen()}>확정 해제</button>}
         {d.canEdit && <button type="button" className="ed-btn gh red" onClick={() => void remove()}>지우기</button>}
       </div>

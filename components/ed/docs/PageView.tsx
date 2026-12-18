@@ -137,6 +137,8 @@ export default function PageView({ id }: { id: number }) {
   const canWrite = tree.me.write && p.active;
   const mine = p.createdById === tree.me.id;
   const children = tree.pages.filter((x) => x.parentId === p.id);
+  // 휴지통으로 함께 가는 페이지 수 — 바로 아래만이 아니라 그 아래 전부(서버도 끝까지 옮긴다, lib/docs.ts)
+  const descendants = (() => { let n = 0; const st = [p.id]; while (st.length) { const id0 = st.pop(); for (const x of tree.pages) if (x.parentId === id0) { n++; st.push(x.id); } } return n; })();
   // 옮길 곳 — 자기와 자기 아래는 뺀다
   const below = new Set<number>([p.id]);
   for (let grew = true; grew;) { grew = false; for (const x of tree.pages) if (x.parentId && below.has(x.parentId) && !below.has(x.id)) { below.add(x.id); grew = true; } }
@@ -176,7 +178,7 @@ export default function PageView({ id }: { id: number }) {
     flash("새로 불러왔습니다. 내가 쓰던 글은 복사해 두었습니다(붙여넣기로 되살리기)");
   };
   const trash = async () => {
-    if (!window.confirm(`「${pageName(p)}」${children.length ? `와 아래 페이지 ${children.length}개` : ""}를 휴지통으로 옮길까요? 휴지통에서 되살릴 수 있습니다.`)) return;
+    if (!window.confirm(`「${pageName(p)}」${descendants ? `와 아래 페이지 ${descendants}개` : ""}를 휴지통으로 옮길까요? 휴지통에서 되살릴 수 있습니다.`)) return;
     try { await api(`/api/ed/docs/${id}`, { method: "DELETE" }); emitDocs(); router.push("/v3/docs"); }
     catch (e) { flash(e instanceof Error ? e.message : "옮기지 못했습니다"); }
   };
@@ -213,7 +215,7 @@ export default function PageView({ id }: { id: number }) {
           <div className="dc-more">
             <button type="button" className="dc-mbtn" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? "" : "more")}>···</button>
             {menu === "more" && (
-              <div className="dc-menu" onMouseLeave={() => setMenu("")}>
+              <div className="dc-menu" onMouseLeave={() => setMenu("")} onKeyDown={(e) => { if (e.key === "Escape") setMenu(""); }}>
                 {mine && <button type="button" onClick={() => { setMenu(""); void patch({ visibility: p.visibility === "team" ? "private" : "team" }, p.visibility === "team" ? "나만 보기로 바꿨습니다" : "팀에 공개했습니다").then(load); }}>
                   {p.visibility === "team" ? "나만 보기로" : "팀에 공개"}</button>}
                 <label>옮기기
@@ -253,7 +255,7 @@ export default function PageView({ id }: { id: number }) {
             {p.icon || (canWrite ? "＋ 아이콘" : pageIcon(p))}
           </button>
           {menu === "icon" && (
-            <div className="dc-icons" onMouseLeave={() => setMenu("")}>
+            <div className="dc-icons" onMouseLeave={() => setMenu("")} onKeyDown={(e) => { if (e.key === "Escape") setMenu(""); }}>
               {ICONS.map((ic) => <button key={ic} type="button" onClick={() => { setMenu(""); setD({ ...d, page: { ...p, icon: ic } }); void patch({ icon: ic }); }}>{ic}</button>)}
               {p.icon && <button type="button" className="rm" onClick={() => { setMenu(""); setD({ ...d, page: { ...p, icon: "" } }); void patch({ icon: "" }); }}>빼기</button>}
             </div>

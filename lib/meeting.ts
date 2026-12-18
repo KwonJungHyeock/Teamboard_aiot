@@ -174,7 +174,8 @@ export async function startReservedMeeting(eventId: number, actorId: number, act
   }
   const people = (await query<{ actor_id: number }>(
     `SELECT actor_id FROM event_participant WHERE event_id = $1 AND is_active`, [eventId])).map((r) => r.actor_id);
-  await notifyMeetingStarted(id, actorId, actorName, people.length ? people : undefined).catch(() => {});
+  // 참석자가 「연 사람」뿐이면 알릴 사람이 없다 — 그때는 팀 전원(예약 창 안내 「안 고르면 팀 전원」과 같게, 2026-12-18)
+  await notifyMeetingStarted(id, actorId, actorName, people.some((x) => x !== actorId) ? people : undefined).catch(() => {});
   return { id, started: true };
 }
 

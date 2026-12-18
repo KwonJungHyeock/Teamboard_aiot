@@ -8,7 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { isEnter, md } from "@/lib/ed/core";
 import { useFocusParam, useToast } from "../ui";
-import { canStart, planWhen, ReserveModal, usePlannedMeetings, useStartPlanned } from "./MeetingPlan";
+import { canStart, planEnded, planWhen, ReserveModal, usePlannedMeetings, useStartPlanned } from "./MeetingPlan";
 
 interface Summary { id: number; title: string; status: "live" | "ended"; startedAt: string; endedAt: string | null; startedBy: string; present: number; attendees: number; decisions: number; actions: number }
 interface Found { itemId: number; body: string; votes: number; decidedAt: string; meetingId: number; meetingTitle: string; meetingAt: string; by: string }
@@ -23,7 +23,8 @@ export default function RoomList({ initial, decisions: initDec }: { initial: Sum
   useFocusParam("1", newIn);
   const sp = useSearchParams();
   const [list, setList] = useState(initial);
-  const [more, setMore] = useState(initial.filter((m) => m.status === "ended").length >= 30);
+  // 서버는 한 번에 40개까지 준다 — 그보다 적으면 더 없다(전에는 30 으로 판정해 30~40개일 때 「더 보기」가 헛돌았다)
+  const [more, setMore] = useState(initial.length >= 40);
   const [paged, setPaged] = useState(false);
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -143,7 +144,9 @@ export default function RoomList({ initial, decisions: initDec }: { initial: Sum
                 <span className="dt"><i /></span>
                 <span className="tt">{p.title}</span>
                 <span className="mt">{planWhen(p)}{p.participantIds.length ? ` · ${p.participantIds.length}명` : ""}</span>
-                {p.meetingLive
+                {planEnded(p)
+                  ? <Link className="go" href={`/v3/room/${p.meetingId}`}>기록 보기</Link>
+                  : p.meetingLive
                   ? <button type="button" className="go" onClick={() => void startPlanned(p)}>들어가기</button>
                   : now ? <button type="button" className="go soon" onClick={() => void startPlanned(p)}>시작</button>
                     : <span className="nb">{p.createdByName ?? ""}</span>}

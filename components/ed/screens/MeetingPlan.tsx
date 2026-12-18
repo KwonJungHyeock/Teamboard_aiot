@@ -39,6 +39,8 @@ export const canStart = (p: PlannedMeeting, now = Date.now()) => {
   const at = Date.parse(`${p.startDate}T${p.startTime}:00+09:00`);
   return now >= at - 10 * 60e3;
 };
+/** 예약으로 연 회의가 이미 끝났는가 — 그때는 「시작」 대신 「기록 보기」(전에는 다시 「시작」이 떠 회의 · 알림이 한 번 더 생겼다) */
+export const planEnded = (p: PlannedMeeting) => !!p.meetingId && !p.meetingLive;
 export const planWhen = (p: PlannedMeeting) => `${p.startDate === todayKst() ? "오늘" : md(p.startDate)} ${p.startTime ?? ""}${p.endTime ? `–${p.endTime}` : ""}`.trim();
 
 /** 예약으로 회의 열기(이미 열렸으면 그 회의) — 회의 화면으로 옮긴다 */
@@ -58,10 +60,10 @@ export function ReserveModal({ title: t0 = "", date: d0, onClose, onDone }: { ti
   const [date, setDate] = useState(d0 ?? todayKst());
   const [start, setStart] = useState("14:00");
   const [end, setEnd] = useState("15:00");
+  // 처음엔 아무도 안 고름 = 팀 전원(전에는 [나]로 시작해 시작 알림이 아무에게도 안 갔다, 2026-12-18)
   const [who, setWho] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { if (meta && !who.length) setWho([meta.me.id]); }, [meta]); // eslint-disable-line react-hooks/exhaustive-deps
   const ok = !!title.trim() && !!date && !!start && (!end || end > start) && !busy;
   const save = async () => {
     if (!ok) return;

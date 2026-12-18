@@ -324,7 +324,10 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const checkAction = async (i: Item) => {
     const ok = await act(i.id, "check");
     const taskId = Number(i.meta.taskId);
-    if (ok && taskId) await send(`/api/tasks/${taskId}`, { status: i.meta.done ? "todo" : "done" }, "PATCH");
+    if (!ok || !taskId) return;
+    // 업무에 못 옮기면(담당 · 만든 사람 · 팀장이 아님 등) 회의 쪽 체크도 되돌린다 — 회의는 「완료」, 업무는 「할 일」로 갈라지지 않게(2026-12-18)
+    const r = await send(`/api/tasks/${taskId}`, { status: i.meta.done ? "todo" : "done" }, "PATCH");
+    if (!r?.ok) { await act(i.id, "check"); await fail(r, "업무 상태를 바꾸지 못했습니다"); }
   };
   const presentNow = async (itemId: number | null) => {
     const r = await send(`/api/meetings/${m.id}`, { present: itemId }, "PATCH");
@@ -480,7 +483,6 @@ export default function Room({ initial: init, me, lead, domain, people }: {
             {stage !== "notes" && curItem && <span className="rm-cur">지금 안건 · {curItem.body}</span>}
             <span style={{ flex: 1 }} />
             {uploading > 0 && <span className="rm-upl">올리는 중 {uploading}개</span>}
-            <span className="rm-rec" title="회의를 연 뒤 흐른 시간(녹음 · 녹화는 하지 않습니다)"><i className={ended ? "off" : undefined} />{ended ? "종료" : `진행 시간 · ${mmss(sec)}`}</span>
           </div>
 
           {present && presentItem && !ended && (

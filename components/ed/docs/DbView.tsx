@@ -37,6 +37,8 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
   const [stale, setStale] = useState("");
   const focusCol = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  // 이 시트 안에서만 찾는다 — 한 페이지에 시트가 둘이면 전에는 늘 첫 시트로 갔다(2026-12-18)
+  const wrap = useRef<HTMLDivElement>(null);
   const ver = useRef<number | undefined>(version);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const flash = (t: string) => show(t);
@@ -77,7 +79,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
   };
   const addRow = async () => {
     try { const d = await api<{ rows: DbRow[] }>(`/api/ed/docs/${pageId}/rows`, { method: "POST", body: { cells: {} } }); setRows((xs) => [...xs, ...d.rows]);
-      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`.dc-db tbody tr:last-child [data-c="0"]`)?.focus()); }
+      requestAnimationFrame(() => wrap.current?.querySelector<HTMLInputElement>(`.dc-db tbody tr:last-child [data-c="0"]`)?.focus()); }
     catch (e) { flash(e instanceof Error ? e.message : "줄을 더하지 못했습니다"); }
   };
   const delRow = async (r: DbRow) => {
@@ -227,7 +229,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
     e.preventDefault();
     (e.target as HTMLElement).blur();
-    const nx = document.querySelector<HTMLElement>(`.dc-db [data-r="${ri + 1}"][data-c="${ci}"]`);
+    const nx = wrap.current?.querySelector<HTMLElement>(`.dc-db [data-r="${ri + 1}"][data-c="${ci}"]`);
     if (nx) nx.focus(); else if (editable && ri === view.length - 1) void addRow();
   };
 
@@ -269,7 +271,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
   };
 
   return (
-    <div className={`dc-dbw${compact ? " compact" : ""}`} onPaste={onPaste}>
+    <div ref={wrap} className={`dc-dbw${compact ? " compact" : ""}`} onPaste={onPaste}>
       <div className="dc-dbbar">
         <input className="ed-input dc-dbq" value={q} onChange={(e) => setQ(e.target.value)} placeholder="시트에서 찾기" aria-label="시트에서 찾기" />
         {sort && <button type="button" className="dc-chip" onClick={() => setSort(null)}>정렬 · {cols.find((c) => c.id === sort.id)?.name} {sort.dir > 0 ? "↑" : "↓"} ✕</button>}
@@ -299,7 +301,7 @@ export default function DbView({ pageId, schema: init, rows: initRows, editable,
                     <i>{MARK[c.type]}</i><span>{c.name}</span>{sort?.id === c.id && <em>{sort.dir > 0 ? "↑" : "↓"}</em>}
                   </button>
                   {menu === c.id && (
-                    <div className="dc-colmenu" onMouseLeave={() => setMenu(null)}>
+                    <div className="dc-colmenu" onMouseLeave={() => setMenu(null)} onKeyDown={(e) => { if (e.key === "Escape") setMenu(null); }}>
                       {editable && <input className="ed-input" defaultValue={c.name} maxLength={60} aria-label="열 이름" autoFocus
                                           onBlur={(e) => { const n = e.target.value.trim(); if (n && n !== c.name) patchCol(c.id, { name: n }); }}
                                           onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) (e.target as HTMLInputElement).blur(); }} />}
