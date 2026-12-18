@@ -6,7 +6,7 @@
 //   조합 중(한글) Enter 는 무시한다.
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { catColor, isEnter, md, todayKst, wd, addDays, friOf, mondayOf } from "@/lib/ed/core";
+import { catColor, isEnter, md, todayKst, wd, addDays, mondayOf } from "@/lib/ed/core";
 import { createTask, lastArea, rememberArea, useMeta } from "./data";
 import { useTaskKeys, useToast } from "./ui";
 import AddModal, { type AddPreset } from "./AddModal";
@@ -15,7 +15,6 @@ import "../../app/ed-taskkit.css";
 const DUE_OPTS = (today: string) => [
   { label: "오늘", v: today },
   { label: "내일", v: addDays(today, 1) },
-  friOf(today),
   { label: "다음 주", v: addDays(mondayOf(today), 7) },
 ];
 
@@ -30,7 +29,6 @@ export default function Composer({ placeholder, onAdded, hotkey }: {
   const [due, setDue] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [focus, setFocus] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [toast, showToast] = useToast();
   const router = useRouter();
@@ -68,28 +66,26 @@ export default function Composer({ placeholder, onAdded, hotkey }: {
 
   const areaName = meta?.areas.find((a) => a.id === area)?.name;
   return (
-    <div className="cp-wrap"
-         onFocus={() => setFocus(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setFocus(false); }}>
+    <div className="cp-wrap">
       <div className="ed-comp tk">
         <input ref={input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void add(); } }}
                placeholder={placeholder ?? `할 일 · Enter${hotkey ? "  (N)" : ""}`} aria-label="새 업무" />
         <div className="toks">
           {areaName && <span className="tkn" title="카테고리 — 바꾸려면 자세히"><i style={{ background: catColor(areaName) }} />{areaName}</span>}
-          {due && <button type="button" className="tkn amb" title="기한 빼기" onClick={() => setDue(null)}>{dueLabel(due)} ✕</button>}
+          {due ? <button type="button" className="tkn amb" title="기한 빼기" onClick={() => setDue(null)}>{dueLabel(due)} ✕</button>
+            : !!title && (
+              // 기한 — 쓰기 시작하면 칸 안에 세 개만(2026-12-18 단순화). 안 고르면 기한 없음
+              <span className="cp-inl" aria-label="기한">
+                {DUE_OPTS(today).map((o) => (
+                  <button key={o.label} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setDue(o.v)}>{o.label}</button>
+                ))}
+              </span>
+            )}
         </div>
         <button type="button" className="ed-comp-more" onClick={openDetail} title="담당 · 기간 · 카테고리 · 목표 · 반복 · 공개까지 등록 창에서">자세히</button>
         <button type="button" className={`add${ready ? "" : " off"}`} onClick={() => void add()} disabled={!ready}>추가</button>
         {err && <div className="cerr">{err}</div>}
       </div>
-      {focus && !due && !!title && (
-        <div className="cp-hint">
-          <span className="cp-due" aria-label="기한 추천">
-            {DUE_OPTS(today).map((o) => (
-              <button key={o.label} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setDue(o.v)}>{o.label}</button>
-            ))}
-          </span>
-        </div>
-      )}
       {toast}
       {detail && <AddModal preset={detail} onClose={() => setDetail(null)}
         onDone={(msg, id) => { showToast(msg, id ? { label: "열기", run: () => openTask(id) } : undefined); if (id) onAdded?.(id, ""); }} />}

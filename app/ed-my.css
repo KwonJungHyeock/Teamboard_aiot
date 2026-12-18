@@ -1,7 +1,4 @@
 /* 내 업무 — my-tasks.dc.html 수치 그대로 (DESIGN.md 5.3) */
-@keyframes cardA { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
-@keyframes cardB { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
-@keyframes cardIn { from { opacity: 0; transform: translateX(30px) } to { opacity: 1; transform: none } }
 @keyframes flyUp { 0% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-24px) scale(.96) } }
 @keyframes toRight { 0% { opacity: 1; transform: none; max-height: 90px } 60% { opacity: 0; transform: translateX(-24px); max-height: 90px } 100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0 } }
 @keyframes qFlashA { 0% { box-shadow: inset 0 0 0 1.5px currentColor; background: color-mix(in oklch,currentColor 7%,transparent) } 100% { box-shadow: inset 0 0 0 1.5px transparent; background: transparent } }
@@ -26,33 +23,10 @@
 .my-done { border: 0; cursor: pointer; font-size: 13px; font-weight: 600; padding: 9px 13px; border-radius: 12px; background: var(--panel2); box-shadow: var(--sunken); color: var(--sub); white-space: nowrap; }
 .my-done.on { background: var(--surface); box-shadow: var(--elev1); color: var(--green); }
 
-/* 알림판 */
-.my-board { position: relative; flex-shrink: 0; display: flex; gap: 20px; align-items: stretch; padding: 16px 0 16px 20px; border-radius: 22px;
-  background: radial-gradient(640px 220px at 0% 0%,color-mix(in oklch,var(--red) 8%,transparent),transparent 70%),var(--surface); box-shadow: var(--elev2);
-  animation: qIn .55s var(--ease) backwards; }
-.my-board.calm { background: radial-gradient(640px 220px at 0% 0%,color-mix(in oklch,var(--red) 2%,transparent),transparent 70%),var(--surface); }
-.my-bl { flex-shrink: 0; width: 132px; display: flex; flex-direction: column; gap: 10px; padding: 2px 0; }
-.my-bt { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
-.my-bc { display: flex; flex-direction: column; gap: 6px; }
-.my-bc > div { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--sub); }
-.my-bc i { width: 7px; height: 7px; border-radius: 50%; }
-.my-bc b { margin-left: auto; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .my-tri { margin-top: auto; align-self: flex-start; border: 0; cursor: pointer; font-size: 12px; font-weight: 600; padding: 7px 12px; border-radius: 9px; background: var(--panel2); box-shadow: var(--sunken); color: var(--ink); }
-.my-cards { flex: 1; min-width: 0; display: flex; gap: 12px; overflow-x: auto; padding: 4px 20px 6px 2px; scrollbar-width: thin; }
-.my-card { position: relative; flex: 0 0 280px; display: flex; flex-direction: column; gap: 10px; padding: 16px 14px 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--elev1);
-  overflow: hidden; cursor: pointer; transition: transform .2s, box-shadow .2s; }
-.my-card:hover { transform: translateY(-2px); }
-.my-card .tab { position: absolute; top: 0; left: 16px; width: 28px; height: 3px; border-radius: 0 0 3px 3px; }
-.my-card .hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.my-card .tag { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
-.my-card .cat { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.my-card .tt { font-size: 14px; font-weight: 600; line-height: 1.4; max-height: 2.8em; overflow: hidden; text-wrap: pretty; }
-.my-card .note { font-size: 12px; line-height: 1.45; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.my-card .qk, .my-tile .qk { margin-top: auto; display: flex; gap: 6px; }
-.my-card .qk button, .my-tile .qk button, .my-chip .qk button { flex: 1; border: 0; cursor: pointer; font-size: 12px; font-weight: 600; padding: 8px 10px; border-radius: 9px; background: var(--panel2); color: var(--sub); white-space: nowrap; }
-.my-card .qk button.s, .my-tile .qk button.s, .my-chip .qk button.s { background: var(--ink); color: var(--bg); }
-.my-calm { flex: 1; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--sub); animation: rowIn .4s backwards; }
-.my-calm span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--green); background: color-mix(in oklch,var(--green) 12%,transparent); }
+.my-tile .qk { margin-top: auto; display: flex; gap: 6px; }
+.my-tile .qk button, .my-chip .qk button { flex: 1; border: 0; cursor: pointer; font-size: 12px; font-weight: 600; padding: 8px 10px; border-radius: 9px; background: var(--panel2); color: var(--sub); white-space: nowrap; }
+.my-tile .qk button.s, .my-chip .qk button.s { background: var(--ink); color: var(--bg); }
 
 /* 작업 2열 */
 .my-work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 16px; }
@@ -119,14 +93,29 @@
 .my-tri-card .h b { font-size: 13px; font-weight: 700; color: var(--faint); }
 .my-tri-card .pb { height: 4px; border-radius: 99px; background: var(--panel2); box-shadow: var(--sunken); }
 .my-tri-card .pb i { display: block; height: 100%; border-radius: 99px; background: var(--red); transition: width .35s var(--ease); }
-.my-tri-card .cur { padding: 18px; border-radius: 18px; background: var(--panel2); box-shadow: var(--sunken); display: flex; flex-direction: column; gap: 8px; }
+.my-tri-card .cur { padding: 4px 2px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .my-tri-card .cur .t { font-size: 19px; font-weight: 700; line-height: 1.4; }
 .my-tri-card .cur .m { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); }
 .my-tri-card .cur .m i { width: 7px; height: 7px; border-radius: 50%; }
-.my-tri-card .cur .m b { font-weight: 700; color: var(--red); }
-.my-tri-card .acts { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.my-tri-card .cur .m b { font-weight: 700; margin-left: auto; }
+.my-tri-card .cur .m .st { font-weight: 600; color: var(--ink); }
+.my-tri-card .cur .m .st::before { content: "·"; margin-right: 8px; color: var(--faint); }
+.my-tri-card .cur .t .my-mk, .my-tri-card .cur .t .ed-pri { margin-left: 8px; vertical-align: 3px; }
+.my-tri-card .cur .sub { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sub); min-width: 0; }
+.my-tri-card .cur .sub .bar { flex: 0 0 72px; height: 4px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+.my-tri-card .cur .sub .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.my-tri-card .cur .sub b { font-weight: 700; color: var(--ink); }
+.my-tri-card .cur .sub .nx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.my-tri-card .dues { display: flex; align-items: center; gap: 6px; }
+.my-tri-card .dues > span { font-size: 12px; font-weight: 600; color: var(--faint); margin-right: 4px; }
+.my-tri-card .dues button { border: 0; cursor: pointer; font-size: 13px; font-weight: 600; padding: 7px 11px; border-radius: 10px; background: transparent; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+.my-tri-card .dues button:hover { background: var(--panel2); }
+.my-tri-card .acts { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
 .my-tri-card .acts button { border: 0; cursor: pointer; font-size: 14px; font-weight: 700; padding: 13px 8px; border-radius: 14px; background: var(--panel2); box-shadow: var(--sunken); display: flex; align-items: center; justify-content: center; gap: 8px; }
 .my-tri-card .acts button.st { background: var(--surface); box-shadow: var(--elev1); }
+.my-tri-card .acts button.pr { background: var(--accent); color: #fff; box-shadow: none; }
+.my-tri-card .acts button.pr kbd { background: rgb(255 255 255 / .2); color: #fff; }
+.my-tri-card .acts button.lo { background: transparent; box-shadow: none; }
 .my-tri-card kbd { font-family: inherit; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--sub); }
 .my-tri-card .fin { padding: 22px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .my-tri-card .fin b { font-size: 20px; font-weight: 700; }
@@ -135,15 +124,6 @@
 @media (max-width: 979px) {
   .my-work { grid-template-columns: minmax(0,1fr); }
   .my-sec { min-height: 360px; }
-  .my-board { flex-direction: column; padding: 16px 0 16px 16px; gap: 12px; }
-  .my-bl { width: auto; flex-direction: row; align-items: center; gap: 16px; }
-  .my-bc { flex-direction: row; gap: 14px; }
-  .my-bc b { margin-left: 4px; }
-  .my-tri { margin: 0 0 0 auto; margin-right: 16px; }
-  /* 휴대폰 — 셋째 줄(업무 요청)이 붙어도 글자가 쪼개지지 않게 줄을 넘긴다 */
-  .my-bl { flex-wrap: wrap; row-gap: 8px; padding-right: 16px; }
-  .my-bt, .my-bc > div, .my-tri { white-space: nowrap; }
-  .my-bc { flex-wrap: wrap; row-gap: 6px; }
 }
 
 /* QA 2026-10-29 — 보류 · 비공개 표시 */
@@ -158,3 +138,29 @@
   .my-tile .qk button { padding: 9px 8px; background: var(--surface); box-shadow: var(--elev1); }
   .my-chip .qk button { padding: 9px 12px; }
 }
+
+/* ── 2026-12-18 구조 손질(단순화) — 종이 두 장: 왼쪽 「먼저 처리 + 진행 중」, 오른쪽 「할 일」.
+   먼저 처리는 받은 요청 · 수정 요청 · 시작 안 한 늦은 일만, 없으면 안 그린다. 줄 목록(§ 카드 줄 · 타일 격자 금지) */
+.my-first { flex-shrink: 0; display: flex; flex-direction: column; padding-bottom: 6px; box-shadow: inset 0 -1px 0 var(--line); }
+.my-sh .my-tri { margin: 0 0 0 auto; align-self: center; }
+.my-cards { display: flex; flex-direction: column; overflow: auto; max-height: 200px; padding: 0 20px; }
+.my-card { position: relative; display: grid; grid-template-columns: 76px minmax(0,1fr) auto; align-items: center; column-gap: 14px; min-height: 46px;
+  padding: 6px 4px; cursor: pointer; box-shadow: inset 0 -1px 0 var(--line); }
+.my-card:last-child { box-shadow: none; }
+.my-card:hover { background: color-mix(in oklch, var(--accent) 4%, transparent); }
+.my-card .tag { font-size: 12px; font-weight: 800; white-space: nowrap; }
+.my-card .tt { min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.my-card .qk { display: flex; gap: 6px; }
+.my-card .qk button { border: 0; cursor: pointer; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 9px; background: var(--panel2); color: var(--sub); white-space: nowrap; }
+.my-card .qk button.s { background: var(--ink); color: var(--bg); }
+.my-tiles { grid-template-columns: minmax(0,1fr); gap: 0; padding: 0 20px 14px; }
+.my-tile { flex-direction: row; align-items: center; gap: 16px; min-height: 46px; padding: 8px 4px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--line); }
+.my-tile.hv { background: color-mix(in oklch, var(--accent) 4%, transparent); box-shadow: inset 0 -1px 0 var(--line); }
+.my-tile .r1 { flex: 1; min-width: 0; align-items: center; }
+.my-tile .bar { flex-shrink: 0; width: 96px; }
+.my-tile .qk { margin: 0; flex-shrink: 0; }
+.my-tile .qk button { flex: none; padding: 6px 12px; }
+.my-chip { min-height: 38px; }
+.my-chip .tt .who { font-weight: 500; color: var(--faint); }
+.my-ar .dt { padding-top: 11px; } .my-ar .nd { padding-top: 10px; }
+.my-mk.rv { background: color-mix(in oklch, var(--violet) 12%, transparent); color: var(--violet); }

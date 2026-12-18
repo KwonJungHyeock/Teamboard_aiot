@@ -39,3 +39,9 @@
   .cp-hint { left: 0; right: 0; }
   }
 @media (hover: none) { .tdr-file .rm { width: 40px; height: 40px; } }
+/* 한 줄 등록 — 기한 고르기를 칸 안에 늘(2026-12-18). 글자 단추, 상자 없음 */
+.cp-inl { display: flex; align-items: center; gap: 2px; font-size: 12.5px; }
+.cp-inl::before { content: "기한"; margin-right: 6px; font-weight: 700; color: var(--faint); }
+.cp-inl button { border: 0; cursor: pointer; font: inherit; font-weight: 600; padding: 5px 8px; border-radius: 8px; background: none; color: var(--sub); white-space: nowrap; }
+.cp-inl button:hover, .cp-inl button:focus-visible { color: var(--ink); background: var(--panel2); }
+@media (max-width: 979px) { .cp-inl { display: none; } }

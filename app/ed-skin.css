@@ -144,3 +144,71 @@
 /* 늦은 업무 — 글자 전체를 빨갛게 칠하지 않고, 앞 점만 산호 + 둘레 */
 .ed-app.sk .cal-ev.tk.over, .ed-app.sk .cal-it.over span { color: color-mix(in oklch, var(--red) 70%, var(--sk-ink)); }
 .ed-app.sk .cal-ev.tk.over::before { background: var(--red); box-shadow: 0 0 0 2.5px color-mix(in oklch, var(--red) 25%, transparent); }
+
+/* ══ 내 업무 (2026-12-18 시안) ══════════════════════════════════════════════
+   띠 위: 제목 · 탭 · 등록 칸. 띠 아래: 알림판 한 장 + 작업 두 장. 안쪽 칸은 상자 대신 가는 선 */
+.ed-app.sk { --amber: #c98a05; }
+[data-theme=dark] .ed-app.sk { --amber: #f2b84b; }
+.ed-app.sk .my-head .ed-h1 { color: #fff; }
+.ed-app.sk .my-head .t .tn { color: var(--sk-dim); }
+.ed-app.sk .my-tabs { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk .my-tabs button { color: var(--sk-on); }
+.ed-app.sk .my-tabs button .tn { color: var(--sk-dim); }
+.ed-app.sk .my-tabs button.on { background: #fff; color: var(--sk-navy); box-shadow: none; }
+.ed-app.sk .my-tabs button.on .tn { color: color-mix(in oklch, var(--sk-navy) 50%, transparent); }
+.ed-app.sk .my-done { background: var(--sk-glass); box-shadow: var(--sk-ring); color: var(--sk-on); }
+.ed-app.sk .my-done:hover { color: #fff; }
+.ed-app.sk .my-hr a.my-done b { color: var(--sk-y); }
+.ed-app.sk .my-done.on { background: #fff; color: var(--sk-navy); box-shadow: none; }
+/* 등록 칸 — 띠 위 흰 한 줄 */
+.ed-app.sk .ed-comp { background: var(--sk-sheet); box-shadow: 0 18px 40px -20px rgba(2, 12, 21, .7); }
+.ed-app.sk .ed-comp > input { color: var(--sk-ink); }
+.ed-app.sk .ed-comp .add { background: var(--sk-navy); color: #fff; }
+.ed-app.sk .ed-comp .add.off { opacity: .22; }
+[data-theme=dark] .ed-app.sk .ed-comp .add { background: #fff; color: var(--sk-navy); }
+
+/* 종이 세 장 — 같은 그림자, 바탕 무늬 없음 */
+.ed-app.sk .my-doing, .ed-app.sk .my-todo { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; }
+.ed-app.sk .my-flash { border-radius: 20px; }
+.ed-app.sk .my-sh span { color: var(--sk-ink); }
+.ed-app.sk .my-sh b { color: color-mix(in oklch, var(--sk-ink) 40%, transparent); }
+
+/* 알림판 — 카드 상자 · 위 색 띠 걷고, 세로 가는 선으로 나눈 칸 */
+.ed-app.sk .my-tri { background: var(--sk-navy); color: #fff; box-shadow: none; }
+[data-theme=dark] .ed-app.sk .my-tri { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .my-tri-card .acts button.pr { background: var(--sk-navy); }
+[data-theme=dark] .ed-app.sk .my-tri-card .acts button.pr { background: #fff; color: var(--sk-navy); }
+[data-theme=dark] .ed-app.sk .my-tri-card .acts button.pr kbd { background: rgb(14 42 64 / .1); color: var(--sk-navy); }
+.ed-app.sk .my-cards { gap: 0; }
+.ed-app.sk .my-card { box-shadow: inset 0 -1px 0 var(--sk-hair); }
+.ed-app.sk .my-card:hover { background: color-mix(in oklch, var(--sk-sea) 4%, transparent); }
+.ed-app.sk .my-card .tt { color: var(--sk-ink); font-size: 14px; font-weight: 700; }
+.ed-app.sk .my-first { box-shadow: inset 0 -1px 0 var(--sk-hair); }
+.ed-app.sk .my-card .cat { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk .my-card .qk button, .ed-app.sk .my-tile .qk button, .ed-app.sk .my-chip .qk button { background: color-mix(in oklch, var(--sk-navy) 6%, transparent); color: var(--sk-ink); }
+.ed-app.sk .my-card .qk button.s, .ed-app.sk .my-tile .qk button.s, .ed-app.sk .my-chip .qk button.s { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk :is(.my-card, .my-tile, .my-chip) .qk button.s { background: #fff; color: var(--sk-navy); }
+
+/* 진행 중 — 회색 타일 대신 가는 선 위의 칸, 진행 막대는 바다색 */
+.ed-app.sk .my-tile, .ed-app.sk .my-tile.hv { box-shadow: inset 0 -1px 0 var(--sk-hair); }
+.ed-app.sk .my-tile.hv { background: color-mix(in oklch, var(--sk-sea) 5%, transparent); }
+/* 한 줄 등록의 기한 고르기 */
+.ed-app.sk .cp-inl button { color: color-mix(in oklch, var(--sk-ink) 70%, transparent); }
+.ed-app.sk .cp-inl button:hover { color: var(--sk-navy); background: color-mix(in oklch, var(--sk-y) 22%, transparent); }
+.ed-app.sk .my-tile .tt { color: var(--sk-ink); }
+.ed-app.sk .my-tile .bar { height: 4px; background: color-mix(in oklch, var(--sk-navy) 8%, transparent); }
+.ed-app.sk .my-more { background: linear-gradient(180deg, transparent, var(--sk-sheet)); }
+
+/* 할 일 — 노란 레일(오늘에서 시작해 옅어짐), 칸은 가는 선 */
+.ed-app.sk .my-rail .line { background: linear-gradient(180deg, var(--sk-y), color-mix(in oklch, var(--sk-y) 30%, var(--sk-hair)) 35%, var(--sk-hair)); }
+.ed-app.sk .my-mh .l { color: var(--sk-ink); }
+.ed-app.sk .my-mh .m i { background: var(--sk-ink); }
+.ed-app.sk .my-chip { background: none; border-radius: 10px; }
+.ed-app.sk .my-chip.hv { background: color-mix(in oklch, var(--sk-sea) 6%, transparent); box-shadow: none; }
+.ed-app.sk .my-ar + .my-ar .my-chip, .ed-app.sk .my-chip + .my-chip { box-shadow: inset 0 1px 0 var(--sk-hair); }
+.ed-app.sk .my-chip .tt { color: var(--sk-ink); font-weight: 600; }
+
+/* 배지 — 긴급 산호 · 높음 황토 · 반복 바다색, 모두 옅은 바탕 + 진한 글자 */
+.ed-app.sk .ed-pri.urgent { background: color-mix(in oklch, var(--red) 14%, transparent); color: var(--red); }
+.ed-app.sk .ed-pri.high { background: color-mix(in oklch, var(--amber) 16%, transparent); color: color-mix(in oklch, var(--amber) 75%, var(--sk-ink)); }
+.ed-app.sk .my-mk.rc { background: color-mix(in oklch, var(--accent) 11%, transparent); color: var(--accent); }
