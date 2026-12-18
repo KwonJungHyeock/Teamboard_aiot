@@ -16,7 +16,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { addDays, diffDays, isEnter, isOnTask, md, personColors, STATUS_LABEL, todayKst, weekday, type EdTask } from "@/lib/ed/core";
+import { addDays, diffDays, isEnter, isOnTask, isOver, md, personColors, STATUS_LABEL, todayKst, weekday, type EdTask } from "@/lib/ed/core";
 import { PriBadge } from "../Pri";
 import { createTask, loadRequestCount, patchTask, teamPeople, useMeta, useTasks } from "../data";
 import { api, Drawer, emitChanged, useFocusParam, useOnChanged, useToast } from "../ui";
@@ -258,10 +258,12 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   // ── 내 업무 요약(팀 피드백 1) — 거르기와 상관없이 내 것 ──────────────
   const mineSum = useMemo(() => {
     const xs = (tasks ?? []).filter((t) => t.parentTaskId === null && isOnTask(t, meId) && !["done", "dropped", "proposed"].includes(t.status));
-    const over = xs.filter((t) => t.dueDate && t.dueDate < today).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+    // 내 업무 화면과 같은 기준(2026-12-18) — 보류는 「지남」으로 재촉하지 않고(isOver), 지난 것은 할 일 · 진행에 두 번 세지 않는다
+    const over = xs.filter((t) => isOver(t, today)).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+    const late = new Set(over.map((t) => t.id));
     return {
-      todo: xs.filter((t) => t.status === "todo" || t.status === "hold").length,
-      doing: xs.filter((t) => t.status === "doing" || t.status === "review").length,
+      todo: xs.filter((t) => !late.has(t.id) && (t.status === "todo" || t.status === "hold")).length,
+      doing: xs.filter((t) => !late.has(t.id) && (t.status === "doing" || t.status === "review")).length,
       dueToday: xs.filter((t) => t.dueDate === today).length,
       over,
     };
@@ -295,17 +297,21 @@ export default function Calendar({ meId, launch }: { meId: number; launch: strin
   }, [drag]); // eslint-disable-line react-hooks/exhaustive-deps
   const inDrag = (d: string) => !!drag && drag.a !== drag.b && d >= (drag.a < drag.b ? drag.a : drag.b) && d <= (drag.a < drag.b ? drag.b : drag.a);
 
-  const toggle = async (t: EdTask) => {
-    const next = t.status === "done" ? "todo" : "done";
-    setTasks((xs) => xs && xs.map((x) => (x.id === t.id ? { ...x, status: next } : x)));
-    try { await patchTask(t.id, { status: next }); } catch (e) { showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
+  // 상태 바꾸기 — 완료로 가면 「되돌리기」(원래 상태로) · 반복 업무 다음 회차 소식. 내 업무 화면과 같은 규칙(2026-12-18)
+  const setSt = async (t: EdTask, next: string) => {
+    const prev = t.status;
+    const put = (st: string) => setTasks((xs) => xs && xs.map((x) => (x.id === t.id ? { ...x, status: st } : x)));
+    put(next);
+    try {
+      const r = await patchTask(t.id, { status: next });
+      if (next === "done") showToast(r.next ? `완료 · 다음 회차 ${r.next.dueDate ? md(r.next.dueDate) : ""}` : "완료했습니다",
+        { label: "되돌리기", run: () => { put(prev); void patchTask(t.id, { status: prev }).catch((e) => showToast(e instanceof Error ? e.message : "되돌리지 못했습니다")); } });
+    } catch (e) { put(prev); showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
+  // 체크 — 끄면 진행으로(내 업무의 완료 되돌리기와 같다)
+  const toggle = (t: EdTask) => setSt(t, t.status === "done" ? "doing" : "done");
   // 단계 — 시작 전(보류) → 진행(검토) → 완료 → 시작 전
-  const step = async (t: EdTask) => {
-    const next = t.status === "done" ? "todo" : t.status === "doing" || t.status === "review" ? "done" : "doing";
-    setTasks((xs) => xs && xs.map((x) => (x.id === t.id ? { ...x, status: next } : x)));
-    try { await patchTask(t.id, { status: next }); } catch (e) { showToast(e instanceof Error ? e.message : "저장하지 못했습니다"); }
-  };
+  const step = (t: EdTask) => setSt(t, t.status === "done" ? "todo" : t.status === "doing" || t.status === "review" ? "done" : "doing");
   // 한 줄 등록 — 제목만 쓰고 Enter: 고른 날 기한 · 내 업무. 기간 · 담당은 「자세히」에서 고른다(2026-12 기호 문법 정리)
   const add = async () => {
     const title = text.trim();

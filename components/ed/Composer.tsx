@@ -6,7 +6,7 @@
 //   조합 중(한글) Enter 는 무시한다.
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { catColor, isEnter, md, todayKst, wd, addDays, weekday, mondayOf } from "@/lib/ed/core";
+import { catColor, isEnter, md, todayKst, wd, addDays, friOf, mondayOf } from "@/lib/ed/core";
 import { createTask, lastArea, rememberArea, useMeta } from "./data";
 import { useTaskKeys, useToast } from "./ui";
 import AddModal, { type AddPreset } from "./AddModal";
@@ -15,7 +15,7 @@ import "../../app/ed-taskkit.css";
 const DUE_OPTS = (today: string) => [
   { label: "오늘", v: today },
   { label: "내일", v: addDays(today, 1) },
-  { label: "이번 주 금요일", v: addDays(today, (5 - weekday(today) + 7) % 7) },
+  friOf(today),
   { label: "다음 주", v: addDays(mondayOf(today), 7) },
 ];
 
@@ -47,7 +47,8 @@ export default function Composer({ placeholder, onAdded, hotkey }: {
   const dueLabel = (d: string) => DUE_OPTS(today).find((x) => x.v === d)?.label ?? `${md(d)}(${wd(d)})`;
 
   const openTask = (id: number) => router.push(`${path}?task=${id}`, { scroll: false });
-  const openDetail = () => { setDetail({ title, kind: "task", start: due ?? undefined, who: me, area }); setText(""); setDue(null); };
+  // 기한을 안 골랐으면 등록 창에서도 「기한 없음」 그대로(전에는 오늘로 바뀌었다)
+  const openDetail = () => { setDetail({ title, kind: "task", start: due ?? undefined, end: due ?? "", who: me, area }); setText(""); setDue(null); };
 
   const ready = title.length > 0 && !busy;
   const add = async () => {

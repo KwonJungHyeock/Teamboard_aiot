@@ -61,6 +61,11 @@ export function md(iso: string): string { return `${iso.slice(5, 7)}.${iso.slice
 export function mdw(iso: string): string { return `${md(iso)}(${wd(iso)})`; }
 /** 이번 주 월요일 */
 export function mondayOf(iso: string): string { const w = weekday(iso); return addDays(iso, w === 0 ? -6 : 1 - w); }
+/** 금요일 추천 — 월요일 시작 주. 금 · 토 · 일에는 「이번 주」가 지났거나 오늘이라 다음 주 금요일로(2026-12-18 점검) */
+export function friOf(today: string): { v: string; label: string } {
+  const f = addDays(mondayOf(today), 4);
+  return f > today ? { v: f, label: "이번 주 금요일" } : { v: addDays(f, 7), label: "다음 주 금요일" };
+}
 
 /** 상태 판정 — 지남은 기한 < 오늘 && 미완 */
 export function lookOf(t: { status: string; dueDate: string | null }, today = todayKst()): Look {

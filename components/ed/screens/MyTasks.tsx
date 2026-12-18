@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { addDays, catColor, diffDays, dMinus, isOnTask, isOver, md, mdw, mondayOf, priorityRank, RECUR_LABEL, todayKst, weekday, wd, type EdTask } from "@/lib/ed/core";
+import { addDays, catColor, diffDays, dMinus, friOf, isOnTask, isOver, md, mdw, mondayOf, priorityRank, RECUR_LABEL, todayKst, wd, type EdTask } from "@/lib/ed/core";
 import { PriBadge } from "../Pri";
 import Composer from "../Composer";
 import { deleteTask, patchTask, restoreTask, useMeta, useTasks, type Revision } from "../data";
@@ -101,8 +101,8 @@ export default function MyTasks() {
   const top = useMemo(() => (tasks ?? []).filter((t) => !t.parentTaskId && t.status !== "dropped" && t.status !== "proposed"), [tasks]);
   const inTab = useCallback((t: EdTask, k: Tab = tab) => (k === "mine" ? isOnTask(t, me) : t.createdById === me && !isOnTask(t, me)), [tab, me]);
   const pool = top.filter((t) => inTab(t));
-  // 급한 것 먼저, 같은 급이면 기한 순
-  const byDue = (a: EdTask, b: EdTask) => priorityRank(a.priority) - priorityRank(b.priority) || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.id - b.id;
+  // 기한 순 — 우선순위는 같은 날 안에서만(전에는 우선순위가 먼저라 레일 날짜가 뒤섞이고 달 머리가 두 번 나왔다, 2026-12-18)
+  const byDue = (a: EdTask, b: EdTask) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || priorityRank(a.priority) - priorityRank(b.priority) || a.id - b.id;
   const lane = (k: Lane) => pool.filter((t) => laneOf(t, revOf.get(t.id), today) === k).sort(byDue);
   const over = lane("over"), fix = lane("fix"), doing = lane("doing"), todo = lane("todo"), done = lane("done");
   const alerts = [...over, ...fix];
@@ -148,7 +148,7 @@ export default function MyTasks() {
   };
   const start = (id: number) => exit(id, "right", async () => { await setStatus(id, "doing"); setFlash((f) => f + 1); }, 450);
 
-  const fri = addDays(today, (5 - weekday(today) + 7) % 7);
+  const friO = friOf(today), fri = friO.v;
   const nextWeek = addDays(mondayOf(today), 7);
 
   // ── 한 번에 정리 ─────────────────────────────────────────────
@@ -165,7 +165,7 @@ export default function MyTasks() {
       if (a === "today") { n.moved++; await setDue(id, today); }
       else if (a === "fri") { n.moved++; await setDue(id, fri); }
       else if (a === "next") { n.moved++; await setDue(id, nextWeek); }
-      else if (a === "done") { n.done++; await setStatus(id, "done"); }
+      else if (a === "done") { n.done++; const r = await setStatus(id, "done"); if (r.next) showToast(`반복 업무 · 다음 회차 ${r.next.dueDate ? md(r.next.dueDate) : ""}`); }
       else if (a === "del") {
         n.del++; await deleteTask(id);
         showToast("지웠습니다", { label: "되돌리기", run: () => void restoreTask(id).catch((e) => showToast(e instanceof Error ? e.message : "되살리지 못했습니다")) });
@@ -281,7 +281,8 @@ export default function MyTasks() {
             const k = kids.get(t.id);
             const isDone = t.status === "done";
             const review = t.status === "review";
-            const p = k && k.n ? k.d / k.n : t.progress > 0 ? t.progress / 100 : review ? 0.9 : 0.15;
+            // 막대는 근거가 있을 때만 — 하위 업무 비율 · 지정된 사람이 넣은 진척. 없으면 그리지 않는다(전에는 15% · 검토 90% 를 그냥 그렸다)
+            const p = k && k.n ? k.d / k.n : t.progress > 0 ? t.progress / 100 : null;
             const hv = hover === t.id && !leaving[t.id];
             const o = t.dueDate ? diffDays(t.dueDate, today) : null;
             return (
@@ -292,8 +293,8 @@ export default function MyTasks() {
                   <span className="tt">{t.title}</span><Marks t={t} me={me} />
                   <span className="d" style={{ color: isDone ? "var(--green)" : o !== null && o <= 1 ? "var(--amber)" : "var(--sub)" }}>{isDone ? "완료" : dLabel(t.dueDate, today)}</span>
                 </div>
-                {(!hv || touch) && (
-                  <div className="bar"><i style={{ width: mounted ? `${(isDone ? 1 : p) * 100}%` : "0%", background: isDone ? "var(--green)" : review ? "var(--violet)" : "var(--accent)", transitionDelay: `${(0.3 + i * 0.08).toFixed(2)}s` }} /></div>
+                {(!hv || touch) && (isDone || p !== null) && (
+                  <div className="bar"><i style={{ width: mounted ? `${(isDone ? 1 : p ?? 0) * 100}%` : "0%", background: isDone ? "var(--green)" : review ? "var(--violet)" : "var(--accent)", transitionDelay: `${(0.3 + i * 0.08).toFixed(2)}s` }} /></div>
                 )}
                 {(hv || touch) && (
                   <div className="qk" onClick={(e) => e.stopPropagation()}>
@@ -378,7 +379,7 @@ export default function MyTasks() {
   if (triage) {
     const cur = triage.i < triage.q.length ? top.find((t) => t.id === triage.q[triage.i]) : null;
     const acts: [string, string, string, string, boolean][] = [
-      ["1", "오늘", "today", "var(--amber)", true], ["2", "금요일", "fri", "var(--ink)", true], ["3", "다음 주", "next", "var(--ink)", true],
+      ["1", "오늘", "today", "var(--amber)", true], ["2", friO.label.replace(" 금요일", " 금"), "fri", "var(--ink)", true], ["3", "다음 주", "next", "var(--ink)", true],
       ["4", "완료", "done", "var(--green)", true], ["5", "삭제", "del", "var(--red)", false], ["6", "건너뛰기", "skip", "var(--sub)", false],
     ];
     tri = (
