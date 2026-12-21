@@ -18,6 +18,12 @@ export function teamPeople(m: Meta | null): Person[] {
   const rank = (id: number) => (id === m.me.id ? -1 : order.includes(id) ? order.indexOf(id) : order.length);
   return m.people.filter((p) => p.id === m.me.id || !hidden.has(p.id)).sort((a, b) => rank(a.id) - rank(b.id) || a.id - b.id);
 }
+/** 고르는 목록(담당 · 참석자 · 사람 바꾸기) — 숨긴 사람은 빼되, 지금 골라 둔 사람은 남긴다(값이 빈칸으로 보이지 않게) */
+export function pickPeople(m: Meta | null, keep: readonly (number | null | undefined)[] = []): Person[] {
+  if (!m) return [];
+  const base = teamPeople(m), ids = new Set(base.map((p) => p.id));
+  return [...base, ...m.people.filter((p) => keep.includes(p.id) && !ids.has(p.id))];
+}
 export interface Revision { id: number; taskId: number; requesterId: number; requesterName: string; memo: string; createdAt: string }
 
 let metaCache: Promise<Meta> | null = null;

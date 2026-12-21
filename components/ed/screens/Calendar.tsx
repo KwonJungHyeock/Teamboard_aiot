@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addDays, diffDays, isEnter, isOnTask, isOver, md, personColors, STATUS_LABEL, todayKst, weekday, type EdTask } from "@/lib/ed/core";
 import { PriBadge } from "../Pri";
-import { createTask, loadRequestCount, patchTask, teamPeople, useMeta, useTasks } from "../data";
+import { createTask, loadRequestCount, patchTask, pickPeople, teamPeople, useMeta, useTasks } from "../data";
 import { api, Drawer, emitChanged, useFocusParam, useOnChanged, useToast } from "../ui";
 import AddModal, { type AddPreset } from "../AddModal";
 import { canStart, planEnded, planWhen, usePlannedMeetings, useStartPlanned, type PlannedMeeting } from "./MeetingPlan";
@@ -653,7 +653,7 @@ function EventDrawer({ ev, canEdit, onClose, onToast, onStart }: { ev: CalEvent;
     return run(() => api(url, { method: ev.kind === "me" ? "PUT" : "PATCH", body }), "일정을 고쳤습니다");
   };
   const del = () => { if (!arm) { setArm(true); return; } void run(() => api(url, { method: "DELETE" }), "일정을 지웠습니다"); };
-  const people = meta?.people ?? [];
+  const people = pickPeople(meta, ev.participantIds);
 
   return (
     <Drawer onClose={onClose} width={420} label="일정">

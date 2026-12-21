@@ -305,7 +305,7 @@ export default function Tasks() {
           <select aria-label="담당 바꾸기" value="" disabled={busy}
                   onChange={(e) => { const p = meta?.people.find((x) => x.id === Number(e.target.value)); if (p && window.confirm(`고른 ${sel.length}건의 담당을 ${p.name} 님으로 바로 바꿀까요?\n(나만 보는 업무는 바뀌지 않습니다)`)) void bulk(`담당을 ${p.name} 님으로 바꿨어요`, () => ({ assigneeId: p.id }), (t) => ({ assigneeId: t.assigneeId })); }}>
             <option value="">담당…</option>
-            {(meta?.people ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {teamPeople(meta).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <select aria-label="우선순위 바꾸기" value="" disabled={busy}
                   onChange={(e) => { const v = e.target.value; const o = PRIORITY_OPTS.find((x) => x.v === v); if (o) void bulk(`우선순위를 ${o.label}(으)로 바꿨어요`, () => ({ priority: v }), (t) => ({ priority: t.priority ?? "mid" })); }}>

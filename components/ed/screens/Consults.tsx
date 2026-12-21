@@ -14,7 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { todayKst, md } from "@/lib/ed/core";
 import { CONSULT_CHANNELS, CONSULT_KINDS, CONSULT_STATUSES, consultStatusLabel, parseConsultLine, type ConsultStatus } from "@/lib/consult-words";
 import { downloadXlsx } from "@/lib/ed/xlsx";
-import { createTask, useMeta } from "../data";
+import { createTask, pickPeople, useMeta } from "../data";
 import { DateIn } from "../AddModal";
 import { api, Drawer, emitChanged, Modal, Seg, useOnChanged, useToast } from "../ui";
 import { MinutePick, Outreach } from "../outreach";
@@ -210,7 +210,7 @@ function Compose({ onClose, onDone }: { onClose: () => void; onDone: (id: number
         <div className="am-grid">
           <label className="am-f"><span>담당</span>
             <select className="ed-input" value={f.ownerId} onChange={(e) => put({ ownerId: e.target.value ? Number(e.target.value) : "" })}>
-              <option value="">나중에 정하기</option>{meta?.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="">나중에 정하기</option>{pickPeople(meta, [f.ownerId === "" ? null : f.ownerId]).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label>
           <label className="am-f"><span>다음 연락일 <small>선택</small></span><DateIn label="다음 연락일" value={f.nextOn} min={todayKst()} onChange={(v) => put({ nextOn: v })} /></label>
         </div>
@@ -307,7 +307,7 @@ function Detail({ id, me, onClose, onChanged }: { id: number; me: { id: number; 
         <div className="cs-two">
           <label className="ed-field"><span>담당</span>
             <select className="ed-input" value={c.ownerId ?? ""} onChange={(e) => void patch({ ownerId: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">담당 없음</option>{meta?.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="">담당 없음</option>{pickPeople(meta, [c.ownerId]).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label>
           <div className="ed-field"><span>다음 연락일</span>
             <DateIn label="다음 연락일" value={c.nextOn ?? ""} onChange={(v) => void patch({ nextOn: v || null })} /></div>

@@ -7,7 +7,7 @@
 // 2026-12 점검: 삭제는 한 번 묻고 5초 「되돌리기」 · 댓글(누가 · 언제) · 파일 붙이기 · 반복 · 담당을 남으로 바꾸면 한 번 묻는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ago, dueBadge, initial, isEnter, md, RECUR_OPTS, STATUS_LABEL, todayKst, type EdTask, type RecurV, type Status } from "@/lib/ed/core";
-import { areaOpts, canMakeGoal, createTask, deleteTask, dropArea, dropGoal, goalOpts, makeArea, makeGoal, loadRevisions, patchTask, restoreTask, useMeta, type Revision } from "./data";
+import { areaOpts, canMakeGoal, createTask, deleteTask, dropArea, dropGoal, goalOpts, makeArea, makeGoal, loadRevisions, patchTask, pickPeople, restoreTask, useMeta, type Revision } from "./data";
 import Combo from "./Combo";
 import { DateIn } from "./AddModal";
 import { PriPick } from "./Pri";
@@ -259,7 +259,7 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
               <select className="ed-input" value={t.assigneeId ?? ""} disabled={t.visibility === "private"}
                       onChange={(e) => changeAssignee(Number(e.target.value))}>
                 {t.assigneeId === null && <option value="">담당 없음</option>}
-                {meta.people.map((p) => <option key={p.id} value={p.id}>{p.id === me ? `나 · ${p.name}` : p.name}</option>)}
+                {pickPeople(meta, [t.assigneeId]).map((p) => <option key={p.id} value={p.id}>{p.id === me ? `나 · ${p.name}` : p.name}</option>)}
               </select>
             </label>
             {t.createdById === me ? (
@@ -282,11 +282,11 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
                   {m.id === me ? `나 · ${m.name}` : m.name}<b aria-hidden="true">✕</b>
                 </button>
               ))}
-              {meta.people.some((p) => p.id !== t.assigneeId && !(t.members ?? []).some((m) => m.id === p.id)) && (
+              {pickPeople(meta).some((p) => p.id !== t.assigneeId && !(t.members ?? []).some((m) => m.id === p.id)) && (
                 <select className="ed-chip tdr-addsel" value="" aria-label="함께하는 사람 더하기"
                         onChange={(e) => { const p = meta.people.find((x) => x.id === Number(e.target.value)); if (!p) return; const next = [...(t.members ?? []), p]; void save({ memberIds: next.map((x) => x.id), members: next }); }}>
                   <option value="">+ 더하기</option>
-                  {meta.people.filter((p) => p.id !== t.assigneeId && !(t.members ?? []).some((m) => m.id === p.id))
+                  {pickPeople(meta).filter((p) => p.id !== t.assigneeId && !(t.members ?? []).some((m) => m.id === p.id))
                     .map((p) => <option key={p.id} value={p.id}>{p.id === me ? `나 · ${p.name}` : p.name}</option>)}
                 </select>
               )}

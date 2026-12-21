@@ -8,7 +8,7 @@
 //   일정: 이름 · 기간 · 팀/나만.
 import { useState } from "react";
 import { addDays, diffDays, md, PRIORITY_LABEL, RECUR_OPTS, todayKst, type RecurV } from "@/lib/ed/core";
-import { areaOpts, canMakeGoal, createTask, dropArea, dropGoal, goalOpts, lastArea, makeArea, makeGoal, rememberArea, sendRequest, useMeta } from "./data";
+import { areaOpts, canMakeGoal, createTask, dropArea, dropGoal, goalOpts, lastArea, makeArea, makeGoal, pickPeople, rememberArea, sendRequest, useMeta } from "./data";
 import Combo from "./Combo";
 import { PriPick } from "./Pri";
 import type { PriorityV } from "@/lib/ed/core";
@@ -110,7 +110,7 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
     } catch (e) { fail(e); setBusy(false); }
   };
   const onEnter = (e: React.KeyboardEvent) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } };
-  const others = (meta?.people ?? []).filter((p) => p.id !== assignee);
+  const others = pickPeople(meta).filter((p) => p.id !== assignee);
   const nm = (p: { id: number; name: string }) => (p.id === me ? `나 · ${p.name}` : p.name);
 
   return (
@@ -150,7 +150,7 @@ export default function AddModal({ preset, onClose, onDone }: { preset?: AddPres
               <span>{asRequest ? "받는 사람" : "담당"}</span>
               <select className="ed-input" value={asRequest && assignee === me ? "" : assignee ?? ""} disabled={personal} onChange={(e) => setWho(e.target.value ? Number(e.target.value) : "")}>
                 {asRequest && assignee === me && <option value="">받는 사람 고르기</option>}
-                {meta?.people.filter((p) => !asRequest || p.id !== me).map((p) => <option key={p.id} value={p.id}>{nm(p)}</option>)}
+                {pickPeople(meta, [typeof assignee === "number" ? assignee : null]).filter((p) => !asRequest || p.id !== me).map((p) => <option key={p.id} value={p.id}>{nm(p)}</option>)}
               </select>
             </label>
             {showSend && (

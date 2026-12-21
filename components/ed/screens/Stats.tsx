@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDays, md } from "@/lib/ed/core";
 import { api } from "../ui";
-import { useMeta } from "../data";
+import { pickPeople, useMeta } from "../data";
 import { downloadXlsx } from "@/lib/ed/xlsx";
 import type { StatsData } from "@/lib/ed/stats";
 
@@ -79,7 +79,7 @@ export default function Stats({ initialMonth }: { initialMonth: string }) {
         {meta && (
           <select className="ed-input pc-pick" value="team" aria-label="사람 바꾸기" onChange={(e) => router.push(`/v3/people/${e.target.value}`)}>
             <option value="team">팀 전체</option>
-            {meta.people.map((x) => <option key={x.id} value={x.id}>{x.id === meta.me.id ? `나 · ${x.name}` : x.name}</option>)}
+            {pickPeople(meta).map((x) => <option key={x.id} value={x.id}>{x.id === meta.me.id ? `나 · ${x.name}` : x.name}</option>)}
           </select>
         )}
         <div className="st-mon">

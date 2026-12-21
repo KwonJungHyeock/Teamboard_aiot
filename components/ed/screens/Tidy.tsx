@@ -9,7 +9,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addDays, todayKst, type EdTask } from "@/lib/ed/core";
-import { areaOpts, dropArea, goalOpts, makeArea, patchTask, useMeta, useTasks } from "../data";
+import { areaOpts, dropArea, goalOpts, makeArea, patchTask, teamPeople, useMeta, useTasks } from "../data";
 import Combo from "../Combo";
 import { DateIn } from "../AddModal";
 import { emitChanged, useToast } from "../ui";
@@ -71,7 +71,7 @@ export default function Tidy({ embedded = false }: { embedded?: boolean }) {
         {key === "who" && (
           <select className="ed-input" value="" aria-label="담당 고르기" disabled={busy}
                   onChange={(e) => { const p = meta.people.find((x) => x.id === Number(e.target.value)); if (p) many({ assigneeId: p.id }, { assigneeId: p.id, assigneeName: p.name }, `담당 · ${p.name}`); }}>
-            <option value="">담당 고르기</option>{meta.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <option value="">담당 고르기</option>{teamPeople(meta).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
         {(key === "due" || key === "area" || key === "goal") && (
@@ -100,7 +100,7 @@ export default function Tidy({ embedded = false }: { embedded?: boolean }) {
     if (key === "who") return (
       <select className="ed-input" value="" aria-label="담당 고르기"
               onChange={(e) => { const p = meta.people.find((x) => x.id === Number(e.target.value)); if (p) void save(t, { assigneeId: p.id }, { assigneeId: p.id, assigneeName: p.name }, `담당 · ${p.name}`); }}>
-        <option value="">담당 고르기</option>{meta.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        <option value="">담당 고르기</option>{teamPeople(meta).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
     );
     if (key === "due") return <DateIn label="기한" value="" min={t.startDate ?? undefined} onChange={(v) => { if (v) void save(t, { dueDate: v }, { dueDate: v }, "기한을 넣었습니다"); }} />;

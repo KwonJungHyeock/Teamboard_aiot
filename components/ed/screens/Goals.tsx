@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { diffDays, isEnter, lookOf, todayKst, wd, type EdTask, type Look } from "@/lib/ed/core";
-import { createTask, patchTask, useMeta, useTasks, type Meta } from "../data";
+import { createTask, patchTask, pickPeople, useMeta, useTasks, type Meta } from "../data";
 import { api, Drawer, Seg, useOnChanged, usePop, useToast } from "../ui";
 
 interface GNode {
@@ -455,7 +455,7 @@ function EditGoal({ g, all, meta, today, toast, done }: {
         <label><span>담당</span>
           <select className="ed-input" value={owner ?? ""} onChange={(e) => setOwner(e.target.value ? Number(e.target.value) : null)}>
             <option value="">담당 없음(팀 전체)</option>
-            {(meta?.people ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {pickPeople(meta, [owner]).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
       )}

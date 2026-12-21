@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addDays, isEnter, md, todayKst } from "@/lib/ed/core";
-import { useMeta } from "../data";
+import { pickPeople, useMeta } from "../data";
 import { api, emitChanged, Modal, useOnChanged } from "../ui";
 
 export interface PlannedMeeting {
@@ -100,7 +100,7 @@ export function ReserveModal({ title: t0 = "", date: d0, onClose, onDone }: { ti
         <div className="am-f">
           <span>참석자 <small>시작할 때 알림이 갑니다 · 아무도 안 고르면 팀 전원</small></span>
           <div className="am-checks">
-            {(meta?.people ?? []).map((p) => (
+            {pickPeople(meta, who).map((p) => (
               <label key={p.id} className={`am-radio${who.includes(p.id) ? " on" : ""}`}>
                 <input type="checkbox" checked={who.includes(p.id)} onChange={() => toggle(p.id)} />
                 <span>{p.id === meta?.me.id ? `나 · ${p.name}` : p.name}</span>

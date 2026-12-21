@@ -13,6 +13,7 @@
 //   · 기한 준수율   그 달에 완료한 업무 중 기한이 있는 것 — 기한 안(완료일 ≤ 기한) / 늦음. 사람별로도
 // 기준일: 고른 달이 이번 달이면 오늘, 지난 달이면 그 달 말일, 앞 달이면 그 달 1일.
 import { query } from "../db";
+import { teamLayout } from "../team";
 import { countableSql } from "../progress";
 import { visibleTaskSql } from "../visibility";
 
@@ -57,7 +58,7 @@ const monday = (iso: string) => { const w = new Date(`${iso}T00:00:00Z`).getUTCD
 const norm = (s: string): St4 => (s === "doing" || s === "review" || s === "done" ? s : "todo");
 
 export async function getStats(viewerId: number, month: string, today: string): Promise<StatsData> {
-  const [rows, people, areas] = await Promise.all([
+  const [rows, allPeople, areas, lay] = await Promise.all([
     query<Row>(
       `SELECT t.id, t.status, t.due_date::text AS due,
               ((t.completed_at AT TIME ZONE 'Asia/Seoul')::date)::text AS done_on,
@@ -67,7 +68,11 @@ export async function getStats(viewerId: number, month: string, today: string): 
         WHERE ${countableSql("t")} AND t.parent_task_id IS NULL AND ${visibleTaskSql("$1")}`, [viewerId]),
     query<{ id: number; name: string }>(`SELECT id, display_name AS name FROM actor WHERE type = 'human' AND is_active ORDER BY id`),
     query<{ id: number; name: string }>(`SELECT id, name FROM area WHERE is_active ORDER BY sort_order, id`),
+    teamLayout(),
   ]);
+  // 사람별 줄 — 팀 소개 「사람 정하기」에서 숨긴 계정은 빼고 그 순서대로(2026-12-21)
+  const hid = new Set(lay.hidden), rk = (id: number) => { const i = lay.order.indexOf(id); return i < 0 ? lay.order.length : i; };
+  const people = allPeople.filter((p) => !hid.has(p.id)).sort((a, b) => rk(a.id) - rk(b.id));
   const curMonth = today.slice(0, 7);
   const live = month === curMonth;
   const mStart = `${month}-01`, mEnd = monthEnd(month);

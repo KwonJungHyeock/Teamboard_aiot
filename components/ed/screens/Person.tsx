@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { STATUS_LABEL, type Status } from "@/lib/ed/core";
 import { downloadXlsx } from "@/lib/ed/xlsx";
 import type { PersonCard } from "@/lib/person-card";
-import { useMeta } from "../data";
+import { pickPeople, useMeta } from "../data";
 import { Seg } from "../ui";
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
@@ -84,7 +84,7 @@ export default function Person({ personId, meId }: { personId: number; meId: num
           {canLead && meta && (
             <select className="ed-input pc-pick" value={personId} aria-label="사람 바꾸기" onChange={(e) => router.push(`/v3/people/${e.target.value}`)}>
               <option value="team">팀 전체</option>
-              {meta.people.map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `나 · ${p.name}` : p.name}</option>)}
+              {pickPeople(meta, [personId]).map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `나 · ${p.name}` : p.name}</option>)}
             </select>
           )}
         </div>

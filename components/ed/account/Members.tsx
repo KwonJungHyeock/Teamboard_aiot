@@ -7,6 +7,7 @@
 // 규칙은 lib/v3/members.ts(서버와 같은 기준), API 는 /api/members 그대로.
 import { useCallback, useEffect, useState } from "react";
 import { initial, isEnter } from "@/lib/ed/core";
+import { useMeta } from "../data";
 import {
   whyCannotLower, whyCannotDeactivate, grantFixedWhy, roleBlocked, grantOffBlocked, ROLE_LABEL, ROLE_CHOICES, type MemberRow,
 } from "@/lib/v3/members";
@@ -72,6 +73,7 @@ const ADMIN_MAX = 2;
 
 export default function Members({ me }: { me: number }) {
   const [rows, setRows] = useState<MemberRow[] | null>(null);
+  const meta = useMeta();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
   const [note, setNote] = useState<Record<number, string>>({});
@@ -105,11 +107,37 @@ export default function Members({ me }: { me: number }) {
   const list = rows ?? [];
   const live = list.filter((m) => m.isActive);
   const gone = list.filter((m) => !m.isActive);
+  // 팀 소개 「사람 정하기」에서 숨긴 계정(관리 계정 등)은 접어 둔다 — 지우지 않고, 펼치면 그대로 고칠 수 있다(2026-12-21 대표)
+  const hiddenIds = new Set(meta?.team?.hidden ?? []);
+  const shown = live.filter((m) => !hiddenIds.has(m.id)), quiet = live.filter((m) => hiddenIds.has(m.id));
   // 관리자 기준 2명(대표 · 팀장, 2026-12-17 개인정보 점검) — 넘으면 표시만 한다
   const admins = live.filter((m) => m.role === "admin" || m.adminGrant).length;
   const remove = (m: MemberRow) => {
     if (!window.confirm(`${m.name}님을 구성원에서 지울까요?\n로그인할 수 없게 되고 담당자 목록에서 빠집니다.\n남긴 업무 · 기록은 그대로 남고, 아래 「지운 구성원」에서 되살릴 수 있습니다.`)) return;
     void send(m.id, { isActive: false });
+  };
+  const row = (m: MemberRow) => {
+    // 줄 아래 글은 고칠 수 없는 이유 · 오류만 — 삭제를 못 하는 이유는 삭제 버튼에 대면 보인다
+    const why = note[m.id] || whyCannotLower(list, m);
+    const offWhy = whyCannotDeactivate(list, m, me);
+    const fixed = grantFixedWhy(m);
+    return (
+      <div key={m.id} className="mem-row">
+        <span className="ed-av">{initial(m.name)}</span>
+        <div className="mem-who"><b>{m.name}</b><small>{m.email || "—"}
+          <button type="button" className="mem-pw" disabled={busy === m.id} onClick={() => void reissue(m)}>임시 비밀번호 다시 발급</button></small></div>
+        <select className="ed-input mem-sel" aria-label={`${m.name} 역할`} value={m.role} disabled={busy === m.id} onChange={(e) => void send(m.id, { role: e.target.value })}>
+          {ROLE_CHOICES.map((r) => <option key={r} value={r} disabled={r !== m.role && roleBlocked(list, m, r)}>{ROLE_LABEL[r]}</option>)}
+        </select>
+        {fixed ? <span className="ed-badge" title={fixed}>권한 고정</span> : (
+          <button type="button" className={`ed-chip${m.adminGrant ? " on" : ""}`} disabled={busy === m.id || grantOffBlocked(list, m)}
+                  aria-pressed={m.adminGrant} onClick={() => void send(m.id, { adminGrant: !m.adminGrant })}>관리자 권한{m.adminGrant ? " ✓" : ""}</button>
+        )}
+        <button type="button" className="ed-btn sm gh red" disabled={busy === m.id || offWhy !== null}
+                title={offWhy ?? undefined} onClick={() => remove(m)}>삭제</button>
+        {why && <div className="mem-why">{why}</div>}
+      </div>
+    );
   };
   return (
     <div className="ed-page">
@@ -120,30 +148,14 @@ export default function Members({ me }: { me: number }) {
       <AddMember onDone={load} />
       {reissued && <Issued made={reissued} again onDone={() => setReissued(null)} />}
       <section className="ed-sec q" style={{ gap: 0, padding: "8px 22px" }}>
-        {rows === null ? <div className="ed-empty">불러오는 중</div> : live.length === 0 ? <div className="ed-empty">비어 있음</div> : live.map((m) => {
-          // 줄 아래 글은 고칠 수 없는 이유 · 오류만 — 삭제를 못 하는 이유는 삭제 버튼에 대면 보인다
-          const why = note[m.id] || whyCannotLower(list, m);
-          const offWhy = whyCannotDeactivate(list, m, me);
-          const fixed = grantFixedWhy(m);
-          return (
-            <div key={m.id} className="mem-row">
-              <span className="ed-av">{initial(m.name)}</span>
-              <div className="mem-who"><b>{m.name}</b><small>{m.email || "—"}
-                <button type="button" className="mem-pw" disabled={busy === m.id} onClick={() => void reissue(m)}>임시 비밀번호 다시 발급</button></small></div>
-              <select className="ed-input mem-sel" aria-label={`${m.name} 역할`} value={m.role} disabled={busy === m.id} onChange={(e) => void send(m.id, { role: e.target.value })}>
-                {ROLE_CHOICES.map((r) => <option key={r} value={r} disabled={r !== m.role && roleBlocked(list, m, r)}>{ROLE_LABEL[r]}</option>)}
-              </select>
-              {fixed ? <span className="ed-badge" title={fixed}>권한 고정</span> : (
-                <button type="button" className={`ed-chip${m.adminGrant ? " on" : ""}`} disabled={busy === m.id || grantOffBlocked(list, m)}
-                        aria-pressed={m.adminGrant} onClick={() => void send(m.id, { adminGrant: !m.adminGrant })}>관리자 권한{m.adminGrant ? " ✓" : ""}</button>
-              )}
-              <button type="button" className="ed-btn sm gh red" disabled={busy === m.id || offWhy !== null}
-                      title={offWhy ?? undefined} onClick={() => remove(m)}>삭제</button>
-              {why && <div className="mem-why">{why}</div>}
-            </div>
-          );
-        })}
+        {rows === null ? <div className="ed-empty">불러오는 중</div> : shown.length === 0 ? <div className="ed-empty">비어 있음</div> : shown.map(row)}
       </section>
+      {quiet.length > 0 && (
+        <details className="ed-sec q mem-quiet" style={{ gap: 0, padding: "12px 22px" }}>
+          <summary title="팀 소개 「사람 정하기」에서 숨긴 계정 — 팀 화면 · 담당 고르기에 나오지 않습니다">팀에 안 보이는 계정 <b className="tn">{quiet.length}</b></summary>
+          {quiet.map(row)}
+        </details>
+      )}
       {gone.length > 0 && (
         <section className="ed-sec q" style={{ gap: 0, padding: "12px 22px" }}>
           <h2 style={{ marginBottom: 6 }}>지운 구성원</h2>

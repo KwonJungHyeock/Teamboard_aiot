@@ -620,3 +620,9 @@ button.ed-act:hover { background: var(--panel2); }
 .mem-admins.over { color: var(--red); font-weight: 600; }
 /* 회의 예약 안건(3차) — 한 줄에 하나 */
 .am-agenda { resize: vertical; min-height: 66px; font: inherit; font-size: 13.5px; line-height: 1.5; }
+/* 구성원 — 팀에 안 보이는 계정은 접어 둔다(2026-12-21) */
+.mem-quiet > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; padding: 4px 0 6px; font-size: 14px; font-weight: 700; color: var(--sub); }
+.mem-quiet > summary::-webkit-details-marker { display: none; }
+.mem-quiet > summary::after { content: "펼치기"; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--faint); }
+.mem-quiet[open] > summary::after { content: "접기"; }
+.mem-quiet > summary b { color: var(--faint); }

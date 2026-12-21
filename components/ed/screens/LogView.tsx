@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMeta, useTasks } from "../data";
+import { pickPeople, useMeta, useTasks } from "../data";
 import Combo from "../Combo";
 import { addDays, catColor, isEnter, todayKst, weekday } from "@/lib/ed/core";
 import { blobSrc } from "@/lib/upload";
@@ -244,7 +244,7 @@ export default function LogView({ meId }: { meId: number }) {
           {lead && meta && (
             <select className="ed-input log-who" value={owner ?? meId} aria-label="누구의 업무일지"
                     onChange={(e) => { const v = Number(e.target.value); router.push(v === meId ? "/v3/log" : `/v3/log?owner=${v}`); }}>
-              {meta.people.map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `내 일지 · ${p.name}` : `${p.name} 일지`}</option>)}
+              {pickPeople(meta, [owner ?? meId]).map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `내 일지 · ${p.name}` : `${p.name} 일지`}</option>)}
             </select>
           )}
           {readOnly ? <Link href={`/v3/people/${owner}`} className="log-rep">성과 카드 →</Link>
