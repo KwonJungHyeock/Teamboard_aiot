@@ -24,6 +24,8 @@ import { addDays, initial, isEnter, md, todayKst } from "@/lib/ed/core";
 import { printMinutes, saveText, saveWord, type MinutesDoc } from "@/lib/ed/minutes-export";
 import { uploadMeetingFile } from "@/lib/ed/meeting-upload";
 import { Modal, Seg, useToast } from "../ui";
+import { pfGet } from "../pf-cache";
+import { METRIC_TAG, weekLine, type WeekIn } from "@/lib/week-metrics";
 import MeetingNotes, { type NotesState } from "./MeetingNotes";
 
 type Kind = "agenda" | "link" | "decision" | "action" | "note" | "chat" | "file";
@@ -415,15 +417,29 @@ export default function Room({ initial: init, me, lead, domain, people }: {
     void pull();
   };
 
+  // 주간 지표 한 줄 — 핵심 지표와 같은 식의 숫자를 그날 값으로 안건에 남긴다(2026-12-21 주간 지표 리뷰 축소판)
+  const [metBusy, setMetBusy] = useState(false);
+  const addMetrics = async () => {
+    if (metBusy || ended) return;
+    setMetBusy(true);
+    try {
+      const r = await pfGet<{ latest: { takenAt: string } | null } & Omit<WeekIn, "takenAt" | "daily"> & { daily: WeekIn["daily"]; dailyCustomer?: WeekIn["daily"] }>("/api/ed/platform");
+      if (!r.latest) { showToast("플랫폼 숫자가 아직 없어요"); return; }
+      await addPlan("agenda", weekLine({ takenAt: r.latest.takenAt, users: r.users, passes: r.passes, daily: r.dailyCustomer ?? r.daily, internal: r.internal }));
+    } catch (e) { showToast(e instanceof Error ? e.message : "지표를 불러오지 못했습니다"); }
+    finally { setMetBusy(false); }
+  };
+
   // 안건 — 왼쪽 줄(넓을 때) · 오른쪽 패널 맨 위(좁을 때). 같은 것을 두 자리에 그린다
   const agendaSec = (
               <div className="rm-ps ag">
                 <div className="h"><b>안건</b><span className="tn">{agenda.filter((a) => a.meta.done).length}/{agenda.length}</span>
+                  {!ended && <button type="button" className="mx" disabled={metBusy} title="핵심 지표 숫자를 오늘 값으로 안건에 한 줄 남깁니다" onClick={() => void addMetrics()}>+ 지표</button>}
                   {curItem && !ended && <button type="button" className="nx" onClick={() => void nextAgenda()}>다음 →</button>}</div>
                 {agenda.map((it, i) => {
                   const done = !!it.meta.done, isCur = i === cur;
                   return (
-                    <div key={it.id} className={`rm-it${isCur ? " cur" : ""}${done ? " past" : ""}`}>
+                    <div key={it.id} className={`rm-it${isCur ? " cur" : ""}${done ? " past" : ""}${it.body.startsWith(`${METRIC_TAG} `) ? " met" : ""}`}>
                       <span className={`num${isCur ? " cur" : done ? " ok" : ""}`}>{done ? "✓" : i + 1}</span>
                       <div className="tx"><span className="b">{it.body}</span></div>
                       {!ended && (it.createdById === me.id || host_) && <button type="button" className="rm" onClick={() => void act(it.id, "remove")} aria-label="내리기">✕</button>}

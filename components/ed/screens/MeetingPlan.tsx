@@ -54,6 +54,9 @@ export function useStartPlanned(onError: (msg: string) => void) {
 }
 
 /** 회의 예약 창 */
+// 주간 지표 리뷰 축소판(2026-12-21) — 숫자는 회의실 「+ 지표」가 그날 값으로 붙이고, 예약에는 볼 차례만 적는다
+const WEEK_AGENDA = ["지난주 숫자 · 수업 연 선생님과 수업 수", "가장 많이 멈춘 단계 한 곳", "누가 · 언제까지 연락"].join("\n");
+
 export function ReserveModal({ title: t0 = "", date: d0, onClose, onDone }: { title?: string; date?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const meta = useMeta();
   const [title, setTitle] = useState(t0);
@@ -94,7 +97,9 @@ export function ReserveModal({ title: t0 = "", date: d0, onClose, onDone }: { ti
               <input type="time" className="ed-input" aria-label="끝 시각" value={end} step={300} onChange={(e) => setEnd(e.target.value)} />
             </div></div>
         </div>
-        <label className="am-f"><span>안건 <small>한 줄에 하나 · 열 때 안건 줄로 들어갑니다</small></span>
+        <label className="am-f"><span>안건 <small>한 줄에 하나 · 열 때 안건 줄로 들어갑니다</small>
+          <button type="button" className="am-wk" title="주간 지표 리뷰 안건 세 줄을 넣습니다 — 회의실에서 「+ 지표」로 그날 숫자를 붙입니다"
+                  onClick={(e) => { e.preventDefault(); setAgenda((a) => [a.trim(), WEEK_AGENDA].filter(Boolean).join("\n")); if (!title.trim()) setTitle("주간 지표 리뷰"); }}>+ 주간 지표</button></span>
           <textarea className="ed-input am-agenda" rows={3} value={agenda} maxLength={2000} placeholder={"지난주 문의 정리\n1월 설명회 일정"}
                     onChange={(e) => setAgenda(e.target.value)} /></label>
         <div className="am-f">

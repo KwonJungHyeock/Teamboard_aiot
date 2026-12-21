@@ -248,6 +248,13 @@
 .rm-ps .h .tn { font-size: 12px; color: var(--faint); }
 .rm-ps .nx { margin-left: auto; border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 9px; background: var(--ink); color: var(--bg); }
 .rm-ps .rm-it { min-height: 40px; }
+/* 안건 머리 「+ 지표」 — 글자 단추(상자 없이), 「다음」 앞에 */
+.rm-ps .h .mx { margin-left: auto; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 4px; color: var(--sub); }
+.rm-ps .h .mx:hover:not(:disabled) { color: var(--ink); }
+.rm-ps .h .mx:disabled { opacity: .5; cursor: wait; }
+.rm-ps .h .mx + .nx { margin-left: 0; }
+/* 지표 줄은 숫자가 잘리면 쓸모없다 — 줄바꿈해 다 보인다 */
+.rm-it.met .tx .b { white-space: normal; word-break: keep-all; overflow: visible; text-overflow: clip; font-variant-numeric: tabular-nums; line-height: 1.45; }
 .rm-pin { margin: 2px 0 0; border: 0; outline: 0; font: inherit; font-size: 13px; padding: 9px 12px; border-radius: 11px; background: var(--panel2); box-shadow: var(--sunken); color: var(--ink); }
 .rm-pin:focus-visible { box-shadow: var(--sunken), inset 0 0 0 1.5px color-mix(in oklch,var(--accent) 50%,transparent); }
 

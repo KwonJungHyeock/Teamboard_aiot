@@ -310,6 +310,8 @@ summary::-webkit-details-marker { display: none; }
 .am-f { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .am-f > span { font-size: 13px; font-weight: 700; color: var(--sub); }
 .am-f > span small { font-weight: 500; color: var(--faint); }
+.am-f > span .am-wk { float: right; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); }
+.am-f > span .am-wk:hover { text-decoration: underline; }
 .am-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
 .am-dates { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 8px; }
 .am-date { cursor: pointer; }

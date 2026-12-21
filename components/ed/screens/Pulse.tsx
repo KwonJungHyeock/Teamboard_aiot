@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { compute, type CalcInput, type CostData, type Settings } from "@/lib/platform-calc";
 import { computePulse, type ContactStats } from "@/lib/platform-pulse";
-import { isInternal, passState, pfLabel, seoulDate, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser } from "@/lib/platform-words";
+import { isInternal, pfLabel, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser } from "@/lib/platform-words";
 import { shortKit } from "@/lib/platform-map";
 import { useToast } from "../ui";
 import { pfGet } from "../pf-cache";
@@ -21,7 +21,8 @@ import { Chart, Num, SrcBadge, type Source } from "../charts";
 import { FlowSpine } from "../flow-spine";
 import { flowModel, type FlowKey } from "@/lib/platform-flow";
 import type { WebView } from "@/lib/vercel-web";
-import { ALWAYS_OUT, METRIC, WEEK_RULE, weekStart, type Metric } from "@/lib/metric-catalog";
+import { ALWAYS_OUT, METRIC, WEEK_RULE, type Metric } from "@/lib/metric-catalog";
+import { weekCore } from "@/lib/week-metrics";
 
 interface Raw {
   latest: { takenAt: string; source: string; totals?: Record<string, number>; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -95,15 +96,14 @@ export default function Pulse() {
 
   const evs = useMemo<Ev[] | null>(() => {
     if (!raw?.latest || !C) return null;
-    const now = Date.parse(raw.latest.takenAt);
-    const people = raw.users.filter((u) => !u.deletedAt && !isInternal(u, raw.internal));
-    const ids = new Set(people.map((u) => u.id));
+    const allDaily = raw.dailyCustomer ?? raw.daily;
+    // 북극성 v1 · 만료 · 시작 전 — 회의실 「지표」 한 줄과 같은 식(lib/week-metrics.ts)
+    const { now, people, soon, before, s7, s7n, wk, weeks, thisWk, wtd, lwtd, DOW } = weekCore({ takenAt: raw.latest.takenAt, users: raw.users, passes: raw.passes, daily: allDaily, internal: raw.internal });
     const byId = new Map(raw.users.map((u) => [u.id, u]));
     const kit = new Map(raw.kits.map((k) => [k.id, k.name]));
     const kitOf = (id: number) => (id ? shortKit(kit.get(id) ?? `키트 ${id}`) : "키트 고르기 전");
     const internalN = raw.users.filter((u) => !u.deletedAt && isInternal(u, raw.internal)).length;
     const out = `내부 계정 ${internalN}명 · 탈퇴 회원`;
-    const allDaily = raw.dailyCustomer ?? raw.daily;
     const daily = allDaily.slice(-30);
     const dl = daily.map((d) => `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`);
     const dailyNote = raw.activityOk ? undefined : "날짜별 숫자는 내부 계정 포함";
@@ -117,26 +117,6 @@ export default function Pulse() {
 
     const a7 = people.filter((u) => u.lastLoginAt && now - Date.parse(u.lastLoginAt) <= 7 * DAY)
       .sort((a, b) => Date.parse(b.lastLoginAt!) - Date.parse(a.lastLoginAt!));
-    const ps = raw.passes.filter((p) => ids.has(p.userId)).map((p) => ({ p, s: passState(p, now) }));
-    const soon = ps.filter((x) => x.s === "soon").sort((a, b) => Date.parse(a.p.expiresAt!) - Date.parse(b.p.expiresAt!));
-    const before = ps.filter((x) => x.s === "before").sort((a, b) => Date.parse(a.p.activateBy!) - Date.parse(b.p.activateBy!));
-    // 북극성 v1 — 최근 7일 수업 연 선생님 · 수업 수. 주별은 서울 월요일 시작, 이번 주는 지난주 같은 요일까지와 견준다
-    const s7 = people.filter((u) => u.s7 > 0).sort((a, b) => b.s7 - a.s7 || Date.parse(b.lastSessionAt ?? "") - Date.parse(a.lastSessionAt ?? ""));
-    const s7n = s7.reduce((a, u) => a + u.s7, 0);
-    // 수집한 날(새벽 4시 무렵)은 몇 시간치뿐이라 빼고, 다 찬 날만 센다
-    const takenDay = seoulDate(raw.latest.takenAt);
-    const fullDaily = allDaily.filter((d) => d.d < takenDay);
-    const wk = new Map<string, number>();
-    for (const d of fullDaily) wk.set(weekStart(d.d), (wk.get(weekStart(d.d)) ?? 0) + d.sessions);
-    const weeks = Array.from(wk.keys()).sort().slice(-8);
-    const today = fullDaily.length ? fullDaily[fullDaily.length - 1].d : "";
-    const thisWk = today ? weekStart(today) : "";
-    const dayIdx = today ? (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${thisWk}T00:00:00Z`)) / DAY : 0;
-    const lastWk = thisWk ? new Date(Date.parse(`${thisWk}T00:00:00Z`) - 7 * DAY).toISOString().slice(0, 10) : "";
-    const lastWkCut = lastWk ? new Date(Date.parse(`${lastWk}T00:00:00Z`) + dayIdx * DAY).toISOString().slice(0, 10) : "";
-    const wtd = fullDaily.filter((d) => d.d >= thisWk).reduce((a, d) => a + d.sessions, 0);
-    const lwtd = fullDaily.filter((d) => d.d >= lastWk && d.d <= lastWkCut).reduce((a, d) => a + d.sessions, 0);
-    const DOW = ["월", "화", "수", "목", "금", "토", "일"][dayIdx] ?? "";
     const parts = C.cost.parts;
     const partSum = parts.reduce((a, r) => a + r.krw, 0);
     const months = C.cost.monthsCost;
