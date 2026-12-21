@@ -618,3 +618,5 @@ button.ed-act:hover { background: var(--panel2); }
 /* 구성원 관리 — 관리자 수 · 기준 (개인정보 최소 권한) */
 .mem-admins { font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .mem-admins.over { color: var(--red); font-weight: 600; }
+/* 회의 예약 안건(3차) — 한 줄에 하나 */
+.am-agenda { resize: vertical; min-height: 66px; font: inherit; font-size: 13.5px; line-height: 1.5; }

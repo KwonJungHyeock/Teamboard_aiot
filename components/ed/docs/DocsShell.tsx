@@ -6,8 +6,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { api, useToast } from "../ui";
-import { DOCS_CHANGED, emitDocs, FAV_CHANGED, favs, pageIcon, pageName, TPL_LIST, when, type DocNode } from "./shared";
+import { api, usePop, useToast } from "../ui";
+import { DOCS_CHANGED, docKind, emitDocs, FAV_CHANGED, favs, pageName, TPL_LIST, when, type DocNode } from "./shared";
+import { DocMark } from "./mark";
 
 const OPEN_KEY = "docs:open";
 
@@ -83,7 +84,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
         <div className={`dc-node${cur === p.id ? " on" : ""}`} style={{ paddingLeft: 6 + depth * 14 }}>
           <button type="button" className={`cv${ch.length ? "" : " leaf"}`} aria-label={isOpen ? "접기" : "펼치기"} onClick={() => toggle(p.id)}>{ch.length ? (isOpen ? "▾" : "▸") : "·"}</button>
           <Link href={`/v3/docs/${p.id}`} className="nm" title={pageName(p)}>
-            <i>{pageIcon(p)}</i><span>{pageName(p)}</span>{p.visibility === "private" && <em>나만</em>}
+            <DocMark n={p} /><span>{pageName(p)}</span>{p.visibility === "private" && <em>나만</em>}
           </Link>
           {write && <button type="button" className="add" title="아래에 새 페이지" aria-label="아래에 새 페이지" onClick={() => void make("page", p.id)}>+</button>}
         </div>
@@ -110,7 +111,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
           {hits ? (
             hits.length ? hits.map((h) => (
               <Link key={h.id} href={`/v3/docs/${h.id}`} className={`dc-hit${cur === h.id ? " on" : ""}`} onClick={() => setQ("")}>
-                <b><i>{pageIcon(h)}</i>{pageName(h)}</b>{h.snippet && <small>…{h.snippet}…</small>}
+                <b><DocMark n={h} />{pageName(h)}</b>{h.snippet && <small>…{h.snippet}…</small>}
               </Link>
             )) : <div className="dc-none">찾는 문서가 없습니다</div>
           ) : !pages ? <div className="dc-none">{err || "불러오는 중"}</div>
@@ -119,7 +120,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
                 <div className="dc-favs">
                   <small>즐겨찾기</small>
                   {pages.filter((p) => favIds.includes(p.id)).map((p) => (
-                    <Link key={`f${p.id}`} href={`/v3/docs/${p.id}`} className={`dc-fav${cur === p.id ? " on" : ""}`}><i>{pageIcon(p)}</i><span>{pageName(p)}</span></Link>
+                    <Link key={`f${p.id}`} href={`/v3/docs/${p.id}`} className={`dc-fav${cur === p.id ? " on" : ""}`}><DocMark n={p} /><span>{pageName(p)}</span></Link>
                   ))}
                   <small>모든 페이지</small>
                 </div>
@@ -140,20 +141,44 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** 문서 첫 화면 — 최근에 고친 페이지 · 만들기 · 쓰는 법 */
+/** 문서 첫 화면 — 찾기 · 새 문서 · 최근 고친 페이지 한 줄 목록(2026-12 3차: 만들기 격자 · 쓰는 법 글 → 단추 하나 · 툴팁) */
+type Filt = "all" | "mt" | "db" | "fav";
+const TIPS = [
+  "빈 줄에서 / → 넣을 수 있는 것 모두 (「/시트」처럼 이어 쳐서 찾기)",
+  "글자를 고르면 굵게 · 형광 · 글자 색 · 링크",
+  "# 띄어쓰기 주제 · - 목록 · [] 할 일",
+  "링크는 문서 · 업무 · 회의를 이름으로 골라 겁니다",
+  "Alt+Shift+↑/↓ 지금 줄 옮기기 · Ctrl+Z 되돌리기",
+  "시트에 엑셀 · 구글 시트 칸을 붙여 넣으면 줄이 들어옵니다",
+  "지운 페이지는 왼쪽 아래 휴지통에서 되살립니다",
+].join("\n");
+
 export function DocsHome() {
   const router = useRouter();
   const [pages, setPages] = useState<DocNode[] | null>(null);
   const [write, setWrite] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<(DocNode & { snippet: string })[] | null>(null);
+  const [filt, setFilt] = useState<Filt>("all");
+  const [many, setMany] = useState(false);
+  const [favIds, setFavIds] = useState<number[]>([]);
+  const [menu, setMenu, menuRef] = usePop<"new">();
   const [toast, show] = useToast();
   const load = useCallback(async () => {
     try { const d = await api<{ pages: DocNode[]; me: { write: boolean } }>("/api/ed/docs"); setPages(d.pages); setWrite(d.me.write); } catch { setPages([]); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const f = () => setFavIds(favs()); f(); window.addEventListener(FAV_CHANGED, f); return () => window.removeEventListener(FAV_CHANGED, f); }, []);
+  useEffect(() => {
+    const t = q.trim();
+    if (!t) { setHits(null); return; }
+    const h = setTimeout(async () => { try { setHits((await api<{ results: (DocNode & { snippet: string })[] }>(`/api/ed/docs?q=${encodeURIComponent(t)}`)).results); } catch { setHits([]); } }, 250);
+    return () => clearTimeout(h);
+  }, [q]);
   const make = async (kind: "page" | "db", template?: string): Promise<void> => {
     if (busy) return;
-    setBusy(true);
+    setBusy(true); setMenu(null);
     try {
       const { id } = await api<{ id: number }>("/api/ed/docs", { method: "POST", body: { kind, template } });
       emitDocs(); router.push(`/v3/docs/${id}`);
@@ -161,49 +186,73 @@ export function DocsHome() {
       show(`만들지 못했습니다${e instanceof Error && e.message ? ` · ${e.message}` : ""}`, { label: "다시 시도", run: () => void make(kind, template) });
     } finally { setBusy(false); }
   };
-  const recent = [...(pages ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 12);
+  const all = pages ?? [];
+  const byId = useMemo(() => new Map(all.map((p) => [p.id, p])), [all]);
+  // 회의록 묶음 페이지(맨 위 「회의록」)는 목록에서 뺀다 — 아래 회의 페이지만 센다
+  const isMt = (p: DocNode) => docKind(p) === "mt" && p.parentId !== null;
+  const pick = (f: Filt) => (p: DocNode) => (f === "all" ? !(docKind(p) === "mt" && p.parentId === null) : f === "mt" ? isMt(p) : f === "db" ? p.kind === "db" : favIds.includes(p.id));
+  const n = { mt: all.filter(pick("mt")).length, db: all.filter(pick("db")).length, fav: all.filter(pick("fav")).length };
+  const list = [...all.filter(pick(filt))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const shown = many ? list.slice(0, 200) : list.slice(0, 14);
+  const up = (p: DocNode) => (p.parentId ? byId.get(p.parentId) : undefined);
+  const tabs: [Filt, string, number | null][] = [["all", "최근", null], ["mt", "회의록", n.mt], ["db", "시트", n.db], ["fav", "즐겨찾기", n.fav]];
+
   return (
     <div className="dc-home-p">
-      <h1 className="ed-h1">문서</h1>
-      <p className="dc-lead" title="노션처럼 쓰고, 시트는 구글 시트처럼 채웁니다">회의 · 기록 · 자료를 한곳에</p>
-      {write && (
-        <>
-          <div className="dc-start">
-            <button type="button" className="main" title="글 · 주제 · 간단한 표 · 시트 · 이미지를 자유롭게" onClick={() => void make("page")}><b>＋ 빈 페이지</b></button>
-            {TPL_LIST.map((t) => (
-              <button key={t.key} type="button" title={t.desc} onClick={() => void make("page", t.key)}><b>{t.icon} {t.label}</b></button>
-            ))}
-            <button type="button" title="열 종류 · 정렬 · 찾기 · 엑셀 붙여넣기 되는 표" onClick={() => void make("db")}><b>▤ 시트</b></button>
+      <div className="dc-hh">
+        <h1 className="ed-h1">문서</h1>
+        <span className="dc-help" tabIndex={0} title={TIPS} aria-label={`빨리 쓰는 법\n${TIPS}`}>?</span>
+        <span style={{ flex: 1 }} />
+        {write && (
+          <div className="dc-newm" ref={menuRef}>
+            <button type="button" className="ed-btn pri" aria-expanded={menu === "new"} disabled={busy} onClick={() => setMenu(menu ? null : "new")}>＋ 새 문서</button>
+            {menu === "new" && (
+              <div className="ed-menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => void make("page")}><b>빈 페이지</b><small>글 · 표 · 이미지</small></button>
+                <button type="button" role="menuitem" onClick={() => void make("db")}><b>시트</b><small>열 종류 · 정렬 · 엑셀 붙여넣기</small></button>
+                <hr />
+                {TPL_LIST.map((t) => (
+                  <button key={t.key} type="button" role="menuitem" title={t.desc} onClick={() => void make("page", t.key)}>{t.label}</button>
+                ))}
+              </div>
+            )}
           </div>
-        </>
-      )}
-      <h2 className="dc-h2">최근에 고친 페이지</h2>
-      {!pages ? <div className="dc-none">불러오는 중</div> : recent.length === 0 ? <div className="dc-none">아직 페이지가 없습니다. 위에서 하나 만들어 보세요.</div> : (
-        <div className="dc-recent">
-          {recent.map((p) => (
-            <Link key={p.id} href={`/v3/docs/${p.id}`}>
-              <i>{pageIcon(p)}</i><b>{pageName(p)}</b><small>{when(p.updatedAt)}{p.updatedByName ? ` · ${p.updatedByName}` : ""}</small>
+        )}
+      </div>
+      <input className="ed-input dc-hfind" value={q} onChange={(e) => setQ(e.target.value)} placeholder="문서 찾기 — 제목 · 내용 · 시트 칸" aria-label="문서 찾기" />
+      {hits ? (
+        <div className="dc-list">
+          <div className="dc-lh"><b>찾은 문서</b><span className="tn">{hits.length}</span><span style={{ flex: 1 }} /><button type="button" onClick={() => setQ("")}>지우기</button></div>
+          {hits.length === 0 ? <div className="dc-none">찾는 문서가 없습니다</div> : hits.map((h) => (
+            <Link key={h.id} href={`/v3/docs/${h.id}`} className="dc-row">
+              <DocMark n={h} /><b>{pageName(h)}</b>{h.snippet ? <span className="sn">…{h.snippet}…</span> : <span className="sn" />}
+              <time>{when(h.updatedAt)}</time>
             </Link>
           ))}
         </div>
+      ) : (
+        <div className="dc-list">
+          <div className="dc-filt" role="tablist" aria-label="문서 고르기">
+            {tabs.map(([k, label, c]) => (
+              <button key={k} type="button" role="tab" aria-selected={filt === k} className={filt === k ? "on" : undefined}
+                      onClick={() => { setFilt(k); setMany(false); }}>{label}{c !== null && <span className="tn">{c}</span>}</button>
+            ))}
+          </div>
+          {!pages ? <div className="dc-none">불러오는 중</div>
+            : shown.length === 0 ? <div className="dc-none">{filt === "fav" ? "페이지 오른쪽 위 ☆ 로 즐겨찾기" : filt === "mt" ? "회의를 끝내면 여기 남습니다" : "아직 페이지가 없습니다"}</div>
+            : shown.map((p) => {
+              const u = up(p);
+              return (
+                <Link key={p.id} href={`/v3/docs/${p.id}`} className="dc-row">
+                  <DocMark n={p} /><b>{pageName(p)}</b>
+                  <span className="sn">{u ? pageName(u) : ""}{p.visibility === "private" ? `${u ? " · " : ""}나만` : ""}</span>
+                  <small>{p.updatedByName ?? ""}</small><time>{when(p.updatedAt)}</time>
+                </Link>
+              );
+            })}
+          {list.length > shown.length && <button type="button" className="dc-more-l" onClick={() => setMany(true)}>{list.length - shown.length}개 더 보기</button>}
+        </div>
       )}
-      <h2 className="dc-h2">쓰는 법</h2>
-      <ol className="dc-steps">
-        <li title="쓰는 대로 저장돼서 저장 단추가 없습니다"><b>1</b><span><strong>＋ 빈 페이지 → 제목</strong></span></li>
-        <li title="사진 · 캡처는 붙여넣거나 끌어다 놓아도 됩니다"><b>2</b><span><strong>도구줄에서 표 · 시트 · 이미지</strong></span></li>
-        <li title="지운 페이지는 왼쪽 아래 휴지통에서 되살립니다"><b>3</b><span><strong>실수하면 ↶ 되돌리기</strong></span></li>
-      </ol>
-      <details className="dc-more-tips">
-        <summary>더 빠르게 쓰는 법</summary>
-        <ul className="dc-tips">
-          <li>빈 줄에서 <kbd>/</kbd> 를 치면 넣을 수 있는 것이 모두 나옵니다. 「/시트」처럼 이어 쳐서 찾을 수도 있습니다.</li>
-          <li>글자를 고르면 굵게 · 형광 · 글자 색 · 링크 메뉴가 뜹니다.</li>
-          <li><kbd>#</kbd> 띄어쓰기는 주제, <kbd>-</kbd> 는 목록, <kbd>[]</kbd> 는 할 일입니다.</li>
-          <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 로 지금 줄을 위아래로 옮깁니다.</li>
-          <li>시트에 구글 시트 · 엑셀에서 복사한 칸을 붙여 넣으면 줄이 들어옵니다.</li>
-          <li>페이지 오른쪽 위 <kbd>☆</kbd> 는 즐겨찾기, <kbd>···</kbd> 에서 복제 · 넓게 보기 · 인쇄를 고릅니다.</li>
-        </ul>
-      </details>
       {toast}
     </div>
   );

@@ -7,6 +7,7 @@
 //   내보내기는 회의 머리의 「회의 기록 저장」 하나로 한다(2026-12 점검 — 예전 「저장 ▾」 메뉴를 합쳤다).
 //   지금 적힌 글은 onText · onMemo 로 Room 에 알려, 저장 전 글도 기록 저장에 담긴다.
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 
 export interface NotesState { body: string; rev: number; by: string | null; at: string | null }
 type Mode = "notes" | "memo";
@@ -18,7 +19,7 @@ export const hm = (iso: string | null) => {
   return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 };
 
-export default function MeetingNotes({ meetingId, remote, onSaved, onText, onMemo, digest, onToast }: {
+export default function MeetingNotes({ meetingId, remote, onSaved, onText, onMemo, digest, onToast, docHref }: {
   meetingId: number;
   remote: NotesState;                          // 3초 묻기로 받은 최신 판
   onSaved: (n: NotesState) => void;            // 내가 저장한 판을 Room 에 알려 다음 묻기와 어긋나지 않게
@@ -26,6 +27,8 @@ export default function MeetingNotes({ meetingId, remote, onSaved, onText, onMem
   onMemo: (t: string) => void;                 // 내 메모 칸에 지금 적힌 글
   digest: () => string;                        // 「결정 · 할 일 넣기」로 붙일 글
   onToast: (s: string) => void;
+  /** 끝난 회의의 「문서 › 회의록」 — 있으면 회의록은 그 문서 한 곳에서 고친다(여기는 읽기만, 2026-12 3차) */
+  docHref?: string;
 }) {
   const [mode, setMode] = useState<Mode>("notes");
   // ── 회의록 ──
@@ -132,7 +135,7 @@ export default function MeetingNotes({ meetingId, remote, onSaved, onText, onMem
   };
 
   const status = mode === "notes"
-    ? (state === "saving" ? "저장 중" : state === "dirty" ? "고치는 중" : meta.at ? `마지막 수정 · ${meta.by ?? "누군가"} · ${hm(meta.at)}` : "함께 쓰는 회의록")
+    ? (docHref ? "끝난 회의 · 읽기만" : state === "saving" ? "저장 중" : state === "dirty" ? "고치는 중" : meta.at ? `마지막 수정 · ${meta.by ?? "누군가"} · ${hm(meta.at)}` : "함께 쓰는 회의록")
     : (memoState === "saving" ? "저장 중" : memoState === "dirty" ? "고치는 중" : memoAt ? `저장됨 · ${hm(memoAt)} · 나만 보기` : "나만 보는 메모");
 
   return (
@@ -145,12 +148,14 @@ export default function MeetingNotes({ meetingId, remote, onSaved, onText, onMem
           ))}
         </div>
         <span className="w">{status}</span>
-        {mode === "notes" && <button type="button" className="b" onClick={putDigest}>결정 · 할 일 넣기</button>}
+        {mode === "notes" && (docHref
+          ? <Link href={docHref} className="b" title="끝난 회의의 회의록은 문서 한 곳에서 고칩니다 — 찾기도 문서 내용으로 됩니다">문서에서 고치기 →</Link>
+          : <button type="button" className="b" onClick={putDigest}>결정 · 할 일 넣기</button>)}
       </div>
       <div className="rm-paper">
         {mode === "notes" ? (
-          <textarea value={text} onChange={(e) => edit(e.target.value)} aria-label="회의록"
-                    placeholder={"회의록 — 참석자 모두 같이 씁니다"} />
+          <textarea value={text} onChange={(e) => edit(e.target.value)} aria-label="회의록" readOnly={!!docHref}
+                    placeholder={docHref ? "회의록은 문서에 있습니다" : "회의록 — 참석자 모두 같이 씁니다"} />
         ) : memo === null ? <div className="rm-empty">불러오는 중</div> : (
           <textarea value={memo} onChange={(e) => editMemo(e.target.value)} aria-label="내 메모"
                     placeholder="나만 보는 메모" />

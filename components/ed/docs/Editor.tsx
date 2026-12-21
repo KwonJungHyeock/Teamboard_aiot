@@ -23,13 +23,15 @@ import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-detai
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { todayKst } from "@/lib/ed/core";
 import { useMeta } from "../data";
+import { usePop } from "../ui";
+import LinkPick, { type LinkHit } from "./LinkPick";
 import { Callout, DbEmbed, MoveBlock } from "./blocks";
 import { sizeText, type Uploaded } from "./upload";
 
 interface SlashItem { key: string; label: string; hint: string; mark: string; words: string; run: (e: TEditor, r: Range) => void }
 
 /** 「/」 메뉴가 부르는 바깥 일 — 파일 고르기 · 시트 만들기 · 하위 페이지 */
-interface Ctx { subpage?: (e: TEditor, r: Range) => void; image?: (e: TEditor, r: Range) => void; file?: (e: TEditor, r: Range) => void; db?: (e: TEditor, r: Range) => void }
+interface Ctx { subpage?: (e: TEditor, r: Range) => void; image?: (e: TEditor, r: Range) => void; file?: (e: TEditor, r: Range) => void; db?: (e: TEditor, r: Range) => void; link?: (e: TEditor, r: Range) => void }
 
 /** 커서가 맨 바깥 빈 문단에 있으면 그 문단 위치 — 「+」를 띄울 자리 */
 function plusPos(e: TEditor): number | null {
@@ -47,22 +49,23 @@ function slashItems(ctx: Ctx): SlashItem[] {
     { key: "h2", label: "제목 2", hint: "중간 주제 · ## 띄어쓰기", mark: "H2", words: "제목 주제 heading h2 중간", run: (e, r) => at(e, r).setNode("heading", { level: 2 }).run() },
     { key: "h3", label: "제목 3", hint: "작은 주제 · ### 띄어쓰기", mark: "H3", words: "제목 주제 heading h3 작은", run: (e, r) => at(e, r).setNode("heading", { level: 3 }).run() },
   ];
-  if (ctx.image) items.push({ key: "img", label: "이미지", hint: "사진 · 캡처 올리기 (붙여넣기 · 끌어놓기도 됨)", mark: "🖼", words: "이미지 사진 그림 image photo picture 캡처", run: ctx.image });
+  if (ctx.image) items.push({ key: "img", label: "이미지", hint: "사진 · 캡처 올리기 (붙여넣기 · 끌어놓기도 됨)", mark: "▨", words: "이미지 사진 그림 image photo picture 캡처", run: ctx.image });
   items.push({ key: "table", label: "간단한 표", hint: "글 사이에 넣는 작은 표 (3 × 3)", mark: "▦", words: "간단한 표 table 테이블", run: (e, r) => at(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() });
+  if (ctx.link) items.push({ key: "link", label: "링크", hint: "문서 · 업무 · 회의를 이름으로 · 바깥 주소", mark: "↗", words: "링크 link 문서 업무 회의 주소 url 연결", run: ctx.link });
   if (ctx.db) items.push({ key: "db", label: "시트", hint: "열 종류 · 정렬 · 찾기 · 엑셀 붙여넣기 되는 표", mark: "▤", words: "시트 표 데이터베이스 database db sheet 엑셀", run: ctx.db });
   items.push(
     { key: "ul", label: "글머리 목록", hint: "- 띄어쓰기", mark: "•", words: "목록 글머리 bullet list ul", run: (e, r) => at(e, r).toggleBulletList().run() },
     { key: "ol", label: "번호 목록", hint: "1. 띄어쓰기", mark: "1.", words: "번호 목록 numbered ordered ol", run: (e, r) => at(e, r).toggleOrderedList().run() },
     { key: "todo", label: "할 일 목록", hint: "[] 띄어쓰기", mark: "☑", words: "할일 체크 체크리스트 todo task check", run: (e, r) => at(e, r).toggleTaskList().run() },
     { key: "toggle", label: "토글", hint: "접었다 펴는 칸", mark: "▸", words: "토글 접기 펼치기 toggle details", run: (e, r) => at(e, r).setDetails().run() },
-    { key: "callout", label: "강조 상자", hint: "💡 눈에 띄는 안내", mark: "💡", words: "강조 상자 callout 안내 팁 알림", run: (e, r) => at(e, r).wrapIn("callout").run() },
+    { key: "callout", label: "강조 상자", hint: "눈에 띄는 안내", mark: "!", words: "강조 상자 callout 안내 팁 알림", run: (e, r) => at(e, r).wrapIn("callout").run() },
     { key: "quote", label: "인용", hint: "> 띄어쓰기", mark: "❝", words: "인용 quote", run: (e, r) => at(e, r).toggleBlockquote().run() },
     { key: "code", label: "코드", hint: "``` 입력", mark: "</>", words: "코드 code", run: (e, r) => at(e, r).toggleCodeBlock().run() },
     { key: "hr", label: "구분선", hint: "--- 입력", mark: "—", words: "구분선 줄 divider hr line", run: (e, r) => at(e, r).setHorizontalRule().run() },
   );
-  if (ctx.file) items.push({ key: "file", label: "파일 첨부", hint: "PDF · 엑셀 · 한글 · 영상 (50MB까지)", mark: "📎", words: "파일 첨부 file attach pdf 엑셀", run: ctx.file });
-  items.push({ key: "date", label: "오늘 날짜", hint: todayKst(), mark: "📅", words: "날짜 오늘 date today", run: (e, r) => at(e, r).insertContent(`${todayKst()} `).run() });
-  if (ctx.subpage) items.push({ key: "sub", label: "하위 페이지", hint: "이 페이지 아래에 새 페이지", mark: "📄", words: "페이지 하위 page sub", run: ctx.subpage });
+  if (ctx.file) items.push({ key: "file", label: "파일 첨부", hint: "PDF · 엑셀 · 한글 · 영상 (50MB까지)", mark: "⇩", words: "파일 첨부 file attach pdf 엑셀", run: ctx.file });
+  items.push({ key: "date", label: "오늘 날짜", hint: todayKst(), mark: "31", words: "날짜 오늘 date today", run: (e, r) => at(e, r).insertContent(`${todayKst()} `).run() });
+  if (ctx.subpage) items.push({ key: "sub", label: "하위 페이지", hint: "이 페이지 아래에 새 페이지", mark: "□", words: "페이지 하위 page sub", run: ctx.subpage });
   return items;
 }
 
@@ -200,7 +203,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
         const u = await upRef.current(f);
         const node = u.type.startsWith("image/") && u.type !== "image/svg+xml"
           ? { type: "image", attrs: { src: u.url, alt: u.name } }
-          : { type: "paragraph", content: [{ type: "text", text: `📎 ${u.name} · ${sizeText(u.size)}`, marks: [{ type: "link", attrs: { href: `${u.url}?dl=1` } }] }] };
+          : { type: "paragraph", content: [{ type: "text", text: `${u.name} · ${sizeText(u.size)}`, marks: [{ type: "link", attrs: { href: `${u.url}?dl=1` } }] }] };
         // 그림이 골라져 있으면 그 자리를 덮어쓰지 말고 바로 뒤에 넣는다
         if (at === undefined && e.state.selection instanceof NodeSelection) at = e.state.selection.to;
         if (at === undefined) e.chain().focus().insertContent(node).run();
@@ -218,7 +221,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
     subpage: subRef.current ? async (e: TEditor, r: Range) => {
       e.chain().focus().deleteRange(r).run();
       const made = await subRef.current?.();
-      if (made) e.chain().focus().insertContent([{ type: "text", text: `📄 ${made.title || "새 페이지"}`, marks: [{ type: "link", attrs: { href: `/v3/docs/${made.id}` } }] }, { type: "text", text: " " }]).run();
+      if (made) e.chain().focus().insertContent([{ type: "text", text: made.title || "새 페이지", marks: [{ type: "link", attrs: { href: `/v3/docs/${made.id}` } }] }, { type: "text", text: " " }]).run();
     } : undefined,
     image: upRef.current ? async (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); await insertFiles(e, await pick("image/*")); } : undefined,
     file: upRef.current ? async (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); await insertFiles(e, await pick("*/*")); } : undefined,
@@ -227,7 +230,9 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
       const id = await dbRef.current?.();
       if (id) e.chain().focus().insertContent([{ type: "dbEmbed", attrs: { pageId: id } }, { type: "paragraph" }]).run();
     } : undefined,
+    link: (e: TEditor, r: Range) => { e.chain().focus().deleteRange(r).run(); linkRef.current?.(e); },
   });
+  const linkRef = useRef<(e: TEditor) => void>();
   const editor = useEditor({
     immediatelyRender: false,
     editable,
@@ -250,7 +255,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
     content: content && Object.keys(content).length ? content : undefined,
     onUpdate: ({ editor: e }) => { if (touched.current) onChange(e.getJSON()); },
     editorProps: {
-      attributes: { class: "dc-prose", spellcheck: "false" },
+      attributes: { class: "dc-prose", spellcheck: "false", "data-user-text": "" },   // 사람이 쓴 글 — 화면 규칙 검사(글 많음)에서 뺀다
       handleDOMEvents: { keydown: touch, mousedown: touch, paste: touch, drop: touch, beforeinput: touch, compositionstart: touch },
       // 그림 · 파일 붙여넣기 · 끌어놓기 → 올려서 넣는다
       handlePaste: (view, event) => {
@@ -282,6 +287,25 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
   });
   const edRef = useRef<TEditor | null>(null);
   edRef.current = editor;
+  // 링크 고르기 — 연 때의 고른 자리를 기억해 두었다가 그 자리에 건다
+  const [lp, setLp] = useState<{ at: { left: number; top: number }; from: number; to: number; hasLink: boolean } | null>(null);
+  linkRef.current = (e: TEditor) => {
+    const { from, to } = e.state.selection;
+    const c = e.view.coordsAtPos(to);
+    const top = c.bottom + 340 > window.innerHeight ? Math.max(8, c.top - 346) : c.bottom + 6;
+    setLp({ at: { left: c.left, top }, from, to, hasLink: e.isActive("link") });
+  };
+  const pickLink = (h: LinkHit) => {
+    const l = lp; setLp(null);
+    if (!editor || !l) return;
+    touched.current = true;
+    const c = editor.chain().focus().setTextSelection({ from: l.from, to: l.to });
+    if (h.kind === "unlink") { c.extendMarkRange("link").unsetLink().run(); return; }
+    if (l.from !== l.to) c.setLink({ href: h.href }).run();
+    else if (l.hasLink) c.extendMarkRange("link").setLink({ href: h.href }).run();
+    else c.insertContent([{ type: "text", text: h.title, marks: [{ type: "link", attrs: { href: h.href } }] }, { type: "text", text: " " }]).run();
+  };
+  const [ins, setIns, insRef] = usePop<"i">();
   useEffect(() => { if (editor) onReady?.(editor); }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { editor?.setEditable(editable); }, [editor, editable]);
   // v3 은 커서가 움직여도 다시 그리지 않는다 — 표 도구 · 서식 메뉴가 쓰는 상태만 따로 구독한다
@@ -317,13 +341,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
   if (!editor || !st) return <div className="dc-prose dc-loading">불러오는 중</div>;
 
   const inTable = st.table;
-  const setLink = () => {
-    const prev = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("링크 주소", prev ?? "https://");
-    if (url === null) return;
-    if (!url.trim()) editor.chain().focus().extendMarkRange("link").unsetLink().run();
-    else editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
-  };
+  const setLink = () => linkRef.current?.(editor);
   // ── 위 도구줄: 누르면 지금 커서 자리에 넣는다. 아직 편집기를 안 눌렀으면 맨 끝에 ──
   const here = () => {
     touched.current = true;
@@ -361,21 +379,34 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
       {editable && (
         <div className="dc-toolwrap">
           <div className="dc-tools" role="toolbar" aria-label="넣기 도구">
-            <button type="button" className="un" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기" disabled={!st.undo}
+            <button type="button" className="un" title="되돌리기 (Ctrl+Z) · 다시 하기는 Ctrl+Shift+Z" aria-label="되돌리기" disabled={!st.undo}
                     onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().undo().run()}><i>↶</i><span>되돌리기</span></button>
-            <button type="button" className="un" title="다시 하기 (Ctrl+Shift+Z)" aria-label="다시 하기" disabled={!st.redo}
-                    onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().redo().run()}><i>↷</i></button>
             <b className="sep" />
             {tb("h2", "주제", "H", st.h2, "이 줄을 큰 글씨 주제로 (한 번 더 누르면 보통 글)")}
             {tb("ul", "목록", "•", st.bullet, "글머리 목록")}
             {tb("todo", "할 일", "☑", st.task, "체크하는 할 일 목록")}
-            <b className="sep" />
-            {tb("table", "간단한 표", "▦", false, "글 사이에 넣는 작은 표 (3 × 3) — 표 안을 누르면 줄 · 열 더하기 단추가 뜹니다")}
-            {ctx.image && tb("img", "이미지", "🖼", false, "사진 · 캡처 올리기 (붙여넣기 · 끌어놓기도 됩니다)")}
-            {ctx.file && tb("file", "파일", "📎", false, "PDF · 엑셀 · 한글 · 영상 첨부 (50MB까지)")}
-            {ctx.db && tb("db", "시트", "▤", false, "열 종류 · 정렬 · 찾기 · 엑셀 붙여넣기 되는 표")}
-            {tb("callout", "강조", "💡", st.callout, "눈에 띄는 안내 상자 (한 번 더 누르면 풀기)")}
-            <button type="button" className="more" title="토글 · 인용 · 구분선 · 날짜 · 하위 페이지 …" onMouseDown={(e) => e.preventDefault()} onClick={more}><i>＋</i>더보기</button>
+            <div className="dc-ins" ref={insRef}>
+              <button type="button" className={`more${ins ? " on" : ""}`} aria-expanded={!!ins} aria-haspopup="menu" title="이미지 · 파일 · 시트 · 링크 · 강조 상자 …"
+                      onMouseDown={(e) => e.preventDefault()} onClick={() => setIns(ins ? null : "i")}><i>＋</i>넣기<em>▾</em></button>
+              {ins && (
+                <div className="dc-insm" role="menu">
+                  {([
+                    ctx.image && ["img", "▨", "이미지", "붙여넣기 · 끌어놓기도 됨"],
+                    ctx.file && ["file", "⇩", "파일", "PDF · 엑셀 · 한글 · 영상"],
+                    ctx.db && ["db", "▤", "시트", "열 종류 · 정렬 · 엑셀 붙여넣기"],
+                    ["link", "↗", "링크", "문서 · 업무 · 회의 · 주소"],
+                    ["callout", "!", st.callout ? "강조 상자 풀기" : "강조 상자", "눈에 띄는 안내"],
+                    ctx.subpage && ["sub", "□", "하위 페이지", "이 페이지 아래에"],
+                    ["slash", "/", "모두 보기", "간단한 표 · 토글 · 인용 · 코드 …"],
+                  ].filter(Boolean) as [string, string, string, string][]).map(([k, mk, label, hint]) => (
+                    <button key={k} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => { setIns(null); if (k === "slash") more(); else if (k === "link") { here(); setLink(); } else tool(k); }}>
+                      <i>{mk}</i><span><b>{label}</b><small>{hint}</small></span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           {inTable && (
             <div className="dc-tbar" role="toolbar" aria-label="표 도구">
@@ -419,6 +450,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
                   onMouseDown={(e) => e.preventDefault()} onClick={() => { touched.current = true; editor.chain().focus().insertContent("/").run(); }}>+</button>
         </div>
       )}
+      {lp && <LinkPick at={lp.at} hasLink={lp.hasLink} onPick={pickLink} onClose={() => setLp(null)} />}
       <EditorContent editor={editor} />
       {/* 글 아래 빈 곳을 누르면 맨 끝에서 이어 쓴다 */}
       {editable && <div className="dc-tail" aria-hidden="true" onMouseDown={(e) => { e.preventDefault(); touched.current = true; editor.commands.focus("end"); }} />}

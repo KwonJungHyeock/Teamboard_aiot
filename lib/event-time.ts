@@ -50,3 +50,10 @@ export async function setParticipants(eventId: number, ids: number[]): Promise<v
                  ON CONFLICT (event_id, actor_id) DO UPDATE SET is_active = true`, [eventId, a]);
   }
 }
+
+/** 회의 예약의 안건 — 한 줄에 하나, 20줄 · 줄마다 200자까지. 비면 null (2026-12 3차) */
+export function cleanAgenda(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const lines = v.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, "").trim().slice(0, 200)).filter(Boolean).slice(0, 20);
+  return lines.length ? lines.join("\n") : null;
+}

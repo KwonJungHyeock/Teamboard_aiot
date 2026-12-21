@@ -286,3 +286,39 @@
 .ed-app.sk .trp-top .trp-st.final { background: rgba(108, 196, 196, .16); color: #8fe0d6; }
 .ed-app.sk .trp-side { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; }
 .ed-app.sk .trp-grp button.on { color: var(--sk-navy); }
+
+/* ── 문서(2026-12 3차) — 옆 목록은 남색 판, 본문은 흰 종이. 고른 페이지는 흰 알약(머리 메뉴와 같은 말) ── */
+.ed-app.sk .dc-side { background: linear-gradient(180deg, #123552 0%, var(--sk-navy) 38%, var(--sk-deep) 100%); box-shadow: var(--sk-drop), var(--sk-ring); color: var(--sk-on); }
+.ed-app.sk .dc-home { color: #fff; }
+.ed-app.sk .dc-home:hover { color: #fff; opacity: .85; }
+.ed-app.sk .dc-find { background: var(--sk-glass); box-shadow: var(--sk-ring); border-color: transparent; color: #fff; }
+.ed-app.sk .dc-find::placeholder { color: var(--sk-dim); }
+.ed-app.sk .dc-new button { background: var(--sk-glass); box-shadow: var(--sk-ring); color: #fff; }
+.ed-app.sk .dc-new button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+.ed-app.sk .dc-node .nm, .ed-app.sk .dc-fav, .ed-app.sk .dc-hit { color: var(--sk-on); }
+.ed-app.sk .dc-node .nm em, .ed-app.sk .dc-node .cv, .ed-app.sk .dc-favs small, .ed-app.sk .dc-none, .ed-app.sk .dc-hit small { color: var(--sk-dim); }
+.ed-app.sk .dc-node:hover, .ed-app.sk .dc-fav:hover, .ed-app.sk .dc-hit:hover { background: rgba(255, 255, 255, .07); }
+.ed-app.sk .dc-node:hover .nm, .ed-app.sk .dc-fav:hover, .ed-app.sk .dc-hit:hover { color: #fff; }
+.ed-app.sk .dc-node .add { color: var(--sk-dim); }
+.ed-app.sk .dc-node .add:hover, .ed-app.sk .dc-node .cv:not(.leaf):hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.ed-app.sk :is(.dc-node.on, .dc-fav.on, .dc-hit.on) { background: #fff; box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .6); }
+.ed-app.sk :is(.dc-node.on .nm, .dc-node.on .cv, .dc-fav.on, .dc-hit.on b) { color: var(--sk-navy); }
+.ed-app.sk .dc-mk { opacity: 1; }
+.ed-app.sk .dc-side .dc-mk { color: var(--sk-dim); }
+.ed-app.sk :is(.dc-node.on, .dc-fav.on) .dc-mk { color: var(--sk-navy); }
+.ed-app.sk .dc-trash-l { color: var(--sk-dim); }
+.ed-app.sk .dc-trash-l:hover, .ed-app.sk .dc-trash-l.on { background: rgba(255, 255, 255, .07); color: #fff; }
+.ed-app.sk .dc-main { background: var(--sk-sheet); box-shadow: var(--sk-drop); }
+.ed-app.sk .dc-home-p .ed-btn.pri { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk .dc-home-p .ed-btn.pri { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .dc-row .dc-mk, .ed-app.sk .dc-child .dc-mk { color: var(--sk-sea); }
+.ed-app.sk .dc-filt button.on { color: var(--sk-navy); }
+[data-theme=dark] .ed-app.sk .dc-filt button.on { color: #fff; }
+.ed-app.sk .dc-tools { background: color-mix(in oklch, var(--sk-navy) 6%, var(--sk-sheet)); }
+.ed-app.sk .dc-tools button.on { color: var(--sk-navy); }
+[data-theme=dark] .ed-app.sk .dc-tools button.on { color: #fff; }
+.ed-app.sk .dc-star.on { color: var(--sk-y2); }
+.ed-app.sk .dc-prose ul[data-type="taskList"] li > label input { accent-color: var(--sk-navy); }
+.ed-app.sk .dc-bubble { background: var(--sk-navy); }
+[data-theme=dark] .ed-app.sk .dc-bubble { background: var(--ink); }
+.ed-app.sk .dc-prose .dc-callout { background: color-mix(in srgb, var(--sk-y) 13%, var(--sk-sheet)); }

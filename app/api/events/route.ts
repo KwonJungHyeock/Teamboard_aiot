@@ -10,7 +10,7 @@ import { isoify } from "@/lib/home";
 import { jsonError } from "@/lib/api";
 import { logActivity } from "@/lib/activity";
 import { md } from "@/lib/ed/core";
-import { checkEvent, cleanParticipants, EventInputError, isTime, setParticipants, toRange } from "@/lib/event-time";
+import { checkEvent, cleanAgenda, cleanParticipants, EventInputError, isTime, setParticipants, toRange } from "@/lib/event-time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,13 +46,14 @@ export async function GET(request: Request) {
       created_by: number | null;
       created_by_name: string | null;
       participant_ids: number[] | null;
+      agenda: string | null;
     }>(
       `SELECT e.id, e.title, e.start_at::text, e.end_at::text, p.color_key, e.is_team,
               to_char(e.start_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS start_date,
               to_char(GREATEST(e.start_at, e.end_at - interval '1 second') AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS end_date,
               to_char(e.start_at AT TIME ZONE 'Asia/Seoul', 'HH24:MI') AS start_time,
               to_char(e.end_at AT TIME ZONE 'Asia/Seoul', 'HH24:MI') AS end_time,
-              e.is_meeting, e.meeting_id, mt.status AS meeting_status,
+              e.is_meeting, e.meeting_id, mt.status AS meeting_status, e.agenda,
               (e.end_at > e.start_at
                 AND (e.start_at AT TIME ZONE 'Asia/Seoul')::time = '00:00'
                 AND (e.end_at AT TIME ZONE 'Asia/Seoul')::time = '00:00') AS all_day,
@@ -87,6 +88,7 @@ export async function GET(request: Request) {
         createdBy: e.created_by,
         createdByName: e.created_by_name,
         participantIds: e.participant_ids ?? [],
+        agenda: e.agenda ?? "",
       })),
     });
   } catch (error) {
@@ -95,7 +97,7 @@ export async function GET(request: Request) {
 }
 
 /**
- * 팀 일정 등록 — { title, startDate, endDate?, startTime?, endTime?, participantIds?, isMeeting? }
+ * 팀 일정 등록 — { title, startDate, endDate?, startTime?, endTime?, participantIds?, isMeeting?, agenda? }
  * 종료일이 없으면 하루짜리. 시작 시각이 없으면 종일. isMeeting 이면 「회의 예약」(시각이 있어야 한다).
  */
 export async function POST(request: Request) {
@@ -116,9 +118,9 @@ export async function POST(request: Request) {
     try { range = toRange(start, end, startTime, endTime); }
     catch (e) { if (e instanceof EventInputError) return NextResponse.json({ error: e.message }, { status: 400 }); throw e; }
     const row = await queryOne<{ id: number }>(
-      `INSERT INTO event (title, start_at, end_at, is_team, created_by, is_meeting)
-       VALUES ($1, $2::timestamptz, $3::timestamptz, true, $4, $5) RETURNING id`,
-      [title, range[0], range[1], session.id, isMeeting]
+      `INSERT INTO event (title, start_at, end_at, is_team, created_by, is_meeting, agenda)
+       VALUES ($1, $2::timestamptz, $3::timestamptz, true, $4, $5, $6) RETURNING id`,
+      [title, range[0], range[1], session.id, isMeeting, isMeeting ? cleanAgenda(payload.agenda) : null]
     );
     const people = await cleanParticipants(payload.participantIds);
     if (people.length) await setParticipants(row!.id, people);

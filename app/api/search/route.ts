@@ -79,7 +79,9 @@ export async function GET(request: Request) {
       query<{ id: number; title: string; status: string; started_at: string }>(
         q
           ? `SELECT m.id, m.title, m.status, m.started_at::text FROM meeting m
-              WHERE m.is_active AND (m.title ILIKE $1 OR m.notes ILIKE $1)
+              WHERE m.is_active AND (m.title ILIKE $1 OR m.notes ILIKE $1
+                -- 끝난 회의의 회의록은 문서에서 고친다(3차) — 그 문서 내용으로도 찾는다(팀 공개일 때만)
+                OR EXISTS (SELECT 1 FROM doc_page p WHERE p.id = m.doc_page_id AND p.is_active AND p.visibility = 'team' AND p.body_text ILIKE $1))
               ORDER BY m.started_at DESC LIMIT ${lim}`
           : `SELECT m.id, m.title, m.status, m.started_at::text FROM meeting m
               WHERE m.is_active ORDER BY (m.status = 'live') DESC, m.started_at DESC LIMIT 3`,
@@ -108,7 +110,7 @@ export async function GET(request: Request) {
         href: lead || a.id === s.id ? `/v3/people/${a.id}` : `/v3/tasks?who=${a.id}`,
       })),
       ...docs.map((d) => ({
-        kind: "doc" as const, id: d.id, title: `${d.icon ? `${d.icon} ` : ""}${d.title || "제목 없음"}`,
+        kind: "doc" as const, id: d.id, title: d.title || "제목 없음",   // 이모지 아이콘은 화면에 그리지 않는다(DB 에는 남는다)
         meta: `고친 날 ${day(d.updated_at)}`, href: `/v3/docs/${d.id}`,
       })),
       ...meetings.map((m) => ({

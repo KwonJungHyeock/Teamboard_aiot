@@ -35,7 +35,10 @@ export interface MeetingData {
   notes?: NotesState;
   present?: { itemId: number; by: string; byId: number; at: string } | null;
   docPageId?: number | null; endedAuto?: boolean;
+  /** 같은 이름의 지난 회의에서 아직 안 끝난 할 일(3차) */
+  carry?: { meetingId: number; startedAt: string; items: { body: string; who: string | null; taskId: number | null; status: string }[] } | null;
 }
+const CARRY_ST: Record<string, string> = { proposed: "제안", todo: "시작 전", doing: "진행 중", review: "검토", open: "체크 안 함" };
 interface Minutes { attendees: string[]; agenda: { body: string; done: boolean }[]; decisions: { body: string }[] }
 type Stage = "files" | "notes" | "video";
 type Pane = "chat" | "plan";
@@ -563,7 +566,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
                               if (ds.length) out.push("[결정]", ...ds.map((x) => `- ${x.body}`));
                               if (actions.length) out.push(...(out.length ? [""] : []), "[할 일]", ...actions.map((a) => `- ${a.body} (@${nameOf(a.meta.assigneeId, a.createdBy)}${typeof a.meta.due === "string" ? ` · ${md(a.meta.due)}까지` : ""})`));
                               return out.join("\n");
-                            }} onToast={showToast} />
+                            }} onToast={showToast} docHref={ended && m.docPageId ? `/v3/docs/${m.docPageId}` : undefined} />
             )}
             <div className="rm-jit" ref={stageRef} style={{ display: stage === "video" && video ? undefined : "none" }} />
             {stage === "video" && !video && (
@@ -645,6 +648,21 @@ export default function Room({ initial: init, me, lead, domain, people }: {
           ) : (
             <div className="rm-plan">
               <div className="rm-ag-in">{agendaSec}</div>
+              {!ended && m.carry && m.carry.items.length > 0 && (
+                <div className="rm-ps carry">
+                  <div className="h"><b>지난 회의에서 남은 할 일</b><span className="tn">{m.carry.items.length}</span>
+                    <Link href={`/v3/room/${m.carry.meetingId}`} className="nx" title="같은 이름으로 앞서 끝난 회의">{md(new Date(ts(m.carry.startedAt) + 9 * 3600e3).toISOString().slice(0, 10))} 회의 →</Link></div>
+                  {m.carry.items.map((it, n) => (
+                    <div key={n} className="rm-it">
+                      <span className={`num cst ${it.status}`} aria-hidden="true" />
+                      <div className="tx"><span className="b">{it.body}</span>
+                        <span className="s">{it.who ? `@${it.who} · ` : ""}{CARRY_ST[it.status] ?? it.status}
+                          {it.taskId ? <> · <Link href={`/v3/room/${m.id}?task=${it.taskId}`} scroll={false}>업무 #{it.taskId}</Link></> : null}</span></div>
+                      <button type="button" className="ok" title="이번 회의 안건으로 올려 다시 다룹니다" onClick={() => void addPlan("agenda", it.body)}>안건으로</button>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="rm-ps">
                 <div className="h"><b>결정</b><span className="tn">{decisions.length}</span></div>
                 {decisions.map((it) => (

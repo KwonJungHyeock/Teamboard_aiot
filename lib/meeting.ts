@@ -54,6 +54,12 @@ export interface MeetingDetail {
   present: { itemId: number; by: string; byId: number; at: string } | null;
   /** 0060 — 끝날 때 만든 「문서 › 회의록」 페이지 · 저절로 끝났는가 */
   docPageId: number | null; endedAuto: boolean;
+  /** 3차 — 같은 이름의 지난 회의에서 아직 안 끝난 할 일(업무 상태를 그때그때 읽는다). 열린 회의에만 */
+  carry: CarryOver | null;
+}
+export interface CarryOver {
+  meetingId: number; startedAt: string;
+  items: { body: string; who: string | null; taskId: number | null; status: string }[];
 }
 export interface MeetingNotes { body: string; rev: number; by: string | null; at: string | null }
 
@@ -158,8 +164,8 @@ export async function notifyMeetingStarted(id: number, actorId: number, actorNam
  * 둘이 동시에 눌러도 회의가 둘 생기지 않게: 새 회의를 만든 뒤 예약에 붙이고, 남이 먼저 붙였으면 내 것은 치운다.
  */
 export async function startReservedMeeting(eventId: number, actorId: number, actorName: string): Promise<{ id: number; started: boolean }> {
-  const ev = await queryOne<{ title: string; meeting_id: number | null; is_meeting: boolean; live: boolean | null }>(
-    `SELECT e.title, e.meeting_id, e.is_meeting, (m.status = 'live' AND m.is_active) AS live
+  const ev = await queryOne<{ title: string; meeting_id: number | null; is_meeting: boolean; live: boolean | null; agenda: string | null }>(
+    `SELECT e.title, e.meeting_id, e.is_meeting, (m.status = 'live' AND m.is_active) AS live, e.agenda
        FROM event e LEFT JOIN meeting m ON m.id = e.meeting_id WHERE e.id = $1 AND e.is_active`, [eventId]);
   if (!ev || !ev.is_meeting) throw new MeetingError("회의 예약을 찾을 수 없습니다.", 404);
   if (ev.meeting_id && ev.live) { await heartbeat(ev.meeting_id, actorId); return { id: ev.meeting_id, started: false }; }
@@ -171,6 +177,10 @@ export async function startReservedMeeting(eventId: number, actorId: number, act
     const cur = await queryOne<{ meeting_id: number }>(`SELECT meeting_id FROM event WHERE id = $1`, [eventId]);
     if (cur?.meeting_id) { await heartbeat(cur.meeting_id, actorId); return { id: cur.meeting_id, started: false }; }
     throw new MeetingError("회의를 열지 못했습니다. 다시 눌러 주세요.", 409);
+  }
+  // 예약에 적어 둔 안건 → 안건 줄(2026-12 3차). 한 줄이 안 들어가도 회의는 연다
+  for (const line of (ev.agenda ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 20)) {
+    await addItem(id, actorId, { kind: "agenda", body: line }).catch(() => 0);
   }
   const people = (await query<{ actor_id: number }>(
     `SELECT actor_id FROM event_participant WHERE event_id = $1 AND is_active`, [eventId])).map((r) => r.actor_id);
@@ -251,7 +261,31 @@ export async function getMeeting(id: number): Promise<MeetingDetail | null> {
     items: items.map((i) => ({ id: i.id, kind: i.kind, body: i.body, url: i.url, meta: i.meta ?? {},
       createdBy: i.who, createdById: i.created_by, createdAt: i.created_at })),
     attendees: att.map((a) => ({ id: a.id, name: a.name, present: m.status === "live" && !!a.present, joinedAt: a.joined_at })),
+    carry: m.status === "live" ? await carryOver(m.id, m.started_at, m.title).catch(() => null) : null,
   };
+}
+
+/**
+ * 지난 회의에서 넘어온 할 일(2026-12 3차) — 같은 이름(앞뒤 빈칸 · 대소문자 무시)으로 앞서 끝난 회의 하나를 보고,
+ * 그 회의의 할 일 중 아직 안 끝난 것. 업무로 등록된 할 일은 업무 상태(완료 · 중단이면 끝)로, 아니면 회의에서 체크했는지로 본다.
+ */
+async function carryOver(id: number, startedAt: string, title: string): Promise<CarryOver | null> {
+  const prev = await queryOne<{ id: number; started_at: string }>(
+    `SELECT id, started_at::text FROM meeting
+      WHERE is_active AND status = 'ended' AND id <> $1 AND started_at < $2::timestamptz AND lower(btrim(title)) = lower(btrim($3))
+      ORDER BY started_at DESC LIMIT 1`, [id, startedAt, title]);
+  if (!prev) return null;
+  const rows = await query<{ body: string; meta: Record<string, unknown> | null; task_id: number | null; task_status: string | null; who: string | null }>(
+    `SELECT i.body, i.meta, t.id AS task_id, t.status AS task_status, ac.display_name AS who
+       FROM meeting_item i
+       LEFT JOIN task t ON t.is_active AND t.id = CASE WHEN (i.meta->>'taskId') ~ '^[0-9]+$' THEN (i.meta->>'taskId')::int END
+       LEFT JOIN actor ac ON ac.id = COALESCE(t.assignee_id, CASE WHEN (i.meta->>'assigneeId') ~ '^[0-9]+$' THEN (i.meta->>'assigneeId')::int END)
+      WHERE i.meeting_id = $1 AND i.kind = 'action' AND i.is_active
+      ORDER BY i.position, i.id`, [prev.id]);
+  const items = rows
+    .filter((r) => (r.task_id ? !["done", "dropped"].includes(r.task_status ?? "") : !r.meta?.done))
+    .map((r) => ({ body: r.body, who: r.who, taskId: r.task_id, status: r.task_id ? r.task_status ?? "todo" : "open" }));
+  return items.length ? { meetingId: prev.id, startedAt: prev.started_at, items } : null;
 }
 
 async function liveOrThrow(id: number): Promise<{ started_by: number }> {
@@ -595,6 +629,9 @@ export async function saveNotes(id: number, actorId: number, rawBody: unknown, r
   const body = String(rawBody ?? "").slice(0, NOTES_MAX);
   const rev = Number(rawRev);
   if (!Number.isInteger(rev) || rev < 0) throw new MeetingError("판 번호가 없습니다.");
+  // 끝나서 「문서 › 회의록」이 생긴 회의는 문서 한 곳에서 고친다 — 두 곳을 고치면 찾기 · 내용이 어긋난다(2026-12 3차)
+  const lock = await queryOne<{ id: number }>(`SELECT id FROM meeting WHERE id = $1 AND status = 'ended' AND doc_page_id IS NOT NULL`, [id]);
+  if (lock) throw new MeetingError("끝난 회의의 회의록은 문서에서 고칩니다.", 409);
   const done = await queryOne<{ id: number }>(
     `UPDATE meeting SET notes = $2, notes_rev = notes_rev + 1, notes_by = $3, notes_at = now()
       WHERE id = $1 AND notes_rev = $4 RETURNING id`, [id, body, actorId, rev]);

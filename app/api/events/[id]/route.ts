@@ -8,7 +8,7 @@ import { jsonError } from "@/lib/api";
 import { logActivity } from "@/lib/activity";
 import { hasLead } from "@/lib/types";
 import { md } from "@/lib/ed/core";
-import { checkEvent, cleanParticipants, EventInputError, isTime, setParticipants, toRange } from "@/lib/event-time";
+import { checkEvent, cleanAgenda, cleanParticipants, EventInputError, isTime, setParticipants, toRange } from "@/lib/event-time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,6 +74,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       await query(`UPDATE event SET title = $2 WHERE id = $1`, [row.id, title]);
     }
     if (Array.isArray(payload.participantIds)) await setParticipants(row.id, await cleanParticipants(payload.participantIds));
+    if (row.is_meeting && "agenda" in payload) await query(`UPDATE event SET agenda = $2 WHERE id = $1`, [row.id, cleanAgenda(payload.agenda)]);
     await logActivity({ userId: session.id, message: `${session.name}이(가) 일정 수정 — "${title}" ${spanLabel(start, end)}` });
     return NextResponse.json({ ok: true });
   } catch (error) {

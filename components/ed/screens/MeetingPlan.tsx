@@ -62,6 +62,7 @@ export function ReserveModal({ title: t0 = "", date: d0, onClose, onDone }: { ti
   const [end, setEnd] = useState("15:00");
   // 처음엔 아무도 안 고름 = 팀 전원(전에는 [나]로 시작해 시작 알림이 아무에게도 안 갔다, 2026-12-18)
   const [who, setWho] = useState<number[]>([]);
+  const [agenda, setAgenda] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const ok = !!title.trim() && !!date && !!start && (!end || end > start) && !busy;
@@ -69,7 +70,7 @@ export function ReserveModal({ title: t0 = "", date: d0, onClose, onDone }: { ti
     if (!ok) return;
     setBusy(true); setErr("");
     try {
-      await api("/api/events", { method: "POST", body: { title: title.trim(), startDate: date, startTime: start, endTime: end || undefined, participantIds: who, isMeeting: true } });
+      await api("/api/events", { method: "POST", body: { title: title.trim(), startDate: date, startTime: start, endTime: end || undefined, participantIds: who, isMeeting: true, agenda } });
       emitChanged();
       onDone(`회의 예약 · ${md(date)} ${start}`);
       onClose();
@@ -93,6 +94,9 @@ export function ReserveModal({ title: t0 = "", date: d0, onClose, onDone }: { ti
               <input type="time" className="ed-input" aria-label="끝 시각" value={end} step={300} onChange={(e) => setEnd(e.target.value)} />
             </div></div>
         </div>
+        <label className="am-f"><span>안건 <small>한 줄에 하나 · 열 때 안건 줄로 들어갑니다</small></span>
+          <textarea className="ed-input am-agenda" rows={3} value={agenda} maxLength={2000} placeholder={"지난주 문의 정리\n1월 설명회 일정"}
+                    onChange={(e) => setAgenda(e.target.value)} /></label>
         <div className="am-f">
           <span>참석자 <small>시작할 때 알림이 갑니다 · 아무도 안 고르면 팀 전원</small></span>
           <div className="am-checks">

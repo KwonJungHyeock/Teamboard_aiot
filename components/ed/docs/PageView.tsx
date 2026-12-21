@@ -15,7 +15,8 @@ import { api, useToast } from "../ui";
 import DocEditor from "./Editor";
 import DbView, { type DbRow } from "./DbView";
 import type { DocCol } from "@/lib/docs-words";
-import { DOCS_CHANGED, emitDocs, favs, ICONS, isEmptyDoc, pageIcon, pageName, toggleFav, TPL_LIST, when, wideOf, setWide, type DocNode } from "./shared";
+import { DocMark } from "./mark";
+import { DOCS_CHANGED, emitDocs, favs, isEmptyDoc, pageName, toggleFav, TPL_LIST, when, wideOf, setWide, type DocNode } from "./shared";
 import { uploadDocFile } from "./upload";
 
 interface Page {
@@ -34,7 +35,7 @@ export default function PageView({ id }: { id: number }) {
   const [state, setState] = useState<SaveState>("saved");
   const [conflictBy, setConflictBy] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [menu, setMenu] = useState<"" | "icon" | "more">("");
+  const [menu, setMenu] = useState<"" | "more">("");
   const [toast, show] = useToast();
   const [newer, setNewer] = useState<string | null>(null);   // 손대지 않았는데 남이 고친 새 판이 있다(편집 중이라 바로 바꾸지 않음)
   const [copying, setCopying] = useState(false);
@@ -205,7 +206,7 @@ export default function PageView({ id }: { id: number }) {
       <div className="dc-top">
         <nav className="dc-crumbs" aria-label="위치">
           <Link href="/v3/docs">문서</Link>
-          {d.crumbs.map((c) => <span key={c.id}><i>›</i><Link href={`/v3/docs/${c.id}`}>{pageIcon({ icon: c.icon, kind: "page" })} {c.title || "제목 없음"}</Link></span>)}
+          {d.crumbs.map((c) => <span key={c.id}><i>›</i><Link href={`/v3/docs/${c.id}`}>{c.title || "제목 없음"}</Link></span>)}
         </nav>
         <span className={`dc-state ${state}`} aria-live="polite">{stateText}</span>
         <button type="button" className={`dc-star${fav ? " on" : ""}`} aria-pressed={fav} title={fav ? "즐겨찾기에서 빼기" : "즐겨찾기 (옆 목록 맨 위)"} aria-label="즐겨찾기"
@@ -221,7 +222,7 @@ export default function PageView({ id }: { id: number }) {
                 <label>옮기기
                   <select value={p.parentId ?? ""} onChange={(e) => { setMenu(""); void patch({ parentId: e.target.value ? Number(e.target.value) : null }, "옮겼습니다").then(load); }}>
                     <option value="">맨 위</option>
-                    {targets.map((t) => <option key={t.id} value={t.id}>{pageIcon(t)} {pageName(t)}</option>)}
+                    {targets.map((t) => <option key={t.id} value={t.id}>{pageName(t)}</option>)}
                   </select>
                 </label>
                 <button type="button" onClick={() => { setMenu(""); void duplicate(); }}>복제 (아래 페이지 · 시트까지)</button>
@@ -250,17 +251,6 @@ export default function PageView({ id }: { id: number }) {
       )}
 
       <div className="dc-head">
-        <div className="dc-iconw">
-          <button type="button" className={`dc-icon${p.icon ? "" : " empty"}`} disabled={!canWrite} onClick={() => setMenu(menu === "icon" ? "" : "icon")} aria-label="아이콘 고르기">
-            {p.icon || (canWrite ? "＋ 아이콘" : pageIcon(p))}
-          </button>
-          {menu === "icon" && (
-            <div className="dc-icons" onMouseLeave={() => setMenu("")} onKeyDown={(e) => { if (e.key === "Escape") setMenu(""); }}>
-              {ICONS.map((ic) => <button key={ic} type="button" onClick={() => { setMenu(""); setD({ ...d, page: { ...p, icon: ic } }); void patch({ icon: ic }); }}>{ic}</button>)}
-              {p.icon && <button type="button" className="rm" onClick={() => { setMenu(""); setD({ ...d, page: { ...p, icon: "" } }); void patch({ icon: "" }); }}>빼기</button>}
-            </div>
-          )}
-        </div>
         <textarea ref={titleRef} className="dc-title" rows={1} value={title} readOnly={!canWrite} maxLength={200} aria-label="페이지 제목"
                   placeholder={p.kind === "db" ? "시트 제목을 쓰세요" : "제목을 쓰세요"} onChange={(e) => onTitle(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); editorRef.current?.commands.focus("start"); } }} />
@@ -268,8 +258,8 @@ export default function PageView({ id }: { id: number }) {
 
       {canWrite && p.kind === "page" && !typed && isEmptyDoc(p.content) && (
         <div className="dc-tpl" aria-label="템플릿으로 시작">
-          <span>빈 페이지로 바로 쓰거나, 모양을 골라 시작하세요</span>
-          <div>{TPL_LIST.map((t) => <button key={t.key} type="button" onClick={() => void applyTpl(t.key)}><i>{t.icon}</i>{t.label}</button>)}</div>
+          <span>모양 골라 시작</span>
+          <div>{TPL_LIST.map((t) => <button key={t.key} type="button" title={t.desc} onClick={() => void applyTpl(t.key)}>{t.label}</button>)}</div>
         </div>
       )}
       {p.kind === "db" ? (
@@ -288,7 +278,7 @@ export default function PageView({ id }: { id: number }) {
         <div className="dc-children">
           <h2 className="dc-h2">하위 페이지{children.length ? <span> {children.length}</span> : null}</h2>
           {children.map((c) => (
-            <Link key={c.id} href={`/v3/docs/${c.id}`} className="dc-child"><i>{pageIcon(c)}</i><b>{pageName(c)}</b><small>{when(c.updatedAt)}</small></Link>
+            <Link key={c.id} href={`/v3/docs/${c.id}`} className="dc-child"><DocMark n={c} /><b>{pageName(c)}</b><small>{when(c.updatedAt)}</small></Link>
           ))}
           {canWrite && (
             <div className="dc-child-add">
@@ -316,10 +306,10 @@ export function DocsTrash() {
   return (
     <div className="dc-page">
       <h1 className="ed-h1">휴지통</h1>
-      <p className="dc-lead">지운 페이지는 여기 남습니다. 되살리면 함께 지운 아래 페이지도 돌아옵니다.</p>
+      <p className="dc-lead" title="되살리면 함께 지운 아래 페이지도 돌아옵니다">아래 페이지도 함께 돌아옵니다</p>
       {!list ? <div className="dc-none">불러오는 중</div> : list.length === 0 ? <div className="dc-none">휴지통이 비었습니다</div> : list.map((t) => (
         <div key={t.id} className="dc-trash-row">
-          <i>{pageIcon(t)}</i><b>{pageName(t)}</b><small>{when(t.deletedAt)}{t.deletedByName ? ` · ${t.deletedByName}` : ""}</small>
+          <DocMark n={t} /><b>{pageName(t)}</b><small>{when(t.deletedAt)}{t.deletedByName ? ` · ${t.deletedByName}` : ""}</small>
           <button type="button" className="ed-btn sm" onClick={() => void restore(t.id)}>되살리기</button>
         </div>
       ))}
