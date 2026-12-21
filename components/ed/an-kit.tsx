@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 import type { RunKey, RunPerson, RunStep } from "@/lib/platform-run";
 import { Why, type Source } from "./charts";
+import { SMALL_N } from "@/lib/platform-analysis";
 
 export type StageKey = "in" | "run" | "content" | "money";
 export const STAGES: { key: StageKey; no: number; label: string; q: string; icon: string }[] = [
@@ -128,13 +129,15 @@ export function Breakdown({ cols, rows, worst }: {
         <thead><tr><th /><th>가입</th>{cols.map((c) => <th key={c.key} className={worst === c.key ? "worst" : ""}>{c.label}</th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.label}>
-              <th>{r.label}</th><td className="n">{r.base}명</td>
+            <tr key={r.label} className={r.base < SMALL_N ? "few" : undefined}>
+              <th title={r.base < SMALL_N ? `${SMALL_N}명 미만 — 비율 대신 사람 수` : undefined}>{r.label}</th><td className="n">{r.base}명</td>
               {r.vals.map((v, i) => {
                 if (v === null) return <td key={i} className="na">—</td>;
+                // 잡음 규칙(lib/metric-catalog.ts): 30명 미만 달은 사람 수로 적고 색은 옅게 — 모양만 보이게
                 const pc = r.base ? v / r.base : 0, lv = r.base < 5 ? -1 : Math.min(4, Math.floor(pc * 5));
-                return <td key={i} className={`h${lv}${worst === cols[i].key ? " worst" : ""}`} title={`${r.label} · ${cols[i].label} ${v}명 / ${r.base}명`}>
-                  {r.base < 5 ? `${v}명` : `${Math.round(pc * 100)}%`}<small>{r.base < 5 ? "" : `${v}명`}</small></td>;
+                const few = r.base < SMALL_N;
+                return <td key={i} className={`h${lv}${worst === cols[i].key ? " worst" : ""}`} title={`${r.label} · ${cols[i].label} ${v}명 / ${r.base}명 (${Math.round(pc * 100)}%)`}>
+                  {few ? `${v}명` : `${Math.round(pc * 100)}%`}<small>{few ? "" : `${v}명`}</small></td>;
               })}
             </tr>
           ))}
