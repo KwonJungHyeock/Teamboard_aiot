@@ -462,9 +462,9 @@
 .ed-app.sk.slim:has(.fs-sky) .pf-head .pf-old { color: var(--sk-y); }
 .ed-app.sk.slim:has(.fs-sky) :is(.pf-head, .cs-top) .ed-btn:not(.pri) { background: var(--sk-glass); box-shadow: var(--sk-ring); border-color: transparent; color: var(--sk-on); }
 .ed-app.sk.slim:has(.fs-sky) :is(.pf-head, .cs-top) .ed-btn:not(.pri):hover { background: rgba(255, 255, 255, .12); color: #fff; }
-.ed-app.sk.slim:has(.fs-sky) .cs-top .ed-seg { background: var(--sk-glass); box-shadow: var(--sk-ring); }
-.ed-app.sk.slim:has(.fs-sky) .cs-top .ed-seg button { color: var(--sk-on); }
-.ed-app.sk.slim:has(.fs-sky) .cs-top .ed-seg button.on { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
+.ed-app.sk.slim:has(.fs-sky) :is(.cs-top, .pf-head) .ed-seg { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk.slim:has(.fs-sky) :is(.cs-top, .pf-head) .ed-seg :is(button, a) { color: var(--sk-on); }
+.ed-app.sk.slim:has(.fs-sky) :is(.cs-top, .pf-head) .ed-seg :is(button, a).on { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
 .ed-app.sk.slim .gol-yr button { color: color-mix(in oklch, var(--sk-ink) 60%, transparent); }
 .ed-app.sk.slim .gol-yr button:hover:not(:disabled) { background: var(--sk-btn); color: var(--sk-ink); }
 .ed-app.sk.slim .gol-yr b { color: var(--sk-ink); }

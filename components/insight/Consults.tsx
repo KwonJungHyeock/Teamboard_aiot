@@ -7,7 +7,6 @@
 //   엑셀: 지금 거른 목록 그대로 내려받기
 //   「내 담당」: 내가 맡은 것만(?mine=1 — 다음 연락 알림이 이 주소로 연다) · 휴대폰에서도 담당이 보인다
 //   업무로 등록은 한 번만 — 등록돼 있으면 「업무 #n 열기」. 연락 기록의 「업무 #n」은 누르면 업무가 열린다
-import { FlowSpineLive } from "./flow-spine";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -106,10 +105,6 @@ export default function Consults() {
   return (
     <div className="ed-page cs lin">
       {top}
-      <FlowSpineLive active={["signup", "pass", "paid"]} leaks label="상담이 이어지는 흐름" onNode={(k) => {
-        if (!["new", "unstarted", "expiring", "idle_paid"].includes(k)) return false;
-        setView("reach"); setTimeout(() => document.getElementById(`act-${k}`)?.scrollIntoView({ block: "start" }), 700); return true;
-      }} />
       <div className="cs-head">
         <Seg value={filter} onChange={setFilter}
              options={[{ v: "all" as Filter, label: "전체", n: count("all") }, ...CONSULT_STATUSES.map((s) => ({ v: s.key as Filter, label: s.label, n: count(s.key) }))]} />

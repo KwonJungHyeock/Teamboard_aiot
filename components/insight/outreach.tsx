@@ -9,9 +9,6 @@ import { ACT_LABEL, computePulse, type Act, type ActKind, type ContactStats } fr
 import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/insight/words";
 import { api, Modal, useToast } from "@/components/common/ui";
 import { pfGet } from "./pf-cache";
-import { FlowSpine } from "./flow-spine";
-import { flowModel } from "@/lib/insight/flow";
-import type { WebView } from "@/lib/insight/vercel-web";
 import { Num } from "./charts";
 import { OpsStrip } from "./ops-strip";
 import { UsageSheet } from "./usage-sheet";
@@ -35,7 +32,6 @@ export function Outreach() {
   const [goalOpen, setGoalOpen] = useState(false);
   const [party, setParty] = useState(0);
   const [toast, show] = useToast();
-  const [web7, setWeb7] = useState<number | null>(null);
   const [sheet, setSheet] = useState<number | null>(null); // 사용 요약을 연 회원
   const load = useCallback(async (fresh = true) => {
     try {
@@ -45,12 +41,6 @@ export function Outreach() {
     } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
   }, []);
   useEffect(() => { void load(false); }, [load]);
-  useEffect(() => {
-    pfGet<WebView>("/api/ed/platform/web").then((w) => {
-      const f = w.configured ? w.projects.find((p) => p.name === "eduino-aiot-frontend") : undefined;
-      setWeb7(f?.v7 ? f.v7.visitors : null);
-    }).catch(() => setWeb7(null));
-  }, []);
   // 다른 팀원이 남긴 연락도 보이게 — 화면이 보이는 동안 45초마다
   useEffect(() => {
     const t = setInterval(() => {
@@ -73,7 +63,6 @@ export function Outreach() {
     return () => clearTimeout(t);
   }, [raw]);
   const P = useMemo(() => (input && C ? computePulse(input, C, cs) : null), [input, C, cs]);
-  const flow = useMemo(() => (input && P ? flowModel(input, P.acts, cs, web7) : null), [input, P, cs, web7]);
   const lastContact = useMemo(() => {
     const l = [...(cs?.last ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
     if (!l) return null;
@@ -93,8 +82,6 @@ export function Outreach() {
 
   return (
     <div className="pu ot">
-      {flow && <FlowSpine model={flow} active={["signup", "pass", "paid"]} leaks label="연락할 회원이 나오는 곳"
-        onNode={(k) => { const el = document.getElementById(`act-${k}`); if (!el) return false; el.scrollIntoView({ behavior: "smooth", block: "start" }); return true; }} />}
       <OpsStrip takenAt={raw.latest.takenAt} collector={raw.latest.source === "collector"} openSessions={raw.latest.extra.quality?.openSessions} last={lastContact} polling />
       <div className="lw-grid">
         <section className="lw w4" aria-label="오늘의 팀 미션">

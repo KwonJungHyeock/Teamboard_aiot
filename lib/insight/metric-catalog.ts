@@ -11,7 +11,8 @@
 //   · 북극성 v1 → v2: v2(학생이 참여하고 미션 제출 또는 최소 시간을 넘긴 수업)는 수집 2차 뒤 4주 나란히 센 다음 바꾼다.
 import type { Source } from "./glossary";
 
-export type MetricKey = "ns_teachers" | "ns_sessions" | "active7" | "soon" | "before" | "cost_active" | "paid_idle";
+export type MetricKey = "ns_teachers" | "ns_sessions" | "active7" | "soon" | "before" | "cost_active" | "paid_idle"
+  | "today_signup" | "today_visit" | "in_class" | "revenue_month" | "convert_cand";
 export type Avail = "now" | "later" | "dev";
 export interface Metric {
   key: MetricKey; name: string; unit: string;
@@ -36,6 +37,8 @@ export interface Metric {
 export const ALWAYS_OUT = "내부 계정 · 탈퇴 회원";
 export const WEEK_RULE = "주 = 서울 월요일 시작 · 같은 요일까지 견줌";
 export const AVAIL_LABEL: Record<Avail, string> = { now: "지금", later: "수집 2차 뒤", dev: "플랫폼 개발 뒤" };
+/** 현황(오늘) 숫자 — 10분 묶음이 오기 전에는 새벽 묶음으로 「어제 하루」를 보인다 */
+export const TODAY_RULE = "오늘 = 서울 0시부터 · 10분 묶음 전에는 어제 하루";
 
 export const METRICS: Metric[] = [
   {
@@ -78,12 +81,44 @@ export const METRICS: Metric[] = [
     owner: "고객 담당", avail: "now", v: 1, since: "2026-12-17",
     next: "v2: 로그인 대신 수업 0회로 (수업 기록이 믿을 만해진 뒤)",
   },
+  // ── 현황(오늘) — 2026-12-21 v1.1 ──
+  {
+    key: "today_signup", name: "오늘 가입", unit: "명",
+    how: "가입 시각이 오늘(서울 0시부터)인 고객 회원", window: "오늘 · 10분 묶음 전에는 어제 하루", src: ["AWS DB"],
+    owner: "데이터 담당", avail: "now", v: 1, since: "2026-12-21",
+    next: "10분 묶음이 오면 오늘 값",
+  },
+  {
+    key: "today_visit", name: "오늘 방문", unit: "명",
+    how: "플랫폼 화면을 연 방문자 (Vercel 이 하루 단위로 센 값)", window: "오늘 · 지금은 어제 하루", src: ["Vercel"],
+    out: "사람 단위가 아니라 방문자 단위 — 가입 · 수업 흐름에 넣지 않는다",
+    owner: "데이터 담당", avail: "now", v: 1, since: "2026-12-21",
+  },
+  {
+    key: "in_class", name: "지금 수업 중", unit: "반",
+    how: "시작한 지 3시간 안이고 종료가 없는 수업", window: "지금 · 10분 묶음 전에는 받을 때 열려 있던 수업", src: ["AWS DB"],
+    out: "3시간 넘게 종료를 안 누른 수업 (주간 수업 시간 계산과 같은 자름)",
+    owner: "데이터 담당", avail: "later", v: 1, since: "2026-12-21",
+  },
+  {
+    key: "revenue_month", name: "이번 달 매출", unit: "원",
+    how: "이번 달 1일부터 판매한 이용권 × 가격표 − 카페24 · 결제 수수료 (추정)", window: "이번 달(서울)", src: ["AWS DB", "직접 입력"],
+    out: "관리자가 준 유료권은 설정에 따라 · 환불은 아직 모름",
+    owner: "운영 · 재무 담당", avail: "now", v: 1, since: "2026-12-21",
+    next: "결제 기록(금액 · 시각 · 환불)이 오면 확정 매출로",
+  },
+  {
+    key: "convert_cand", name: "유료 전환 후보", unit: "명",
+    how: "무료 이용권으로 이용 중이고 수업을 1회 이상 연, 유료 이용권이 없는 고객 회원", window: "지금", src: ["AWS DB"],
+    owner: "고객 담당", avail: "now", v: 1, since: "2026-12-21",
+  },
 ];
 
 export const METRIC: Record<MetricKey, Metric> = Object.fromEntries(METRICS.map((m) => [m.key, m])) as Record<MetricKey, Metric>;
 
 /** 정의를 바꾼 기록 — 새 줄은 위에 */
 export const HISTORY: { on: string; what: string }[] = [
+  { on: "2026-12-21", what: "v1.1 현황(오늘) 숫자 다섯 추가 — 오늘 가입 · 오늘 방문 · 지금 수업 중 · 이번 달 매출(추정) · 유료 전환 후보" },
   { on: "2026-12-17", what: "v1 처음 정함 · 북극성 v1 = 수업 연 선생님 + 주간 수업" },
 ];
 

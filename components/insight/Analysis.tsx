@@ -17,6 +17,7 @@ import { isInternal } from "@/lib/insight/words";
 import { useToast } from "@/components/common/ui";
 import { pfGet } from "./pf-cache";
 import { FlowSpineLive } from "./flow-spine";
+import { FlowNav } from "./flow-nav";
 import type { FlowKey } from "@/lib/insight/flow";
 import UnitPrice from "./UnitPrice";
 import { compute, type CostData, type Settings } from "@/lib/insight/calc";
@@ -99,7 +100,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
 
   return (
     <div className="ed-page pf in lin an-page">
-      <h1 className="ed-h1">인사이트 분석</h1>
+      <div className="pf-head"><h1 className="ed-h1">흐름</h1><FlowNav on="an" /></div>
       <FlowSpineLive active={SPINE[stage]} label="분석이 보는 흐름" />
       <StageStrip current={stage} values={strip} onGo={go} />
 

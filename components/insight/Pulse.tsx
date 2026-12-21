@@ -19,6 +19,7 @@ import { Glossary } from "./platform-help";
 import { RequestUpload } from "./request-upload";
 import { Chart, Num, SrcBadge, type Source } from "./charts";
 import { FlowSpine } from "./flow-spine";
+import { FlowNav } from "./flow-nav";
 import { flowModel, type FlowKey } from "@/lib/insight/flow";
 import type { WebView } from "@/lib/insight/vercel-web";
 import { ALWAYS_OUT, METRIC, WEEK_RULE, type Metric } from "@/lib/insight/metric-catalog";
@@ -185,7 +186,8 @@ export default function Pulse() {
   return (
     <div className="ed-page pf kp lin">
       <div className="pf-head">
-        <h1 className="ed-h1">핵심 지표</h1>
+        <h1 className="ed-h1">흐름</h1>
+        <FlowNav on="pulse" />
         <span className="pf-when">{kst(raw.latest.takenAt)} 기준 · {raw.latest.source === "collector" ? "수집기" : "올린 파일"}</span>
         {stale >= 2 && <span className="pf-old" role="status" title="플랫폼 쪽 수집기가 돌고 있는지 확인하세요">{stale}일 지남</span>}
         <span className="pf-sp" />

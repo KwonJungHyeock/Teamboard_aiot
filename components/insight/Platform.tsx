@@ -17,8 +17,6 @@ import {
 } from "@/lib/insight/words";
 import { api, Drawer, Modal, Seg } from "@/components/common/ui";
 import { pfGet } from "./pf-cache";
-import { FlowSpineLive } from "./flow-spine";
-import type { FlowKey } from "@/lib/insight/flow";
 import { Glossary, GlossaryList } from "./platform-help";
 import { compute, type CostData, type Settings } from "@/lib/insight/calc";
 import type { SupportStats } from "@/lib/insight/contact";
@@ -42,8 +40,6 @@ const HIDE_KEY = "pf:hideInternal";
 type Tab = "people" | "passes" | "classes" | "days" | "web" | "cost" | "terms";
 const TABS: Tab[] = ["people", "passes", "classes", "days", "web", "cost", "terms"];
 // 표마다 흐름 줄기에서 진하게 보일 단계 · 단계를 누르면 그 표로
-const SPINE: Record<Tab, FlowKey[]> = { people: ["signup"], passes: ["pass"], classes: ["class"], days: [], web: ["web"], cost: ["paid"], terms: [] };
-const TAB_OF: Partial<Record<FlowKey, Tab>> = { web: "web", signup: "people", pass: "passes", class: "classes", paid: "cost" };
 
 const DAY = 86_400_000;
 const kst = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
@@ -134,7 +130,6 @@ export default function Platform() {
         )}
         <Glossary />
       </div>
-      <FlowSpineLive active={SPINE[tab]} label="표가 다루는 흐름" onNode={(k) => { const t = TAB_OF[k]; if (t) setTab(t); return !!t; }} />
       <Seg<Tab> value={tab} onChange={setTab} options={[
         { v: "people", label: "회원", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
         { v: "passes", label: "이용권" }, { v: "classes", label: "클래스" }, { v: "days", label: "날짜별" },

@@ -203,6 +203,10 @@ summary::-webkit-details-marker { display: none; }
 .ed-seg button:hover { color: var(--ink); }
 .ed-seg button.on { background: var(--surface); box-shadow: var(--elev1); color: var(--ink); font-weight: 600; }
 .ed-seg button small { margin-left: 5px; font-size: 11px; font-weight: 700; color: var(--faint); }
+/* 주소로 옮기는 분할 단추(흐름 탭 안 핵심 지표 · 분석) — 단추와 같은 모양 */
+.ed-seg a { padding: 7px 13px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--sub); text-decoration: none; white-space: nowrap; transition: background .2s, color .2s; }
+.ed-seg a:hover { color: var(--ink); }
+.ed-seg a.on { background: var(--surface); box-shadow: var(--elev1); color: var(--ink); font-weight: 600; }
 .ed-seg.full { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 
 /* ── 버튼 ─────────────────────────────────────────────────────── */

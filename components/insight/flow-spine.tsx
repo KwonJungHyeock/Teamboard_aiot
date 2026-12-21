@@ -47,7 +47,7 @@ function trail(y0: number) {
 }
 
 // 인트로와 같은 종이비행기(코가 232,8)
-function Plane() {
+export function Plane() {
   return (
     <g className="fs-pl" transform="rotate(25.5) scale(.3) translate(-232 -8)">
       <path d="M232 8L8 74L98 88Z" fill="#ffc72c" /><path d="M98 88L86 146L124 96Z" fill="#c98a05" />
@@ -225,7 +225,7 @@ export function FlowSpine({ model, active = [], leaks = false, onNode, label = "
 }
 
 /** 머리 남색 띠를 흐름 그림 아래까지 늘린다 — .ed-app 에 --fs-sky(px)를 적고, CSS 는 :has(.fs-sky) 일 때만 그 값을 쓴다 */
-function useSky(fig: RefObject<HTMLElement>) {
+export function useSky(fig: RefObject<HTMLElement>) {
   useLayoutEffect(() => {
     const el = fig.current, app = el?.closest<HTMLElement>(".ed-app");
     if (!el || !app) return;
