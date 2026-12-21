@@ -33,3 +33,19 @@ export async function recordError(e: { source: ErrorSource; actorId?: number | n
     console.error(`[app-error] 기록 못 함: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
+
+export interface ErrorRow { source: ErrorSource; path: string; message: string; n: number; lastAt: string }
+export interface ErrorSummary { days: number; screen: number; api: number; rows: ErrorRow[] }
+
+/** 지난 days 일 — 종류별 횟수(n 합)와 마지막으로 난 순서의 줄들. 설정 화면의 「오류 기록」이 쓴다 */
+export async function listErrors(days: number, limit: number): Promise<ErrorSummary> {
+  const [sum] = await query<{ screen: number; api: number }>(
+    `SELECT coalesce(sum(n) FILTER (WHERE source = 'screen'), 0)::int AS screen,
+            coalesce(sum(n) FILTER (WHERE source = 'api'), 0)::int AS api
+       FROM app_error WHERE last_at > now() - make_interval(days => $1)`, [days]);
+  const rows = await query<ErrorRow>(
+    `SELECT source, path, message, n, to_char(last_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "lastAt"
+       FROM app_error WHERE last_at > now() - make_interval(days => $1)
+      ORDER BY last_at DESC LIMIT $2`, [days, limit]);
+  return { days, screen: sum?.screen ?? 0, api: sum?.api ?? 0, rows };
+}

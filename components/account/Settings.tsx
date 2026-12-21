@@ -3,6 +3,7 @@
 // 설정(팀장 · 관리자) — 가오픈 날짜 · 진척 편집자 · 보고 파트 순서 · 전체 내려받기(관리자). 칸마다 따로 저장한다.
 // Notion 연결은 2026-12-17 걷어냄 — 저장한 값을 읽는 곳이 없었다.
 import { useEffect, useState } from "react";
+import ErrorLog from "./ErrorLog";
 import CustomerData from "./CustomerData";
 
 interface Person { id: number; name: string }
@@ -121,6 +122,7 @@ export default function Settings({ admin = false }: { admin?: boolean }) {
           <ReportOrder />
           {admin && <CustomerData />}
           {admin && <Backup />}
+          {admin && <ErrorLog />}
         </>
       )}
     </div>
