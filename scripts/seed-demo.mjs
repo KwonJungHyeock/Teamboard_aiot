@@ -9,8 +9,9 @@ import { requireLocalDb } from "./local-only.mjs";
 /*
  * ── 시드보다 마이그레이션이 **먼저** 돌아야 한다 ──────────────────
  *
- * `db:init` 은 `db/schema.sql` 만 적용하고 `db/migrations/` 는 안 돌린다.
- * 그건 앱이 첫 요청에서 `ensureMigrated()` 로 한다. 그래서 순서가 이렇게 되면
+ * (2026-12-21 부터 `db:init` 이 마이그레이션 전량을 먼저 돌리므로 보통은 걸리지 않는다.
+ *  아래는 그 전 — `db:init` 이 `db/schema.sql` 만 적용하던 때 — 일어난 일이다.)
+ * 예전에는 마이그레이션을 앱이 첫 요청에서 `ensureMigrated()` 로 했다. 그래서 순서가 이렇게 되면
  *
  *     db:init  →  db:seed-demo  →  (dev 서버 첫 요청) 마이그레이션
  *
@@ -36,8 +37,7 @@ async function requireMigrated(q) {
     `  마이그레이션이 시드보다 **나중에** 돌면 시드가 넣은 것을 덮습니다.\n` +
     `  (0009 는 목표를 전량 보관 처리합니다 — 시드한 목표가 전부 꺼집니다)\n` +
     `\n` +
-    `  먼저 앱을 한 번 띄워 마이그레이션을 적용한 뒤 다시 시드하십시오.\n` +
-    `    npm run dev   → 아무 화면이나 한 번 열기 → Ctrl+C\n` +
+    `  먼저 npm run db:init 으로 마이그레이션을 적용한 뒤 다시 시드하십시오.\n` +
     `    npm run db:seed-demo\n`
   );
   process.exit(1);

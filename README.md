@@ -47,7 +47,7 @@ AIoT 교육플랫폼 사업팀(ROBODYNE SYSTEMS)의 메인 업무 관리 도구.
 ```bash
 npm install
 cp .env.example .env.local   # 환경변수 채우기
-npm run db:init              # 스키마 + 운영 시드 (팀원 3인 + 부사수 + 프로젝트 + config)
+npm run db:init              # 마이그레이션 전량 + 운영 시드 (팀원 3인 + 부사수 + 프로젝트 + config)
 npm run db:seed-demo         # (선택) 데모 데이터 — 화면 검수용
 npm run dev                  # 개발 서버
 ```

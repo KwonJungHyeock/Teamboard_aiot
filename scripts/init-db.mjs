@@ -3,7 +3,9 @@
 // 1회에 한해 드롭 후 재생성 (SPEC 5.1: 실데이터 없는 지금이 마이그레이션 최저 비용 — D-017).
 //
 // **로컬 전용. 원격 DB 에서 실행 금지** (지시 32) — 아래 requireLocalDb 가 강제한다.
-import { readFileSync } from "node:fs";
+import { rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { scryptSync, randomBytes } from "node:crypto";
@@ -132,10 +134,22 @@ if (legacy.rows[0].t) {
   );
 }
 
-// ── 스키마 적용 ──
-const schema = readFileSync(join(here, "..", "db", "schema.sql"), "utf8");
-await pool.query(schema);
-console.log("스키마 적용 완료");
+// ── 스키마 = 마이그레이션 전량 (2026-12-21) ──
+// 예전에는 db/schema.sql 을 다시 적용했다. 그 파일은 표 40여 개가 빠진 채 뒤처졌고(BACKLOG 066 §F),
+// 데이터 문장(UPDATE area …)이 섞여 있어 다시 돌릴 때마다 영역 상태를 되돌렸다(064 §E-22).
+// 이제 운영과 같은 러너(lib/migrate.ts)로 0001~최신을 적용한다 — 이미 적용한 파일은 건너뛰므로 다시 돌려도 데이터를 안 건드린다.
+// 러너가 시드보다 먼저 돌아서, 시드가 넣은 것을 뒤늦은 마이그레이션이 덮는 일(seed-demo 머리말)도 없다.
+{
+  const repo = join(here, ".."), out = join(repo, ".migrate-build");
+  execFileSync(join(repo, "node_modules", ".bin", "tsc"),
+    [join(repo, "lib", "migrate.ts"), "--outDir", out, "--module", "commonjs", "--moduleResolution", "node", "--target", "es2022", "--skipLibCheck", "--esModuleInterop"],
+    { stdio: "inherit" });
+  try {
+    const { runMigrations } = createRequire(import.meta.url)(join(out, "migrate.js"));
+    const r = await runMigrations(pool);
+    console.log(`마이그레이션 적용 ${r.applied.length}건 · 이미 적용 ${r.alreadyDone}건`);
+  } finally { rmSync(out, { recursive: true, force: true }); }
+}
 
 // ── 팀원(human actor + account) + 에이전트(agent actor + agent_config) ──
 for (const member of TEAM) {
