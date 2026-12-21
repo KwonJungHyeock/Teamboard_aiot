@@ -1,6 +1,6 @@
 // 문서 — GET: 나무(볼 수 있는 살아 있는 페이지) · ?trash=1 휴지통 · ?q= 찾기 / POST: 새 페이지 { kind: page|db, parentId?, title?, visibility? }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/core/auth";
 import { createPage, listTrash, listTree, search } from "@/lib/docs";
 import { fail } from "./_err";
 

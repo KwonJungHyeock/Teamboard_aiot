@@ -2,13 +2,13 @@
 // 같은 날 같은 달은 한 번만 묻는다(config `stats_ai_m:{month}:{date}`). 키가 없거나 실패하면 숫자로 만든 문장.
 // 기준은 **고른 달의 기한 업무 소진**이다(2026-12 — 지난 가오픈 기준에서 바꿨다).
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { hasLead } from "@/lib/types";
-import { kstToday } from "@/lib/home";
-import { query, queryOne } from "@/lib/db";
-import { aiReady, completeText } from "@/lib/llm";
-import { getStats, statsFacts, type StatsData } from "@/lib/ed/stats";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { hasLead } from "@/lib/core/types";
+import { kstToday } from "@/lib/core/time";
+import { query, queryOne } from "@/lib/core/db";
+import { aiReady, completeText } from "@/lib/ai/llm";
+import { getStats, statsFacts, type StatsData } from "@/lib/work/stats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

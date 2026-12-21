@@ -1,14 +1,14 @@
 // 「팀 보고」 — 팀 월간 · 분기 · 연간 보고 목록 (2026-10-30). 보기는 팀원 모두, 만들기 · 편집은 팀장.
 // 팀장은 `?v=members` 로 「팀원 월간 보고」(마감 · 알림 · 제출된 보고 확인)를 본다 — 예전 「내 월간 보고 › 팀원 보고 확인」(2026-12-17 옮김).
 import { redirect } from "next/navigation";
-import { getLiveSession } from "@/lib/auth";
-import { hasLead } from "@/lib/types";
-import { defaultReportMonth, dueOf } from "@/lib/monthly";
-import TeamReports from "@/components/ed/screens/TeamReports";
-import ReportView from "@/components/ed/screens/ReportView";
-import "../../ed-reports.css";
-import "../../ed-log.css";
-import "../../ed-report.css";
+import { getLiveSession } from "@/lib/core/auth";
+import { hasLead } from "@/lib/core/types";
+import { defaultReportMonth, dueOf } from "@/lib/report/monthly";
+import TeamReports from "@/components/report/TeamReports";
+import ReportView from "@/components/report/ReportView";
+import "@/styles/reports.css";
+import "@/styles/log.css";
+import "@/styles/report.css";
 
 export const dynamic = "force-dynamic";
 

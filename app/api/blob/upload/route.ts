@@ -1,10 +1,10 @@
 // Private Blob 업로드 (MD-P-2026-014 §A + 014a §A) — 서버 라우트 경유. 토큰은 클라이언트에 나가지 않는다.
 // 응답은 pathname 만 준다. 공개 URL은 만들지도, 돌려주지도 않는다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { blobEnabled, blobAuthMode, putPrivate, MAX_UPLOAD_BYTES, ALLOWED_TYPES, WORKLOG_MAX_BYTES, WORKLOG_TYPES, type BlobScopeKind } from "@/lib/blob";
-import { canWriteBlob } from "@/lib/blob-access";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { blobEnabled, blobAuthMode, putPrivate, MAX_UPLOAD_BYTES, ALLOWED_TYPES, WORKLOG_MAX_BYTES, WORKLOG_TYPES, type BlobScopeKind } from "@/lib/files/blob";
+import { canWriteBlob } from "@/lib/files/blob-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

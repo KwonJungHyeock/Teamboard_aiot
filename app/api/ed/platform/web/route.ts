@@ -1,8 +1,8 @@
 // 웹 방문 — GET: Vercel Web Analytics 합계(30분 캐시). ?refresh=1 은 관리자만(바로 다시 가져오기)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { isAdmin } from "@/lib/types";
-import { webView } from "@/lib/vercel-web";
+import { requireSession } from "@/lib/core/auth";
+import { isAdmin } from "@/lib/core/types";
+import { webView } from "@/lib/insight/vercel-web";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";

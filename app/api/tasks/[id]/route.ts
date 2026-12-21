@@ -1,26 +1,26 @@
 // 업무 수정 (Phase 5) — 속성 수정 · 상태 전이 · 인박스 승인/기각 · 목표 연결(다중, 선택).
 // 삭제는 소프트만: isActive=false. 하드 삭제 핸들러는 의도적으로 없다 (검수 포인트 4).
 import { NextResponse } from "next/server";
-import { markGoalManual, markGoalNone, clearGoalNone, goalLinkInfo } from "@/lib/goal-inherit";
-import { checkParent, rejectGoalLinkIfChild, childrenOf } from "@/lib/subtask";
-import { RESOLUTIONS, RESOLUTION_LABEL, type Resolution, countableSql, doneSql, taskProgress } from "@/lib/progress";
-import { canEditProgress } from "@/lib/progress-permission";
-import { getProgressEditorId } from "@/lib/platform-config";
-import { requireSession } from "@/lib/auth";
-import { guardUpdate } from "@/lib/claude-guard";
-import { query, queryOne } from "@/lib/db";
+import { markGoalManual, markGoalNone, clearGoalNone, goalLinkInfo } from "@/lib/goals/inherit";
+import { checkParent, rejectGoalLinkIfChild, childrenOf } from "@/lib/work/subtask";
+import { RESOLUTIONS, RESOLUTION_LABEL, type Resolution, countableSql, doneSql, taskProgress } from "@/lib/work/progress";
+import { canEditProgress } from "@/lib/work/progress-permission";
+import { getProgressEditorId } from "@/lib/insight/config";
+import { requireSession } from "@/lib/core/auth";
+import { guardUpdate } from "@/lib/ai/claude-guard";
+import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
 import { recomputeGoalChain, recomputeGoalsForTask } from "@/lib/goals";
-import { jsonError } from "@/lib/api";
-import { notify } from "@/lib/notify";
-import { notify as pushNotify } from "@/lib/push";
-import { visibleTaskSql, isVisibility } from "@/lib/visibility";
-import { areaProjectError } from "@/lib/area-project-server";
-import { hasLead } from "@/lib/types";
-import { canEditTask, EDIT_DENIED, isLeadUser } from "@/lib/task-permission";
-import { logsOfTask } from "@/lib/worklog";
-import { notifyRequestDone } from "@/lib/task-request";
-import { isRecur, RECUR_LABEL, spawnNextOccurrence, withdrawNextOccurrence } from "@/lib/task-recur";
+import { jsonError } from "@/lib/core/api";
+import { notify } from "@/lib/activity/notify";
+import { notify as pushNotify } from "@/lib/activity/push";
+import { visibleTaskSql, isVisibility } from "@/lib/core/visibility";
+import { areaProjectError } from "@/lib/work/area-project-server";
+import { hasLead } from "@/lib/core/types";
+import { canEditTask, EDIT_DENIED, isLeadUser } from "@/lib/work/task-permission";
+import { logsOfTask } from "@/lib/report/worklog";
+import { notifyRequestDone } from "@/lib/work/task-request";
+import { isRecur, RECUR_LABEL, spawnNextOccurrence, withdrawNextOccurrence } from "@/lib/work/task-recur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     );
     // 안 보이는 업무는 고칠 수도 없다. 여기서도 404 — 403 은 존재를 알린다 (§A3 ⑨).
     if (!task) return NextResponse.json({ error: "업무를 찾을 수 없습니다." }, { status: 404 });
-    // Claude 를 거친 요청은 내 업무의 몇 칸만 (lib/claude-guard.ts) — 지우기 · 되살리기 · 공개 범위도 여기서 막힌다
+    // Claude 를 거친 요청은 내 업무의 몇 칸만 (lib/ai/claude-guard.ts) — 지우기 · 되살리기 · 공개 범위도 여기서 막힌다
     await guardUpdate(session, task, payload);
     // 담당 · 만든 사람 · 팀장만 고친다(QA 1). 진행률 한 칸만 오는 요청은 진척 편집자 규칙이 아래에서 따로 본다
     const onlyProgress = Object.keys(payload).every((k) => k === "progress");
@@ -370,7 +370,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     //
     // ── 손으로 바꾸는 것은 **지정된 한 사람만** (MD-P-2026-033 §B) ──
     //
-    // 판정은 `lib/progress-permission.ts` 하나가 한다. 화면도 같은 함수를 부른다 —
+    // 판정은 `lib/work/progress-permission.ts` 하나가 한다. 화면도 같은 함수를 부른다 —
     // 두 벌이 되면 「화면은 되는데 저장은 403」이 되고 그게 제일 나쁜 모양이다.
     //
     // ⚠ `status === "done"` 으로 100 이 되는 것은 **막지 않는다.** 그건 손으로
@@ -402,7 +402,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       const p = Math.round(Number(payload.progress));
       if (!Number.isNaN(p)) nextProgress = Math.max(0, Math.min(100, p));
     }
-    // 완료로 바꿀 때 진행률 칸을 100 으로 덮어쓰지 않는다(2026-12-21). 완료 업무는 계산(lib/progress.ts)이
+    // 완료로 바꿀 때 진행률 칸을 100 으로 덮어쓰지 않는다(2026-12-21). 완료 업무는 계산(lib/work/progress.ts)이
     // 이미 100 으로 센다. 덮어쓰면 「되돌리기」(상태만 보냄) 뒤 「진행 중 · 100%」가 남아 목표 · 프로젝트 진척이 부풀었다.
     if (nextProgress !== undefined && nextProgress !== task.progress) {
       set("progress", nextProgress);
@@ -639,7 +639,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     // ── 28-a 하위의 변화는 **상위를 거쳐** 목표에 닿는다 ─────────────
     //
     // 하위 업무 자신은 목표에 붙을 수 없다(§A2). 대신 상위의 진척이 하위 완료율이므로
-    // (lib/progress.ts 규칙 2) 하위가 완료되면 상위가 붙어 있는 목표의 값이 달라진다.
+    // (lib/work/progress.ts 규칙 2) 하위가 완료되면 상위가 붙어 있는 목표의 값이 달라진다.
     //
     // **이 연결이 빠져 있었다.** 하위를 완료해도 목표는 옛값에 머물렀다 —
     // 실측(subtask-walk 28a-목표까지같은값)에서 0% 로 잡혔다.
@@ -819,7 +819,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
         parentTitle: t.parent_title,
         blockedByTitle: t.blocked_by_title,
         childCount: Number(t.child_total),
-        // 실효 진척은 서버가 lib/progress.ts 로 계산한다 — 화면은 받아서 그리기만 한다 (§3).
+        // 실효 진척은 서버가 lib/work/progress.ts 로 계산한다 — 화면은 받아서 그리기만 한다 (§3).
         effectiveProgress: taskProgress({
           status: t.status, progress: t.progress ?? 0, resolution: t.resolution,
           childCounted: Number(t.child_counted), childDone: Number(t.child_done),

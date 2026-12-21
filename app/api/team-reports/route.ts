@@ -2,12 +2,12 @@
 //   GET  ?kind=month|quarter|year
 //   POST { kind, periodStart }  — 같은 종류 · 같은 기간의 살아 있는 보고는 하나
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { query, queryOne } from "@/lib/db";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
-import { isLeadUser } from "@/lib/task-permission";
-import { isDay, KIND_LABEL, periodLabel, periodOf, ReportError, teamPartOrder, type ReportKind } from "@/lib/team-report";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { isDay, KIND_LABEL, periodLabel, periodOf, ReportError, teamPartOrder, type ReportKind } from "@/lib/report/team-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

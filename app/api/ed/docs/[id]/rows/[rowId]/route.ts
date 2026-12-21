@@ -1,6 +1,6 @@
 // 시트 줄 하나 — PATCH { cells } (보낸 칸만 합친다) / DELETE (소프트) / POST { restore: true } 지운 줄 되살리기(「되돌리기」)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/core/auth";
 import { removeRow, restoreRow, updateRow } from "@/lib/docs";
 import { fail, idOf } from "../../../_err";
 

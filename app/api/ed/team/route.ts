@@ -1,8 +1,8 @@
 // 팀 소개 — GET 보기 · PUT { intro } 슬로건(팀장 · 관리자) · PUT { setup } 사람 정하기(팀장 · 관리자) · PUT { id, profile } 한 사람 소개(본인 또는 팀장 · 관리자)
 import { NextResponse } from "next/server";
-import { AuthError, getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { getTeam, setIntro, setProfile, setSetup, TeamError } from "@/lib/team";
+import { AuthError, getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { getTeam, setIntro, setProfile, setSetup, TeamError } from "@/lib/home/team";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

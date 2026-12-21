@@ -2,10 +2,10 @@
 //   GET  ?week=this|last       그 주의 브리핑(없으면 null)
 //   POST { week: this|last }   만들기 — 이미 있으면 팀장만 다시 만든다(AI 를 한 번 더 부른다)
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { hasLead } from "@/lib/types";
-import { getBrief, makeBrief, weekOf } from "@/lib/brief";
+import { getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { hasLead } from "@/lib/core/types";
+import { getBrief, makeBrief, weekOf } from "@/lib/ai/brief";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

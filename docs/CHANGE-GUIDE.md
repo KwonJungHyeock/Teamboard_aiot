@@ -1,5 +1,7 @@
 # 팀보드 변경 지침서 v1.0 — Claude Code 핸드오프
 
+> **2026-12-21 — 코드 자리는 `docs/STRUCTURE.md` 가 정본이다.** 아래 표의 파일 경로 · 라이브러리 목록은 그 전 기록이라 맞지 않는 곳이 있다.
+
 > 기준 문서: `docs/SPEC.md` (통합 기준 문서 v1.0)
 > 디자인 기준: MD-P-2026-019/020 규격 (중성 톤 토큰 — `lib/theme.css`, `app/design.css`)
 > `docs/archive/prototype-v0.3/index.html` 은 **구버전 참고용(v0.3, 다크 토큰. 현행 기준 아님)**
@@ -16,7 +18,7 @@
 | 1 | **비주얼을 코드로 재현하지 말 것** | 아이콘·일러스트·로고는 에셋 슬롯만 만들고 비운다. 인라인 SVG로 그림을 그리지 않는다 |
 | 2 | **승인 라우트 외에 Notion 쓰기 코드 추가 금지** | `/api/drafts/[id]/approve`가 유일한 Notion 쓰기 경로다. 승인 게이트 우회 불가 원칙 |
 | 3 | **LLM에 수치 생성 위임 금지** | 보고서의 모든 숫자·항목은 서버가 DB에서 집계한다. LLM은 문장화만 |
-| 4 | **기존 추상화 레이어 시그니처 변경 금지** | `lib/auth.ts` `lib/llm.ts` `lib/notion.ts` `lib/activity.ts`의 공개 함수 시그니처 유지. 내부 구현만 확장 |
+| 4 | **기존 추상화 레이어 시그니처 변경 금지** | `lib/core/auth.ts` `lib/ai/llm.ts` `lib/notion.ts` `lib/activity/index.ts`의 공개 함수 시그니처 유지. 내부 구현만 확장 |
 | 5 | **승인 없는 라이브러리 추가 금지** | 아래 허용 목록 외 추가 시 먼저 질문할 것 |
 | 6 | **UI 컴포넌트 라이브러리 도입 금지** | 프로토타입이 순수 CSS로 완성돼 있다. shadcn·MUI·Chakra 등 도입 불필요 |
 | 7 | **Phase 순서 건너뛰기 금지** | 스키마(Phase 1) 없이 화면부터 만들면 전부 되돌아간다 |
@@ -31,10 +33,10 @@
 
 | 파일 | 비고 |
 |---|---|
-| `lib/auth.ts` | 세션·인증. SSO 전환 시 `authenticate()`만 교체 예정 |
-| `lib/llm.ts` | 공급자 추상화. 그대로 재사용 |
+| `lib/core/auth.ts` | 세션·인증. SSO 전환 시 `authenticate()`만 교체 예정 |
+| `lib/ai/llm.ts` | 공급자 추상화. 그대로 재사용 |
 | `lib/notion.ts` | Notion API. 그대로 재사용 |
-| `lib/activity.ts` | 감사 로그 |
+| `lib/activity/index.ts` | 감사 로그 |
 | `middleware.ts` | 접근 가드 (경로 추가만) |
 | `vercel.json` | 프레임워크 명시 |
 | `components/ApproveModal.tsx` | 승인 모달 — 보고서 승인에도 재사용 |
@@ -48,10 +50,10 @@
 | 파일 | 작업 |
 |---|---|
 | `db/schema.sql` | 전면 개정 (Phase 1) |
-| `scripts/init-db.mjs` | 신규 스키마 기준 시드 재작성 |
-| `lib/types.ts` | 신규 객체 타입 추가 |
-| `lib/db.ts` | 신규 테이블 쿼리 헬퍼 추가 |
-| `lib/api.ts` | 클라이언트 페처 확장 |
+| `scripts/db/init-db.mjs` | 신규 스키마 기준 시드 재작성 |
+| `lib/core/types.ts` | 신규 객체 타입 추가 |
+| `lib/core/db.ts` | 신규 테이블 쿼리 헬퍼 추가 |
+| `lib/core/api.ts` | 클라이언트 페처 확장 |
 | `components/Nav.tsx` | 사이드바 전면 교체 (Phase 2) |
 | `components/ControlView.tsx` | 홈 대시보드로 흡수 후 삭제 (Phase 9) |
 | `components/TimelineView.tsx` | 보조 뷰로 유지, 진입점만 강등 |
@@ -89,7 +91,7 @@ components/
   ReportView.tsx, ReportEditor.tsx
   MemberManager.tsx
 lib/
-  goals.ts        목표 집계·롤업 로직
+  goals/index.ts  목표 집계·롤업 로직
   report.ts       월간 보고 집계 로직
   theme.css       디자인 토큰 (프로토타입에서 추출)
 public/assets/
@@ -126,14 +128,14 @@ public/assets/
    - 신규: `project` `goal` `task` `goal_task` `event` `event_participant` `artifact` `task_artifact` `signal` `comment` `report` `config`
    - `drafts` 유지 + `task_type`에 `monthly_report` 허용
    - `app_settings` → `config` 개명
-2. `scripts/init-db.mjs` 재작성
+2. `scripts/db/init-db.mjs` 재작성
    - 권정혁(lead) · 박주희(member) · 조서연(member) → `actor` + `account`
    - 각자의 부사수 → `actor`(type='agent', owner_actor_id)
    - 프로젝트 3종 시드: EDUINO AI(`edu`) / Playino(`play`) / AI 트레이너(`train`)
    - `config` 기본값: 시그널 임계값 (decision 14 / review 7 / memo null / risk 0)
    - 여러 번 실행해도 안전하게 (기존과 동일하게 upsert)
-3. `lib/types.ts` 타입 정의
-4. `lib/db.ts` CRUD 헬퍼
+3. `lib/core/types.ts` 타입 정의
+4. `lib/core/db.ts` CRUD 헬퍼
 
 **주의**: 실데이터가 없으므로 기존 데이터 마이그레이션 스크립트는 불필요하다. 드롭 후 재생성으로 진행한다.
 
@@ -180,7 +182,7 @@ public/assets/
 
 ### Phase 4 — 목표
 
-1. `lib/goals.ts`
+1. `lib/goals/index.ts`
    - 월 목표 진척 = 연결된 Task 완료율 (`progress_mode='auto'`) 또는 수동 값
    - 분기 = 하위 월 평균, 연간 = 하위 분기 평균
    - 목표 미연결 Task는 집계에서 제외 (오류 아님)
@@ -232,7 +234,7 @@ public/assets/
    ```
    **모든 값은 DB 쿼리로 산출한다**
 2. `POST /api/reports/generate`
-   - `lib/report.ts`로 집계 → 그 JSON을 프롬프트에 넣어 `lib/llm.ts` 호출
+   - `lib/report.ts`로 집계 → 그 JSON을 프롬프트에 넣어 `lib/ai/llm.ts` 호출
    - LLM 지시: "주어진 데이터만 사용하여 문장화하라. 수치를 만들거나 추론하지 말라"
    - 결과를 `drafts(task_type='monthly_report', status='pending')`에 저장
    - `report` 레코드 생성, `content`에 집계 JSON 원본 보관

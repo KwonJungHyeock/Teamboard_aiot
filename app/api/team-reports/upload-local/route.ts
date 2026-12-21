@@ -1,11 +1,11 @@
 // 로컬 개발 전용 — 저장소(Blob)가 안 붙은 개발 서버에서 보고 파일을 임시 폴더에 둔다. 운영에서는 404.
 //   POST ?report=ID&name=파일명  (본문 = 파일, content-type = 파일 형식)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { queryOne } from "@/lib/db";
-import { isLeadUser } from "@/lib/task-permission";
-import { localMode, maxFor, newReportPath, putLocal, REPORT_TYPES } from "@/lib/report-files";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { queryOne } from "@/lib/core/db";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { localMode, maxFor, newReportPath, putLocal, REPORT_TYPES } from "@/lib/report/files";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

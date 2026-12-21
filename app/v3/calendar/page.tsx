@@ -1,10 +1,10 @@
 // 일정 — 달/주 달력 + 날짜 패널 (디자인 v1.0 · calendar.dc.html, DESIGN.md 5.9)
 import { redirect } from "next/navigation";
-import { getLiveSession } from "@/lib/auth";
-import { getPlatformOpen } from "@/lib/platform-config";
-import { openDay } from "@/lib/v3/calendar";
-import Calendar from "@/components/ed/screens/Calendar";
-import "../../ed-calendar.css";
+import { getLiveSession } from "@/lib/core/auth";
+import { getPlatformOpen } from "@/lib/insight/config";
+import { openDay } from "@/lib/home/calendar";
+import Calendar from "@/components/home/Calendar";
+import "@/styles/calendar.css";
 
 export const dynamic = "force-dynamic";
 

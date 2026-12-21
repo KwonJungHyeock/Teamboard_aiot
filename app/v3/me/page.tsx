@@ -3,12 +3,12 @@
 // 보여 줄 넷은 **서버가 넘긴다** — 화면이 또 불러오면 레일의 이름표와 이 화면이
 // 다른 것을 말할 수 있다. 이메일은 세션 토큰이 아니라 **DB 에서** 읽는다:
 // 토큰은 로그인할 때 굳은 값이라 그 뒤에 바뀐 이메일을 모른다.
-import { getLiveSession } from "@/lib/auth";
+import { getLiveSession } from "@/lib/core/auth";
 import { redirect } from "next/navigation";
-import { queryOne } from "@/lib/db";
-import { roleLabel } from "@/lib/types";
-import { TEAM_NAME } from "@/lib/brand";
-import Me from "@/components/ed/account/Me";
+import { queryOne } from "@/lib/core/db";
+import { roleLabel } from "@/lib/core/types";
+import { TEAM_NAME } from "@/lib/core/brand";
+import Me from "@/components/account/Me";
 
 export const dynamic = "force-dynamic";
 

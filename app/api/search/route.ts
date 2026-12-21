@@ -7,13 +7,13 @@
 //   · 상담   — 팀원부터(뷰어 X), **Claude 를 거친 세션은 안 잡는다.** 연락처 칸은 찾지도 보이지도 않는다
 // 질의가 비면 최근 항목(업무 · 문서 · 회의)을 몇 개 돌려준다 — 창을 열자마자 쓸 수 있게.
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { query } from "@/lib/db";
-import { jsonError } from "@/lib/api";
-import { visibleTaskSql } from "@/lib/visibility";
-import { hasLead } from "@/lib/types";
-import { isLeadUser } from "@/lib/task-permission";
-import { viaClaude } from "@/lib/claude-guard";
+import { getLiveSession } from "@/lib/core/auth";
+import { query } from "@/lib/core/db";
+import { jsonError } from "@/lib/core/api";
+import { visibleTaskSql } from "@/lib/core/visibility";
+import { hasLead } from "@/lib/core/types";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { viaClaude } from "@/lib/ai/claude-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
     const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     const lim = q ? 6 : 4;
     const lead = isLeadUser(s);
-    // 상담은 팀원부터, 화면에서 직접 쓸 때만(lib/consult.ts mustSee · 플랫폼 고객 정보와 같은 울타리)
+    // 상담은 팀원부터, 화면에서 직접 쓸 때만(lib/insight/consult.ts mustSee · 플랫폼 고객 정보와 같은 울타리)
     const consultOk = !!q && s.role !== "viewer" && !viaClaude(s);
 
     const [tasks, people, docs, meetings, consults] = await Promise.all([

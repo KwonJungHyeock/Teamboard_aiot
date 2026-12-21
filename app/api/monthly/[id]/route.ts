@@ -1,9 +1,9 @@
 // 월간 보고 — 팀장 확인 · 한 줄 코멘트 (0042). 팀장 · 관리자만, 낸 보고에만.
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { hasLead } from "@/lib/types";
-import { leadReview, MonthlyError } from "@/lib/monthly";
+import { getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { hasLead } from "@/lib/core/types";
+import { leadReview, MonthlyError } from "@/lib/report/monthly";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

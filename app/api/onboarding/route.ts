@@ -2,9 +2,9 @@
 // GET  — 이 계정이 안내를 봐야 하는가
 // POST — 봤음(또는 건너뜀)으로 표시. { reset: true } 면 다시 보기(⌘/ 하단 링크용)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { queryOne, query } from "@/lib/db";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { queryOne, query } from "@/lib/core/db";
+import { jsonError } from "@/lib/core/api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,7 +1,7 @@
 // 내 메모 — 회의마다 나만 읽고 쓰는 메모. 다른 사람(팀장 포함)의 메모를 읽는 길은 없다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { getMemo, MeetingError, saveMemo } from "@/lib/meeting";
 
 export const runtime = "nodejs";

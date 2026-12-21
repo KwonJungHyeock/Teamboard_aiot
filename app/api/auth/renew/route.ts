@@ -2,7 +2,7 @@
 // 살아 있는 계정만(getLiveSession), Claude 를 거친 세션은 안 늘린다, 처음 로그인부터 30일까지만.
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { getLiveSession, renewSessionToken, SESSION_COOKIE, SESSION_COOKIE_OPTS } from "@/lib/auth";
+import { getLiveSession, renewSessionToken, SESSION_COOKIE, SESSION_COOKIE_OPTS } from "@/lib/core/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

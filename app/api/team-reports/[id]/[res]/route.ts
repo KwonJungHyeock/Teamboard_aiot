@@ -7,12 +7,12 @@
 //   POST /api/team-reports/:id/plans     { body }
 //   POST /api/team-reports/:id/reorder   { res: "items" | …, ids: [...] }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { isLeadUser } from "@/lib/task-permission";
-import { getReportRow, memberMonthly, ReportError } from "@/lib/team-report";
-import { createRow, reorder } from "@/lib/team-report-rows";
-import { queryOne } from "@/lib/db";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { getReportRow, memberMonthly, ReportError } from "@/lib/report/team-report";
+import { createRow, reorder } from "@/lib/report/team-report-rows";
+import { queryOne } from "@/lib/core/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

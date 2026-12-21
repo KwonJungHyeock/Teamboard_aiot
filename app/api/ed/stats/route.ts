@@ -1,10 +1,10 @@
 // 성과 분석 숫자 — 팀장 · 관리자만 (화면과 같은 문)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { hasLead } from "@/lib/types";
-import { kstToday } from "@/lib/home";
-import { getStats } from "@/lib/ed/stats";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { hasLead } from "@/lib/core/types";
+import { kstToday } from "@/lib/core/time";
+import { getStats } from "@/lib/work/stats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

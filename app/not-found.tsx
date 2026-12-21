@@ -1,6 +1,6 @@
 // 404 — 없는 주소. 돌아갈 곳 하나를 준다.
 import Link from "next/link";
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME } from "@/lib/core/brand";
 
 export const metadata = { title: `찾을 수 없는 화면 · ${APP_NAME}` };
 

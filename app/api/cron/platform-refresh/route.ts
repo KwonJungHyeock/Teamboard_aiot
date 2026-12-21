@@ -2,8 +2,8 @@
 //   플랫폼 수집기(04:00)가 보낸 뒤, Vercel 방문 · 비용을 미리 받아 둔다(아침에 화면이 바로 뜨게).
 //   외부 무인증 호출은 막는다 — goal-snapshot 과 같은 규칙(CRON_SECRET 또는 Vercel 내부 헤더)
 import { NextResponse } from "next/server";
-import { webView } from "@/lib/vercel-web";
-import { costView } from "@/lib/platform-insight";
+import { webView } from "@/lib/insight/vercel-web";
+import { costView } from "@/lib/insight/cost-settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

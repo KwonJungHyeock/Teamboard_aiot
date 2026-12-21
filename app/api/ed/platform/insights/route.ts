@@ -1,11 +1,11 @@
 // 운영 분석 — GET: 설정 + Vercel 비용(3시간 캐시, ?refresh=1 은 관리자) + 응대 시간(30일) / PUT: 설정 바꾸기(관리자)
 import { NextResponse } from "next/server";
-import { AuthError, getLiveSession, requireSession } from "@/lib/auth";
-import { isAdmin } from "@/lib/types";
-import { viaClaude } from "@/lib/claude-guard";
-import { PfError } from "@/lib/platform";
-import { costView, getSettings, setSettings } from "@/lib/platform-insight";
-import { supportStats } from "@/lib/platform-contact";
+import { AuthError, getLiveSession, requireSession } from "@/lib/core/auth";
+import { isAdmin } from "@/lib/core/types";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { PfError } from "@/lib/insight/platform";
+import { costView, getSettings, setSettings } from "@/lib/insight/cost-settings";
+import { supportStats } from "@/lib/insight/contact";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";

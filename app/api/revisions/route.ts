@@ -1,9 +1,9 @@
 // 수정 요청 (0043) — GET 열린 요청 · POST { taskId, memo } 달기 · PATCH { taskId } 닫기(수정 완료)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { hasLead } from "@/lib/types";
-import { openRevisions, requestRevision, resolveRevision, RevisionError } from "@/lib/revision";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { hasLead } from "@/lib/core/types";
+import { openRevisions, requestRevision, resolveRevision, RevisionError } from "@/lib/work/revision";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

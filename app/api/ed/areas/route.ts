@@ -4,12 +4,12 @@
 //                    그 카테고리의 업무는 「기타」로 옮긴다. 「기타」는 지우지 않는다(옮길 자리).
 //   Claude 를 거친 세션은 둘 다 못 한다(MD-P-2026-079 — 오타 하나로 카테고리가 생기지 않게)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { query, queryOne } from "@/lib/db";
-import { hasLead } from "@/lib/types";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { query, queryOne } from "@/lib/core/db";
+import { hasLead } from "@/lib/core/types";
 import { logActivity } from "@/lib/activity";
-import { guardAreaWrite } from "@/lib/claude-guard";
+import { guardAreaWrite } from "@/lib/ai/claude-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

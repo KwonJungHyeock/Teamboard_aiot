@@ -1,10 +1,10 @@
 // 회의 파일 읽기 (0044) — 그 회의에 올라간 항목의 경로만 연다(경로를 알아도 다른 것은 못 연다).
 //   ?dl=1 이면 원래 이름으로 내려받기. 저장소가 없는 로컬 개발은 임시 폴더에서 읽는다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { blobEnabled, buildBlobResponse, getPrivate } from "@/lib/blob";
-import { localMode, readLocal } from "@/lib/report-files";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { blobEnabled, buildBlobResponse, getPrivate } from "@/lib/files/blob";
+import { localMode, readLocal } from "@/lib/report/files";
 import { meetingFileOf } from "@/lib/meeting";
 
 export const runtime = "nodejs";

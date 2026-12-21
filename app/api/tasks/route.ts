@@ -2,21 +2,21 @@
 // status='proposed'는 에이전트 제안 상태 — 홈·캘린더·타임라인 집계에서 제외되고
 // /tasks 인박스에서만 노출된다 (CHANGE-GUIDE Phase 5-1).
 import { NextResponse } from "next/server";
-import { NEW_TASK_GOAL_SOURCE } from "@/lib/goal-inherit";
-import { checkParent } from "@/lib/subtask";
-import { requireSession } from "@/lib/auth";
-import { guardCreate } from "@/lib/claude-guard";
-import { query, queryOne } from "@/lib/db";
+import { NEW_TASK_GOAL_SOURCE } from "@/lib/goals/inherit";
+import { checkParent } from "@/lib/work/subtask";
+import { requireSession } from "@/lib/core/auth";
+import { guardCreate } from "@/lib/ai/claude-guard";
+import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
-import { canEditTask, EDIT_DENIED } from "@/lib/task-permission";
-import { notify as pushNotify } from "@/lib/push";
-import { notify } from "@/lib/notify";
-import { jsonError } from "@/lib/api";
-import { kstToday } from "@/lib/home";
-import { visibleTaskSql, isVisibility } from "@/lib/visibility";
-import { areaProjectError } from "@/lib/area-project-server";
-import { countableSql, doneSql, taskProgress } from "@/lib/progress";
-import { isRecur } from "@/lib/task-recur";
+import { canEditTask, EDIT_DENIED } from "@/lib/work/task-permission";
+import { notify as pushNotify } from "@/lib/activity/push";
+import { notify } from "@/lib/activity/notify";
+import { jsonError } from "@/lib/core/api";
+import { kstToday } from "@/lib/core/time";
+import { visibleTaskSql, isVisibility } from "@/lib/core/visibility";
+import { areaProjectError } from "@/lib/work/area-project-server";
+import { countableSql, doneSql, taskProgress } from "@/lib/work/progress";
+import { isRecur } from "@/lib/work/task-recur";
 import { recomputeGoalChain } from "@/lib/goals";
 
 export const runtime = "nodejs";
@@ -167,7 +167,7 @@ export async function GET(request: Request) {
      *
      * 값은 넷뿐이다(031 §C 회신 제1부 §3). `progress` 는 없앴다 —
      * `task.progress` 컬럼은 화면에 보이는 진척이 아니라서(하위를 가진 업무는
-     * lib/progress.ts 가 계산한다) `ORDER BY t.progress` 로 줄을 세우면
+     * lib/work/progress.ts 가 계산한다) `ORDER BY t.progress` 로 줄을 세우면
      * 정렬 순서와 표시 퍼센트가 어긋난다. 피하려면 계산기를 SQL 로 한 벌 더
      * 만들어야 하고, 그건 030 에서 아홉을 하나로 합친 것을 다시 가르는 일이다.
      */
@@ -320,7 +320,7 @@ export async function GET(request: Request) {
       memberIds: r.member_ids ?? [],
       // 28-a — **실효 진척**을 내보낸다. 하위가 있으면 하위 완료율이 이긴다.
       //   raw 값을 내보내면 목록은 0%, 상세는 50% 가 된다 — 같은 업무가 화면마다 다른 말을 한다.
-      //   셈은 lib/progress.ts 의 taskProgress() 가 한다. 여기서 공식을 새로 쓰지 않는다.
+      //   셈은 lib/work/progress.ts 의 taskProgress() 가 한다. 여기서 공식을 새로 쓰지 않는다.
       progress: taskProgress({
         status: r.status, progress: r.progress ?? 0, resolution: r.resolution,
         childCounted: r.child_counted, childDone: r.child_done,
@@ -369,7 +369,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const session = requireSession(); // Task 생성은 전원 (SPEC 6장 member 전권)
-    // Claude 를 거친 요청은 「나 · 개인」으로만 만든다 (lib/claude-guard.ts)
+    // Claude 를 거친 요청은 「나 · 개인」으로만 만든다 (lib/ai/claude-guard.ts)
     const payload = await guardCreate(session, await request.json());
 
     const title = String(payload.title ?? "").trim().slice(0, 200);
@@ -450,7 +450,7 @@ export async function POST(request: Request) {
      * ── 영역·프로젝트 조합 (066 §E-44) ──────────────────────────────
      * 안 맞는 조합은 **400 이다.** 여기서 안 막으면 DB 트리거가 막고, 그때
      * 사람이 받는 것은 영문 예외가 실린 500 이다. 판단과 문구는 한 곳에서 온다
-     * (`lib/area-project.ts`) — 고치기(PATCH)도 같은 함수를 부른다.
+     * (`lib/work/area-project.ts`) — 고치기(PATCH)도 같은 함수를 부른다.
      */
     const apErr = await areaProjectError(areaId, projectId);
     if (apErr) return NextResponse.json({ error: apErr }, { status: 400 });

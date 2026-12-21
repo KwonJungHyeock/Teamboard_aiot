@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/core/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

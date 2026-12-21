@@ -1,6 +1,6 @@
 // 문서 한 장 — GET: 본문 · 열 · 줄 · 위 경로(?meta=1 이면 판 번호만 — 열어 둔 화면이 몇 초마다 묻는다) / PATCH: { title, icon, content+baseVersion, schema, visibility, parentId, sortOrder } / DELETE: 휴지통으로
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/core/auth";
 import { getPage, pageMeta, trashPage, updatePage } from "@/lib/docs";
 import { fail, idOf } from "../_err";
 

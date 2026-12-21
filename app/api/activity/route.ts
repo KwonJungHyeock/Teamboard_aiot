@@ -2,9 +2,9 @@
 //   ?scope=team (기본) — 팀원들이 한 일. 남의 개인 업무 줄 · 보안 · 시스템 줄은 빠진다(LIVE 줄과 같은 거르개)
 //   ?scope=me          — 내가 한 일만
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/core/auth";
 import { humanizeActivity, isTestLine, recentActivity } from "@/lib/activity";
-import { jsonError } from "@/lib/api";
+import { jsonError } from "@/lib/core/api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,12 +1,12 @@
 // 운영 분석 (2026-12-15) — 플랫폼 데이터 · Vercel 비용 · 방문으로 원가 · 계정당 비용 · 예상 매출 · 활성지수 · 특이사항
 import { redirect } from "next/navigation";
-import { getLiveSession } from "@/lib/auth";
-import Insights from "@/components/ed/screens/Insights";
-import "../../ed-platform.css";
-import "../../ed-insights.css";
-import "../../ed-charts.css";
-import "../../ed-pulse.css";
-import "../../ed-linear.css";
+import { getLiveSession } from "@/lib/core/auth";
+import Insights from "@/components/insight/Insights";
+import "@/styles/platform.css";
+import "@/styles/insights.css";
+import "@/styles/charts.css";
+import "@/styles/pulse.css";
+import "@/styles/linear.css";
 
 export const dynamic = "force-dynamic";
 

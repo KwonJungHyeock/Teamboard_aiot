@@ -1,7 +1,7 @@
 // 「보고」 상세 = 발표 화면. 숫자는 서버가 낸다(/api/team-reports/:id).
 import { notFound } from "next/navigation";
-import TeamReport from "@/components/ed/screens/TeamReport";
-import "../../../ed-reports.css";
+import TeamReport from "@/components/report/TeamReport";
+import "@/styles/reports.css";
 
 export const dynamic = "force-dynamic";
 

@@ -1,18 +1,18 @@
 // 목표 수정 (Phase 4) — 수동 진척/속성/Task 연결(월 목표). lead 또는 목표 소유자.
 // 삭제는 소프트: isActive=false (lead만). 하드 삭제 없음.
 import { NextResponse } from "next/server";
-import { goalCountedSql } from "@/lib/progress";
-import { requireSession } from "@/lib/auth";
-import { visibleTaskSql } from "@/lib/visibility";
+import { goalCountedSql } from "@/lib/work/progress";
+import { requireSession } from "@/lib/core/auth";
+import { visibleTaskSql } from "@/lib/core/visibility";
 import { validateGoalParent } from "@/lib/goals";
-import { hasLead } from "@/lib/types";
-import type { GoalPeriodType } from "@/lib/types";
-import { query, queryOne } from "@/lib/db";
+import { hasLead } from "@/lib/core/types";
+import type { GoalPeriodType } from "@/lib/core/types";
+import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
 import { recomputeGoalChain, judgeGoalStatus, kstTodayForGoals as kstToday, type GoalStatus } from "@/lib/goals";
-import { goalTrend } from "@/lib/goal-snapshot";
-import { jsonError } from "@/lib/api";
-import { periodEndOf, reparentByPeriod, type GoalPeriod } from "@/lib/goal-hierarchy";
+import { goalTrend } from "@/lib/goals/snapshot";
+import { jsonError } from "@/lib/core/api";
+import { periodEndOf, reparentByPeriod, type GoalPeriod } from "@/lib/goals/hierarchy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

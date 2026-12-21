@@ -3,15 +3,15 @@
 //   ② 파일 본문(?name=) — 로컬 개발은 임시 폴더에, 운영은 함수로 받아 저장소에(4MB)
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { blobEnabled } from "@/lib/blob";
-import { localMode, putLocal } from "@/lib/report-files";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { blobEnabled } from "@/lib/files/blob";
+import { localMode, putLocal } from "@/lib/report/files";
 import { MEETING_TYPES } from "@/lib/meeting";
 import { logActivity } from "@/lib/activity";
 import {
   addFile, canAttach, listFiles, newTaskFilePath, removeFile, TASK_BODY_MAX, TASK_FILE_MAX, TaskFileError, taskIdOfPath,
-} from "@/lib/task-file";
+} from "@/lib/work/task-file";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

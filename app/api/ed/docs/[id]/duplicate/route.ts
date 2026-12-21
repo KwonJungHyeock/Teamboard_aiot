@@ -1,6 +1,6 @@
 // 페이지 복제 — 아래 페이지 · 표 줄까지. 새 맨 위 페이지 번호를 돌려준다
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/core/auth";
 import { duplicatePage } from "@/lib/docs";
 import { fail, idOf } from "../../_err";
 

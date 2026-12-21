@@ -1,7 +1,7 @@
 // LIVE 티커 — 팀 최신 활동 몇 줄. 남의 개인 업무 줄은 빠진다(recentActivity 가 거른다).
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { humanizeActivity, isTestLine, recentActivity } from "@/lib/activity";
 
 export const runtime = "nodejs";

@@ -1,11 +1,11 @@
 // 업무일지 한 달 — 기록 + 카테고리 + 끝낸 업무(「완료」 줄) + 걸린 업무 이름. 쓰기는 기존 `/api/worklog` 그대로.
 //   ?owner=ID — 팀장이 팀원의 업무일지를 본다(읽기만, 2026-11). 팀장이 아니면 403.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { queryOne } from "@/lib/db";
-import { isLeadUser } from "@/lib/task-permission";
-import { doneTasksOfMonth, listMonth, parseMonth, taskTitles } from "@/lib/worklog";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { queryOne } from "@/lib/core/db";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { doneTasksOfMonth, listMonth, parseMonth, taskTitles } from "@/lib/report/worklog";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

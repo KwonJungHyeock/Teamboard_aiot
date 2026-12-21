@@ -1,8 +1,8 @@
-// 회의 항목 하나 — 정해진 일만(끝냄 · 찬성 · 확정 · 업무 달기 · 내리기). `lib/meeting.ts` 의 updateItem.
+// 회의 항목 하나 — 정해진 일만(끝냄 · 찬성 · 확정 · 업무 달기 · 내리기). `lib/meeting/index.ts` 의 updateItem.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { hasLead } from "@/lib/types";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { hasLead } from "@/lib/core/types";
 import { updateItem, MeetingError } from "@/lib/meeting";
 
 export const runtime = "nodejs";

@@ -1,10 +1,10 @@
 // 전체 내려받기(zip) — **관리자만**, 화면에서 직접(Claude 를 거친 세션은 못 받는다).
-// 무엇이 들어가고 빠지는지는 lib/backup.ts 머리에 있다(플랫폼 고객 데이터 · 상담 연락처는 빠진다).
-import { requireLiveAdmin, AuthError } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+// 무엇이 들어가고 빠지는지는 lib/core/backup.ts 머리에 있다(플랫폼 고객 데이터 · 상담 연락처는 빠진다).
+import { requireLiveAdmin, AuthError } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { logActivity } from "@/lib/activity";
-import { viaClaude } from "@/lib/claude-guard";
-import { buildZip, collectBackup } from "@/lib/backup";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { buildZip, collectBackup } from "@/lib/core/backup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

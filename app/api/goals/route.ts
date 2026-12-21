@@ -1,16 +1,16 @@
-// 목표 API (Phase 4 → 파트 A/B) — GET: 트리+진척(lib/goals.ts 단일 소스),
+// 목표 API (Phase 4 → 파트 A/B) — GET: 트리+진척(lib/goals/index.ts 단일 소스),
 // POST: 팀 목표(lead) / 개인 목표(본인) 생성.
 import { NextResponse } from "next/server";
-import { unlinkedTaskSql } from "@/lib/progress";
-import { requireSession } from "@/lib/auth";
-import { query, queryOne } from "@/lib/db";
+import { unlinkedTaskSql } from "@/lib/work/progress";
+import { requireSession } from "@/lib/core/auth";
+import { query, queryOne } from "@/lib/core/db";
 import { getGoalTree, recomputeGoalChain, kstTodayForGoals, validateGoalParent } from "@/lib/goals";
-import { hasLead } from "@/lib/types";
-import type { GoalPeriodType } from "@/lib/types";
+import { hasLead } from "@/lib/core/types";
+import type { GoalPeriodType } from "@/lib/core/types";
 import { logActivity } from "@/lib/activity";
-import { jsonError } from "@/lib/api";
-import { visibleTaskSql } from "@/lib/visibility";
-import { periodEndOf, parentSpecOf, resolveParentId, type GoalPeriod } from "@/lib/goal-hierarchy";
+import { jsonError } from "@/lib/core/api";
+import { visibleTaskSql } from "@/lib/core/visibility";
+import { periodEndOf, parentSpecOf, resolveParentId, type GoalPeriod } from "@/lib/goals/hierarchy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

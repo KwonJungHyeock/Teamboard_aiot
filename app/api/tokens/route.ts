@@ -1,8 +1,8 @@
 // Claude 연결 키 — 내 것만 보고, 만든다 (0040). 키 자체는 만들 때 한 번만 돌려준다.
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { createToken, listTokens, TokenError } from "@/lib/api-token";
+import { getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { createToken, listTokens, TokenError } from "@/lib/core/api-token";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

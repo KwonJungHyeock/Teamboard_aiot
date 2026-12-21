@@ -2,12 +2,12 @@
 // 계정 발급 시 임시 비밀번호(must_change_pw=true) + 에이전트 actor(type='agent') 자동 생성.
 // 하드 삭제 없음 — 비활성화는 [id] 라우트의 is_active=false.
 import { NextResponse } from "next/server";
-import { requireLiveAdmin } from "@/lib/auth";
-import { query, queryOne } from "@/lib/db";
-import { hashPassword, generateTempPassword } from "@/lib/auth";
+import { requireLiveAdmin } from "@/lib/core/auth";
+import { query, queryOne } from "@/lib/core/db";
+import { hashPassword, generateTempPassword } from "@/lib/core/auth";
 import { logActivity } from "@/lib/activity";
-import { jsonError } from "@/lib/api";
-import { ROLES } from "@/lib/types";
+import { jsonError } from "@/lib/core/api";
+import { ROLES } from "@/lib/core/types";
 
 /*
  * ⚠ **관리자 전용입니다.** 담당자 선택처럼 팀장·팀원이 멤버 이름을 봐야 하는

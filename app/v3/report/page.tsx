@@ -1,13 +1,13 @@
 // 월간 보고(개인 · 0042) — 디자인 v1.0 (monthly-report.dc.html). 내 보고 쓰기 · 내기. 팀원 보고 확인은 「팀 보고」 안(?v=members).
 // 알림함에서 오면 `?r=보고번호` — 그 보고의 달 · 탭으로 연다.
 import { redirect } from "next/navigation";
-import { getLiveSession } from "@/lib/auth";
-import { queryOne } from "@/lib/db";
-import { hasLead } from "@/lib/types";
-import { defaultReportMonth } from "@/lib/monthly";
-import ReportView from "@/components/ed/screens/ReportView";
-import "../../ed-log.css";
-import "../../ed-report.css";
+import { getLiveSession } from "@/lib/core/auth";
+import { queryOne } from "@/lib/core/db";
+import { hasLead } from "@/lib/core/types";
+import { defaultReportMonth } from "@/lib/report/monthly";
+import ReportView from "@/components/report/ReportView";
+import "@/styles/log.css";
+import "@/styles/report.css";
 
 export const dynamic = "force-dynamic";
 

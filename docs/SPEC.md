@@ -310,7 +310,7 @@ PPTX는 자유 편집이 아니라 **고정 템플릿 채우기**로 한정한�
 - 계정은 lead가 직접 발급 (이메일 + `short_name` + 임시 비밀번호 → 최초 로그인 시 변경 강제). 발급 시 부사수 actor가 자동 생성된다.
 - 퇴사·비활성화는 삭제가 아닌 `is_active = false` (담당자 이력 보존). 하드 삭제 API는 없다.
 - **lead 가드 2개**: ① lead는 본인을 비활성화할 수 없다 ② 활성 lead가 1명뿐이면 그 lead의 강등·비활성화 불가.
-- 메일플러그 SSO 확정 시 `lib/auth.ts`의 `authenticate()`만 교체
+- 메일플러그 SSO 확정 시 `lib/core/auth.ts`의 `authenticate()`만 교체
 
 ---
 
@@ -451,7 +451,7 @@ PPTX는 자유 편집이 아니라 **고정 템플릿 채우기**로 한정한�
 - 부사수 간 조율
 - 자료조사 웹 검색 연동
 - 허들 코멘트에 에이전트 자동 참여
-- **메일플러그 SSO** (v1.2 후보 — `lib/auth.ts` `authenticate()` 교체 지점만 준비됨)
+- **메일플러그 SSO** (v1.2 후보 — `lib/core/auth.ts` `authenticate()` 교체 지점만 준비됨)
 - **시그널 review 다중 수신자** (v1.2 후보 — 현재 `target_actor_id` 단일 대상)
 - 비활성 사용자 세션은 서버측 라이브 검증으로 즉시 무효화됨 (v1.1). API 무상태 토큰의 role 반영은 페이지·민감 API에서 라이브 조회로 처리
 
@@ -467,7 +467,7 @@ PPTX는 자유 편집이 아니라 **고정 템플릿 채우기**로 한정한�
    - 실제 스키마 반영 완료: "구분" 속성 없음(전송 제거), "업무 구분"은 단일 select, "상태"는 status 타입.
    - 코드는 `lib/notion-schema.ts` 폴백 + Notion 동적 캐시 사용. 토큰 발급 후 `GET /api/admin/verify-notion-schema`로 최종 대조 + 담당자 person ID 매핑 확인.
    - 건너뛰면? 운영 첫날 승인 시점에 "선택지 없음"으로 페이지 생성이 실패한다. 이미 팀원이 쓰기 시작한 뒤라 대응 비용이 크다.
-3. **`scripts/init-db.mjs`의 실제 업무메일 + Notion person ID 교체 → 커밋 → 배포** (초기화 *전에* 반드시)
+3. **`scripts/db/init-db.mjs`의 실제 업무메일 + Notion person ID 교체 → 커밋 → 배포** (초기화 *전에* 반드시)
    - 건너뛰면? 시드 이메일은 초기화 시점에 읽히므로, 초기화 후 바꾸면 재초기화가 필요하다.
 4. **Vercel 환경변수 등록**: `NOTION_TOKEN` / `OPENAI_API_KEY`(또는 `ANTHROPIC_API_KEY`) / `ALLOW_DB_INIT=true`
    - 건너뛰면? 키가 없으면 부사수·보고가 데모 모드로 뜨고, `ALLOW_DB_INIT`이 없으면 초기화 라우트가 404다.

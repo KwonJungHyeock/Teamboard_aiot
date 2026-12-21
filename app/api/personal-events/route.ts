@@ -4,9 +4,9 @@
 // 그래서 이 엔드포인트는 남의 일정을 돌려주는 경로가 아예 없다 —
 // actorId 같은 질의 파라미터를 받지 않는다. 받을 수 있으면 언젠가 쓰이게 된다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { query, queryOne } from "@/lib/db";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { query, queryOne } from "@/lib/core/db";
+import { jsonError } from "@/lib/core/api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

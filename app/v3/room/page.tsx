@@ -1,9 +1,9 @@
 // 회의 — 목록 · 새 회의 · 결정 찾기 (디자인 v1.0)
 import { redirect } from "next/navigation";
-import { getLiveSession } from "@/lib/auth";
+import { getLiveSession } from "@/lib/core/auth";
 import { findDecisions, listMeetings } from "@/lib/meeting";
-import RoomList from "@/components/ed/screens/RoomList";
-import "../../ed-room.css";
+import RoomList from "@/components/meeting/RoomList";
+import "@/styles/room.css";
 
 export const dynamic = "force-dynamic";
 

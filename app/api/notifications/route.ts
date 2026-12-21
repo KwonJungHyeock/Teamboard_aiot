@@ -1,13 +1,13 @@
 // 활동 인박스 API (MD-P-2026-007) — 조회 · 일괄 처리.
 // 조회 시 마감·승인 대기 알림을 동기화하지만, dedupe_key 덕분에 몇 번을 조회해도 늘지 않는다 (§E).
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { query } from "@/lib/db";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { query } from "@/lib/core/db";
+import { jsonError } from "@/lib/core/api";
 import {
   listActivity, countsFor, shouldSync,
   syncDeadlineNotifications, syncApprovalNotifications,
-} from "@/lib/activity-inbox";
+} from "@/lib/activity/inbox";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

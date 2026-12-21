@@ -4,12 +4,12 @@
 // 받는 형식: 이미지 · PDF · 오피스 · 한글 · zip · txt · 영상(mp4 · webm · mov).
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { blobEnabled } from "@/lib/blob";
-import { localMode, putLocal } from "@/lib/report-files";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { blobEnabled } from "@/lib/files/blob";
+import { localMode, putLocal } from "@/lib/report/files";
 import { addFile, MEETING_FILE_MAX, MEETING_TYPES, MEETING_UPLOAD_MAX, MeetingError, meetingIdOfPath, newMeetingPath } from "@/lib/meeting";
-import { queryOne } from "@/lib/db";
+import { queryOne } from "@/lib/core/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

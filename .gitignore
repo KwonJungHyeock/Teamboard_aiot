@@ -35,26 +35,14 @@ next-env.d.ts
 # DB 백업 덤프 — 저장소에 올리지 않는다 (용량·개인정보)
 backups/
 
-# scripts/migrate-runner-walk.mjs 컴파일 산출물 (검사기가 뒷정리에서 지운다)
-.migrate-walk-out/
-.cd-walk-out/
-.pb-walk-out/
+# scripts/walk/migrate-runner-walk.mjs 컴파일 산출물 (검사기가 뒷정리에서 지운다)
 .migrate-walk-out/
 .pp-walk-out/
-.od-walk-out/
-.v3k-out/
-.v3d-out/
-.v3s-out/
-.v3f-out/
-.v3l-out/
-.v3t-out/
-.v3g-out/
 .dn-out/
-.v3c-out/
-.bn-out/
-.v3b-out/
-.ap-out/
 .migrate-build/
 
+# 캡처 · 시안 사진은 저장소에 넣지 않는다 (공개 저장소 · CLAUDE.md 2026-12-18)
+docs/shots/
+
 # 시드 실제 값(직원 이메일 · Notion id) — 저장소에 올리지 않는다
-scripts/seed-team.local.json
+**/seed-team.local.json

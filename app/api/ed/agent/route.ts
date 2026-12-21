@@ -1,11 +1,11 @@
 // 앱 안 에이전트 — POST { turns: [{ role, text }] } → NDJSON 줄(도구 진행 · 답 · 끝).
-// 로그인한 사람으로만, 쓰기는 Claude 울타리(나 · 개인)를 거친다 (lib/agent.ts).
+// 로그인한 사람으로만, 쓰기는 Claude 울타리(나 · 개인)를 거친다 (lib/ai/agent.ts).
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { claudeCall } from "@/lib/claude-call";
-import { runAgent, type Turn } from "@/lib/agent";
-import { aiReady } from "@/lib/llm";
+import { getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { claudeCall } from "@/lib/ai/claude-call";
+import { runAgent, type Turn } from "@/lib/ai/agent";
+import { aiReady } from "@/lib/ai/llm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -2,14 +2,14 @@
 //
 // Claude 데스크톱 · Claude Code 가 「내 정보」에서 만든 개인 키를 `Authorization: Bearer` 로
 // 들고 온다. 키 → 사람을 찾고, 그 사람의 **세션을 잠깐 만들어** 앱의 기존 API 를 부른다
-// (`lib/mcp.ts`). 그래서 권한 규칙이 화면과 한 벌이다.
+// (`lib/ai/mcp.ts`). 그래서 권한 규칙이 화면과 한 벌이다.
 //
 // 세션 이름에 「(Claude)」를 붙인다 — 업무 활동 기록에 「○○ (Claude)이(가) …」로 남아
 // 사람이 직접 한 것과 Claude 가 한 것이 갈린다.
 import { NextResponse } from "next/server";
-import { resolveToken } from "@/lib/api-token";
-import { INSTRUCTIONS, runTool, TOOLS, type Call } from "@/lib/mcp";
-import { claudeCall } from "@/lib/claude-call";
+import { resolveToken } from "@/lib/core/api-token";
+import { INSTRUCTIONS, runTool, TOOLS, type Call } from "@/lib/ai/mcp";
+import { claudeCall } from "@/lib/ai/claude-call";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   catch { return NextResponse.json(fail(null, -32700, "JSON 이 아닙니다."), { status: 400 }); }
 
   // 그 사람으로서 앱 API 를 부른다 — 쿠키는 이 요청 안에서만 쓰고 버린다
-  // 업무 API 울타리(lib/claude-guard.ts)가 걸리는 세션으로 부른다
+  // 업무 API 울타리(lib/ai/claude-guard.ts)가 걸리는 세션으로 부른다
   const call: Call = claudeCall(new URL(request.url).origin, user);
 
   const handle = async (m: Rpc): Promise<object | null> => {

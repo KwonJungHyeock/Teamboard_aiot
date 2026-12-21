@@ -1,10 +1,10 @@
 // 업무 요청 처리 — PATCH { action: "accept", areaId?, done? } · { action: "remind" } · { action: "decline", reply? } · { action: "cancel" }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { viaClaude } from "@/lib/claude-guard";
-import { acceptRequest, cancelRequest, declineRequest, remindRequest, RequestError } from "@/lib/task-request";
-import { kstToday } from "@/lib/home";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { acceptRequest, cancelRequest, declineRequest, remindRequest, RequestError } from "@/lib/work/task-request";
+import { kstToday } from "@/lib/core/time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

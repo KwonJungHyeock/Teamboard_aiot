@@ -1,18 +1,18 @@
 // v3 경로 뿌리 — 로그인 확인 · 열린 화면 밖 주소 막기 · 공통 프레임.
 //
-// 열린 화면 목록은 상단 메뉴와 **같은 파일**(`lib/v3/nine.ts`)에서 온다 — 두 벌이 되면
+// 열린 화면 목록은 상단 메뉴와 **같은 파일**(`lib/nav/menu.ts`)에서 온다 — 두 벌이 되면
 // 「메뉴에 있는데 막히는」 자리가 생긴다.
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getLiveSession, sessionProblem, SESSION_COOKIE } from "@/lib/auth";
-import { isNine } from "@/lib/v3/nine";
-import { V3_BASE } from "@/lib/v3/routes";
-import { notYetHref, notYetOf } from "@/lib/v3/not-yet";
+import { getLiveSession, sessionProblem, SESSION_COOKIE } from "@/lib/core/auth";
+import { isNine } from "@/lib/nav/menu";
+import { V3_BASE } from "@/lib/nav/routes";
+import { notYetHref, notYetOf } from "@/lib/nav/not-yet";
 import { PATH_HEADER } from "@/middleware";
-import Frame from "@/components/ed/Frame";
-import { isAdmin, roleLabel } from "@/lib/types";
-import { isLeadUser } from "@/lib/task-permission";
-import { aiReady } from "@/lib/llm";
+import Frame from "@/components/shell/Frame";
+import { isAdmin, roleLabel } from "@/lib/core/types";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { aiReady } from "@/lib/ai/llm";
 
 export const dynamic = "force-dynamic";
 

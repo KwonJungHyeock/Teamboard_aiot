@@ -1,10 +1,10 @@
 // 회의 하나 — 읽기 · 항목 올리기 · 모두에게 띄우기(PATCH { present: 항목 번호 | null }). 읽을 때마다 「여기 있다」를 남긴다(열린 회의일 때만).
 // 연 사람 · 팀장: 이름 고치기(PATCH { title }) · 지우기(DELETE, 소프트) · 되살리기(PATCH { restore: true }).
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { isLeadUser } from "@/lib/task-permission";
-import { viaClaude } from "@/lib/claude-guard";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { viaClaude } from "@/lib/ai/claude-guard";
 import { addItem, deleteMeeting, getMeeting, heartbeat, MeetingError, renameMeeting, restoreMeeting, setPresent } from "@/lib/meeting";
 
 export const runtime = "nodejs";

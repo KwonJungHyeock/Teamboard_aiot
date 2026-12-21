@@ -2,11 +2,11 @@
 //   GET  누구나  → { partOrder }
 //   PUT  팀장    { partOrder: ["platform","rnd","etc"] 의 순열 }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { query } from "@/lib/db";
-import { isLeadUser } from "@/lib/task-permission";
-import { normalizeOrder, PART_ORDER_KEY, teamPartOrder } from "@/lib/team-report";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { query } from "@/lib/core/db";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { normalizeOrder, PART_ORDER_KEY, teamPartOrder } from "@/lib/report/team-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

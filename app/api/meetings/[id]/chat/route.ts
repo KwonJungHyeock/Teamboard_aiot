@@ -1,7 +1,7 @@
 // 회의 채팅 한 줄 (0044) — POST { body }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { addChat, MeetingError } from "@/lib/meeting";
 
 export const runtime = "nodejs";

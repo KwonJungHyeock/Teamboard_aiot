@@ -1,11 +1,11 @@
 // 회의 하나 — 영상 스테이지 + 패널 (디자인 v1.0 · meeting.dc.html)
 import { notFound, redirect } from "next/navigation";
-import { getLiveSession } from "@/lib/auth";
-import { getActiveHumans } from "@/lib/db";
-import { hasLead } from "@/lib/types";
+import { getLiveSession } from "@/lib/core/auth";
+import { getActiveHumans } from "@/lib/core/db";
+import { hasLead } from "@/lib/core/types";
 import { getMeeting, heartbeat, jitsiDomain } from "@/lib/meeting";
-import Room, { type MeetingData } from "@/components/ed/screens/Room";
-import "../../../ed-room.css";
+import Room, { type MeetingData } from "@/components/meeting/Room";
+import "@/styles/room.css";
 
 export const dynamic = "force-dynamic";
 

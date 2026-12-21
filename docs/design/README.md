@@ -179,7 +179,7 @@ feat(goals): 프로젝트 목표를 업무가 상속하게 한다 (#39)
 
 ## 진척 계산 (MD-P-2026-024 §3) — 계산기는 하나
 
-**`lib/progress.ts` 밖에서 진척을 계산하지 않는다.** 화면도, API도, SQL도.
+**`lib/work/progress.ts` 밖에서 진척을 계산하지 않는다.** 화면도, API도, SQL도.
 
 이 규칙이 생긴 이유: 예전에는 프로젝트 진척 공식만 5가지가 따로 돌아서
 같은 프로젝트가 `/projects` · `/projects/[id]` · 홈 · 영역 · 링크 카드에서
@@ -197,13 +197,13 @@ feat(goals): 프로젝트 목표를 업무가 상속하게 한다 (#39)
 집계 대상에서 빠지는 것: 비활성 · `proposed` · `dropped` · `work_type='routine'` ·
 `resolution IN ('canceled','duplicate')`.
 
-TS 쪽(`isCountable` / `taskProgress`)과 SQL 조각(`countableSql` / `taskProgressSql`)은
-**같은 뜻이어야 한다. 한쪽만 고치지 말 것.**
+TS 쪽(`isCountable` / `taskProgress`)과 SQL 조각(`countableSql` / `doneSql`)은
+**같은 뜻이어야 한다. 한쪽만 고치지 말 것.** (`taskProgressSql` 은 쓰는 곳이 없어 2026-12-21 에 지웠다.)
 
 ### 분모를 화면에 보여준다 (MD-P-2026-024 지시 1)
 
 진척 옆에는 항상 근거가 붙는다 — `업무 14건 기준`.
-문구는 `countedLabel()` 하나가 만들고, 집계 대상이 0건이면 `집계 없음` 이다.
+문구는 한 곳에서 만들고, 집계 대상이 0건이면 `집계 없음` 이다. (`countedLabel()` · `canShowBar()` · `progressDisplay()` 는 쓰는 화면이 없어져 2026-12-21 까지 모두 지웠다 — 다시 막대를 그리는 화면이 생기면 `lib/work/progress.ts` 의 `isUnderSampled` 로 가른다.)
 `-` 나 `0%` 로 접지 않는다.
 
 | 화면 | 위치 |
@@ -240,7 +240,7 @@ TS 쪽(`isCountable` / `taskProgress`)과 SQL 조각(`countableSql` / `taskProgr
 ## 개인 공간 경계 (MD-P-2026-025 §A)
 
 **공개 범위만 다르고 계산 방식은 하나다.** 개인 업무·개인 목표도 024 의
-`lib/progress.ts` 를 그대로 탄다. 계산기를 새로 만들지 않는다.
+`lib/work/progress.ts` 를 그대로 탄다. 계산기를 새로 만들지 않는다.
 
 ### 열람 범위 — 확정
 
@@ -279,7 +279,7 @@ TS 쪽(`isCountable` / `taskProgress`)과 SQL 조각(`countableSql` / `taskProgr
 
 ### 가시성 조건은 한 곳에만 둔다
 
-    lib/visibility.ts → visibleTaskSql(viewerParam, alias)
+    lib/core/visibility.ts → visibleTaskSql(viewerParam, alias)
     → `(t.visibility = 'team' OR t.created_by = $N)`
 
 조건이 화면마다 흩어지면 한 곳을 빠뜨리는 순간 샌다.
@@ -383,7 +383,7 @@ TS 쪽(`isCountable` / `taskProgress`)과 SQL 조각(`countableSql` / `taskProgr
 | 1~2건 | `업무 2건 — 표본 부족` | **안 그림** | **`null`** (온트랙이라 말할 근거 없음) |
 | 3건 이상 | `67% · 업무 12건 기준` | 그림 | 판정 |
 
-`MIN_SAMPLE = 3` (`lib/progress.ts`). 집계 대상이 0건인 하위 목표가 있으면
+`MIN_SAMPLE = 3` (`lib/work/progress.ts`). 집계 대상이 0건인 하위 목표가 있으면
 `미집계 하위 3개` 를 함께 띄운다. 기간이 끝난 목표의 **마감 기록에는 이 가드를 적용하지 않는다** —
 그건 추정이 아니라 실제 기록이다.
 
@@ -405,7 +405,7 @@ TS 쪽(`isCountable` / `taskProgress`)과 SQL 조각(`countableSql` / `taskProgr
           …INSERT + UPDATE…
         })
 
-`withTx()` (`lib/db.ts`) 는 **같은 커넥션**에서 실행해 준다. 잠금이 다음 쿼리까지
+`withTx()` (`lib/core/db.ts`) 는 **같은 커넥션**에서 실행해 준다. 잠금이 다음 쿼리까지
 이어지지 않으면 `FOR UPDATE` 는 아무 의미가 없다.
 
 실측 (동시 4건 × 10라운드, 로컬):
@@ -502,7 +502,7 @@ END $guard$;
 세 번째가 핵심이다. **캡처를 저장만 하고 열어보지 않는 것은 확인이 아니다.**
 확인하지 않았으면 그 사실을 적는다 — 침묵은 확인했다는 뜻으로 읽힌다.
 
-계측은 `scripts/measure-screens.mjs` 로 한다(위 3항목이 기본 출력이다).
+계측은 `scripts/screen/measure-screens.mjs` 로 한다(위 3항목이 기본 출력이다).
 
 ### 캡처 라벨은 파일명이 아니라 화면에서 읽은 값으로 단다
 
@@ -664,7 +664,7 @@ DB 를 건드린다. 규칙은 하나다 — **비우기 전에 되돌릴 방법
 | **뻔한 박스** | 같은 모양 상자를 줄지어 놓기(숫자 카드 3~4칸 줄, 카드 목록) · **상자 안의 상자** | 숫자는 상자 없이 큰 숫자 + 작은 이름으로 바탕 위에. 묶음은 여백과 얇은 선. 상자(바탕 + 둥근 모서리 + 그림자)는 화면의 큰 덩어리 **한 겹만** |
 | **글 많음** | 제목 옆 긴 설명 · 그래프 항목마다 보조 설명 줄 · 같은 숫자를 말로 다시 풀기 · 안내 문단 | 그림과 숫자로 읽히게. 제목 옆 설명은 없거나 20자 안. 결론은 한 문장. 더 필요한 말은 「?」 · 툴팁 |
 
-**검사:** `node scripts/look-audit.mjs <주소…>` — 화면을 실제로 열어
+**검사:** `node scripts/screen/look-audit.mjs <주소…>` — 화면을 실제로 열어
 ① 한 변 색 띠 ② 상자 안 상자 ③ 글 많음(제목 설명 20자 초과 · 한 덩어리에 30자 넘는 문장 2개 이상) ④ 같은 크기 상자 3개 이상 줄을 잰다.
 **시안 · 새 화면은 0건이어야 보낸다.** 검사가 못 잡는 모양(예: `::before` 로 그린 띠)을 찾으면 검사에 더한다.
 
@@ -786,7 +786,7 @@ CSS 가 하나도 닿지 않아 **브라우저 기본 버튼**(회색 각진 박
 
 ### 판정은 조각 하나에서 나온다 (§B1)
 
-`lib/progress.ts` 에 조각을 두고 계산기·분모·배너가 **모두 그것을 읽는다.**
+`lib/work/progress.ts` 에 조각을 두고 계산기·분모·배너가 **모두 그것을 읽는다.**
 
 | 조각 | 뜻 |
 | --- | --- |
@@ -1028,7 +1028,7 @@ canceled/duplicate 는 넣고 있었다. 두 값이 같았던 이유는 하나�
 
 ## 쓰기 동작이 있는 검증 스크립트는 로컬에만 붙는다 (MD-P-2026-027 지시 32)
 
-`scripts/local-only.mjs` 의 `requireLocalDb()` 를 **첫 줄에서** 부른다.
+`scripts/lib/local-only.mjs` 의 `requireLocalDb()` 를 **첫 줄에서** 부른다.
 `DATABASE_URL` 의 호스트가 `127.0.0.1`·`localhost` 가 아니면 즉시 종료한다.
 **우회 플래그를 만들지 않는다** — 우회로가 있으면 급할 때 반드시 쓰이고,
 급할 때가 정확히 실수하는 때다. 파일 상단 주석에도 "로컬 전용. 원격 DB 에서 실행 금지"를 적는다.
@@ -1047,7 +1047,7 @@ canceled/duplicate 는 넣고 있었다. 두 값이 같았던 이유는 하나�
 
 ## §H 모션은 정적 검사가 지킨다 (지시 32-b · 32-c · 32-d)
 
-`node scripts/motion-audit.mjs` — 읽기 전용, CSS 만 읽는다. 위반 0건이 아니면 종료코드 1.
+`node scripts/audit/motion-audit.mjs` — 읽기 전용, CSS 만 읽는다. 위반 0건이 아니면 종료코드 1.
 
 > **2026-12-21 갱신.** 읽는 파일을 지금 화면의 `app/ed*.css` 로 바꿨다(전에 읽던 네 파일은 모두 지워져 검사기가 시작하자마자 멈췄다).
 > 32-d(시간 · 곡선 토큰)는 **은퇴** — 지금 화면에 그 토큰이 없어 지킬 수 없다. 시간 · 곡선은 시안 확인이 정한다.
@@ -1358,7 +1358,7 @@ R&D · 디자인 · 플랫폼 · 기타가 섞여 있었고, 코드는 첫 행�
 
 지우는 방법도 손 목록으로 두지 않는다. `actor(id)` 를 참조하는 곳은 **39군데**이고,
 손으로 적은 목록에서 `read_marker` 하나가 빠져 있어 정리가 죽었다. 정리가 죽으니
-**계정이 매 회차 하나씩 쌓였다.** 지금은 `scripts/purge-actor.mjs` 가 **스키마에 물어보고** 지운다.
+**계정이 매 회차 하나씩 쌓였다.** 그 뒤로는 **스키마에 물어보고** 지운다 — 지금은 `e2e/smoke.spec.ts` 뒷정리가 그 방식이다(공용 도우미는 쓰는 검사기가 없어져 2026-12-21 에 지웠다).
 
 ### 찌꺼기 덕분에 통과하는 검사가 있다
 
@@ -1378,7 +1378,7 @@ dev 서버를 재시작하니 3회 연속 20/20.
 > 코드가 아니라 **재는 환경**을 먼저 의심한다. dev 서버는 오래 돌리면 느려진다.
 > 「관측 도구부터 확인한다」의 확장이다 — 도구는 고장 나기도 하지만 **늙기도 한다.**
 
-## 검사기를 검사한다 — `scripts/checker-audit.mjs` (§G · MD-P-2026-031 §C)
+## 검사기를 검사한다 — `scripts/audit/checker-audit.mjs` (§G · MD-P-2026-031 §C)
 
 「검사도 낡는다」가 **세 번** 났다 — `subtask-walk` 의 `=== 38`, `goal-link-walk` 의 `.lmn`,
 `goal-screen-walk` 의 `"19px"` · `"12.5px"`. 세 번이면 개별 수정으로 끝낼 일이 아니다.
@@ -1479,7 +1479,7 @@ dev 서버를 재시작하니 3회 연속 20/20.
 지금 덮어쓰는 곳은 하나다 — 홈. 「이번 분기 / 전체 기간」 토글이 있고,
 **그 토글이 곧 사용자가 고른 범위라서 컴포넌트 기본값보다 세다.** 이유가 그것이다.
 
-같은 형태의 규칙이 이미 여럿 있다 — 진척은 `lib/progress.ts`, 기한 급함은 `lib/task-view.ts`,
+같은 형태의 규칙이 이미 여럿 있다 — 진척은 `lib/work/progress.ts`, 기한 급함은 `lib/work/task-view.ts`,
 막대 좌표는 `lib/task-bars.ts`, 영역 분류는 `lib/area-policy.ts`, 초기값은 `lib/use-list-query.ts`.
 **여러 화면이 같은 것을 그리면, 그 값의 출처는 하나여야 한다.** 화면은 켜고 끌 뿐이다.
 
@@ -1833,7 +1833,7 @@ dev 서버를 재시작하니 3회 연속 20/20.
   밟았다는 뜻이 아니다.
 
 같은 이유로, **올 수 없는 분기는 만들지 않고 그 전제를 단언으로 남긴다.**
-홈 「다가오는 일정」은 `lib/home.ts` 가 `due_date >= today` 로 미래만 뽑으므로
+홈 「다가오는 일정」은 `lib/core/time.ts` 가 `due_date >= today` 로 미래만 뽑으므로
 지연(D+N)이 올 수 없다. 지연 분기를 만들면 그게 죽은 코드다. 대신
 `chk("홈 · 지연은 안 온다", !hLate, …)` 를 둔다. 전제가 깨지면 단언이 먼저 깨진다.
 
@@ -1961,7 +1961,7 @@ OK   자기점검   선택자 .hm-rail=1 · .rl-blk=3 · .rl-h h2=3 · .hm-main=
 
 부재 단언의 **짝**과 같은 장치지만 층이 다르다. 짝은 「없다」의 반대편에 「있다」를
 세우는 것이고, 자기 점검은 **관측 도구 자체가 성한지**를 먼저 묻는 것이다. 둘 다 필요하다.
-`scripts/checker-audit.mjs` 가 자기 점검 없는 검사기를 세는 것도 같은 이유다.
+`scripts/audit/checker-audit.mjs` 가 자기 점검 없는 검사기를 세는 것도 같은 이유다.
 
 ## 단일 출처는 그것을 **강제하는 선언**과 함께 있어야 성립한다 (§G · MD-P-2026-031 §C3 ⑤)
 
@@ -2457,8 +2457,8 @@ SELECT conname, pg_get_constraintdef(oid)
 > **허용 목록을 주석에 적으면 다음 사람이 한 줄 더한다.**
 > **「지금 옳다」는 「계속 옳다」가 아니다.** 계속 옳게 하는 것은 검사다.
 
-`scripts/migrate-runner-walk.mjs` ⑧이 호출부를 세고 허용 목록(`lib/db.ts` ·
-`lib/auth.ts`)을 넘으면 FAIL 한다. **⑧이 없으면 ⑦은 오늘만 참이다.**
+`scripts/walk/migrate-runner-walk.mjs` ⑧이 호출부를 세고 허용 목록(`lib/core/db.ts` ·
+`lib/core/auth.ts`)을 넘으면 FAIL 한다. **⑧이 없으면 ⑦은 오늘만 참이다.**
 
 ## 본 동작에 딸린 **기록**은 본 동작을 실패시키지 않는다 (§G · MD-P-2026-032 §5)
 

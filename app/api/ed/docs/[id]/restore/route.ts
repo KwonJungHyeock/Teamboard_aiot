@@ -1,6 +1,6 @@
 // 휴지통에서 되살리기 — 같이 지운 아래 페이지까지
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/core/auth";
 import { restorePage } from "@/lib/docs";
 import { fail, idOf } from "../../_err";
 

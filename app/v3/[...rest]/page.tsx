@@ -16,8 +16,8 @@
 // 이 자리는 **아홉이 아닌 주소만** 도달한다(아홉은 각자 제 파일이 받는다).
 // 그래서 판정을 다시 하지 않고 이름만 찾는다.
 import { redirect } from "next/navigation";
-import { notYetHref, notYetOf } from "@/lib/v3/not-yet";
-import { V3_BASE } from "@/lib/v3/routes";
+import { notYetHref, notYetOf } from "@/lib/nav/not-yet";
+import { V3_BASE } from "@/lib/nav/routes";
 
 export const dynamic = "force-dynamic";
 

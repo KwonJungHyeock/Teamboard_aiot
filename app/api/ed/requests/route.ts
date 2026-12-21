@@ -1,9 +1,9 @@
 // 업무 요청 — GET: 받은 · 보낸 요청 + 대기 수 / POST: 요청 보내기 { toId, title, body?, dueDate?, priority? }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { viaClaude } from "@/lib/claude-guard";
-import { createRequest, listRequests, pendingCount, RequestError } from "@/lib/task-request";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { createRequest, listRequests, pendingCount, RequestError } from "@/lib/work/task-request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,9 +1,9 @@
 // 개인 일정 수정·삭제 (MD-P-2026-025 §D).
 // 남의 일정은 404 — 존재 자체를 알리지 않는다 (§A3 ⑨ 와 같은 규칙).
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { query } from "@/lib/db";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { query } from "@/lib/core/db";
+import { jsonError } from "@/lib/core/api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

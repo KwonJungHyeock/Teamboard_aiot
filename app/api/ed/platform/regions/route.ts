@@ -1,7 +1,7 @@
 // 학교 지역 — PUT { school, region } (관리자). region 이 비면 지운다. 이름으로 시도를 못 읽는 학교만 고른다
 import { NextResponse } from "next/server";
-import { AuthError, getLiveSession } from "@/lib/auth";
-import { setRegion } from "@/lib/platform";
+import { AuthError, getLiveSession } from "@/lib/core/auth";
+import { setRegion } from "@/lib/insight/platform";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";

@@ -1,8 +1,8 @@
 // Claude 연결 키 끊기 — 내 키만. 남의 키 번호를 넣으면 없는 것처럼 404.
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { revokeToken } from "@/lib/api-token";
+import { getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { revokeToken } from "@/lib/core/api-token";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -4,11 +4,11 @@
 //   POST { month, action }         action: submit | withdraw | remind(팀장) | deadline(팀장, { day })
 // AI 초안은 `/api/ed/report/draft`(흘려 쓴다).
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { hasLead } from "@/lib/types";
-import { viaClaude } from "@/lib/claude-guard";
-import { checkPeriod, dueOf, getMine, isWeek, MonthlyError, remindNow, saveBody, setDueDay, submit, withdraw } from "@/lib/monthly";
+import { getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { hasLead } from "@/lib/core/types";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { checkPeriod, dueOf, getMine, isWeek, MonthlyError, remindNow, saveBody, setDueDay, submit, withdraw } from "@/lib/report/monthly";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,9 +1,9 @@
 // 고객상담 — GET: 전체(살아 있는 것) · ?calendar=1&from&to 홈 달력용 다음 연락일(이름 · 담당만) / POST: 등록 { receivedOn?, kind, customer, contact, channel, body, request, status?, ownerId?, nextOn? }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { consultsForCalendar, createConsult, listConsults, mustSee } from "@/lib/consult";
-import { isLeadUser } from "@/lib/task-permission";
-import { logAccess } from "@/lib/access-log";
+import { requireSession } from "@/lib/core/auth";
+import { consultsForCalendar, createConsult, listConsults, mustSee } from "@/lib/insight/consult";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { logAccess } from "@/lib/core/access-log";
 import { fail } from "./_err";
 
 export const runtime = "nodejs";

@@ -4,9 +4,9 @@
 // 돌려주는 것: { url, name, size, type } — url 은 이 페이지를 볼 수 있는 사람만 연다(…/files/[key])
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
-import { requireSession } from "@/lib/auth";
-import { blobEnabled, safeName } from "@/lib/blob";
-import { localMode, putLocal } from "@/lib/report-files";
+import { requireSession } from "@/lib/core/auth";
+import { blobEnabled, safeName } from "@/lib/files/blob";
+import { localMode, putLocal } from "@/lib/report/files";
 import { MEETING_TYPES } from "@/lib/meeting";
 import { canUpload, DOC_BODY_MAX, DOC_FILE_MAX, docFileUrl, docIdOfPath, newDocPath } from "@/lib/docs";
 import { fail, idOf } from "../../_err";

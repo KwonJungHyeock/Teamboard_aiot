@@ -14,7 +14,7 @@ AIoT 교육플랫폼 사업팀(ROBODYNE SYSTEMS)의 메인 업무 관리 도구.
 > 초기 3화면 구조 문서는 `docs/archive/` 로 보관되었습니다.
 >
 > 📁 **문서 폴더 규칙·문서번호 체계**는 [`docs/README.md`](docs/README.md) 를 따릅니다.
-> 지시서는 `docs/orders/`, 보고서는 `docs/reports/`, 캡처는 `docs/shots/{문서번호}/` 입니다.
+> 지시서는 `docs/orders/`, 보고서는 `docs/reports/` 입니다. 캡처 · 사진은 저장소에 넣지 않습니다. 코드 자리는 [`docs/STRUCTURE.md`](docs/STRUCTURE.md).
 
 ## 화면
 
@@ -37,8 +37,8 @@ AIoT 교육플랫폼 사업팀(ROBODYNE SYSTEMS)의 메인 업무 관리 도구.
 ## 기술 스택
 
 - Next.js 14 (App Router) + TypeScript — Vercel 배포
-- Postgres (`lib/db.ts`로 추상화) — Neon(Vercel Storage) 사용
-- LLM (`lib/llm.ts`) — 부사수 초안·보고 문장화. OpenAI(`gpt-5.1`) 또는 Claude(`claude-opus-4-8`)
+- Postgres (`lib/core/db.ts`로 추상화) — Neon(Vercel Storage) 사용
+- LLM (`lib/ai/llm.ts`) — 부사수 초안·보고 문장화. OpenAI(`gpt-5.1`) 또는 Claude(`claude-opus-4-8`)
   중 설정된 키에 따라 자동 선택, 키가 없으면 데모(mock) 모드
 - Notion API — 서버 API Routes에서만 호출, 승인 게이트 단일 경로로만 쓰기
 
@@ -64,7 +64,7 @@ npm run dev                  # 개발 서버
 | `ANTHROPIC_MODEL` | (선택) 모델 오버라이드 |
 | `NOTION_TOKEN` | "팀 업무 타임라인" DB에 연결된 Notion 통합 토큰 (승인 기록용) |
 | `NOTION_TIMELINE_DS_ID` | 타임라인 data_source_id (기본값 내장) |
-| `SEED_DEFAULT_PASSWORD` | 시드 시 새 계정 초기 비밀번호 (없으면 무작위로 만들어 한 번 찍는다). 직원 실제 이메일 · Notion id 는 `scripts/seed-team.local.json`(커밋 안 함)에 `{"이름": {"email": "…", "notionUserId": "…"}}` |
+| `SEED_DEFAULT_PASSWORD` | 시드 시 새 계정 초기 비밀번호 (없으면 무작위로 만들어 한 번 찍는다). 직원 실제 이메일 · Notion id 는 `scripts/db/seed-team.local.json`(커밋 안 함)에 `{"이름": {"email": "…", "notionUserId": "…"}}` |
 
 ## 도메인 요약
 
@@ -91,7 +91,7 @@ npm run dev                  # 개발 서버
 |---|---|---|
 | 1 | **Notion 통합 토큰 발급** (워크스페이스 소유자 권한, 리드타임 김) | 승인 시 Notion 페이지 생성이 전부 실패 |
 | 2 | **Notion DB 속성 허용값 확인** — 토큰 등록 후 `GET /api/admin/verify-notion-schema` 로 대조 | 운영 첫날 승인 시 "선택지 없음"으로 실패, 대응 비용 큼 |
-| 3 | **`scripts/init-db.mjs`의 업무메일 + Notion person ID 교체 → 커밋 → 배포** (초기화 *전에*) | 초기화 후 바꾸면 재초기화 필요 |
+| 3 | **`scripts/db/init-db.mjs`의 업무메일 + Notion person ID 교체 → 커밋 → 배포** (초기화 *전에*) | 초기화 후 바꾸면 재초기화 필요 |
 | 4 | **Vercel 환경변수 등록**: `NOTION_TOKEN` / `ANTHROPIC_API_KEY` / `ALLOW_DB_INIT=true` | 키 없으면 AI 꺼짐, `ALLOW_DB_INIT` 없으면 초기화 라우트 404 |
 | 5 | **`curl POST /api/admin/init-db`** (헤더 `x-admin-secret`=`AUTH_SECRET`) → 프로덕션 초기화 | DB가 비어 로그인·화면 미동작 |
 | 6 | **임시 라우트(`app/api/admin/*`) + `ALLOW_DB_INIT` 즉시 제거 → 커밋** | 초기화·검증 라우트 계속 노출 |

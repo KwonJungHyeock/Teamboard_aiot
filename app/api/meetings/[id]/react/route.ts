@@ -1,7 +1,7 @@
 // 회의 메시지 리액션 (0044) — POST { itemId, emoji } · 다시 누르면 거둔다
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { toggleReaction, MeetingError } from "@/lib/meeting";
 
 export const runtime = "nodejs";

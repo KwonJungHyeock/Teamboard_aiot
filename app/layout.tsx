@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import "./ed.css"; // 디자인 v1.0 — 토큰 · 공통 프레임 · 공통 부품 (2026-10 리디자인)
-import "./ed-intro.css"; // 시작 인트로
-import "./ed-skin.css"; // 남색 · 노랑 스킨 (시안: 홈 일정)
-import { APP_NAME, ORG_NAME, TEAM_NAME } from "@/lib/brand";
+import "@/styles/base.css"; // 디자인 v1.0 — 토큰 · 공통 프레임 · 공통 부품 (2026-10 리디자인)
+import "@/styles/intro.css"; // 시작 인트로
+import "@/styles/skin.css"; // 남색 · 노랑 스킨 (시안: 홈 일정)
+import { APP_NAME, ORG_NAME, TEAM_NAME } from "@/lib/core/brand";
 
 // Pretendard Variable — self-host woff2 (CDN 런타임 의존 제거, 오프라인·CLS 0).
 // next/font/local 이 @font-face + preload 자동 생성. 폰트 점프 없음.

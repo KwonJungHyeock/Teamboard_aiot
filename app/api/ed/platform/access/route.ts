@@ -1,10 +1,10 @@
 // 고객 정보 접속기록 — GET: 관리자 점검(?csv=1 내려받기, 그것도 기록) / POST: 화면에서 하는 일 기록 { what: "consult_export", n }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { viaClaude } from "@/lib/claude-guard";
-import { isAdmin } from "@/lib/types";
-import { PfError } from "@/lib/platform";
-import { accessCsv, accessReview, logAccess } from "@/lib/access-log";
+import { requireSession } from "@/lib/core/auth";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { isAdmin } from "@/lib/core/types";
+import { PfError } from "@/lib/insight/platform";
+import { accessCsv, accessReview, logAccess } from "@/lib/core/access-log";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";

@@ -1,7 +1,7 @@
 // 연락처 보기 — GET: 이메일 전체(팀원부터, 열람 기록이 남는다)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { contactInfo } from "@/lib/platform-contact";
+import { requireSession } from "@/lib/core/auth";
+import { contactInfo } from "@/lib/insight/contact";
 import { fail } from "../../_err";
 
 export const runtime = "nodejs";

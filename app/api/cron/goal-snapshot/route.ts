@@ -5,15 +5,15 @@
 //   3. 수동 — 목표 페이지 [지금 스냅샷 저장] (팀장 세션, POST)
 // 외부 무인증 호출은 막는다.
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+import { getSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { logActivity } from "@/lib/activity";
 import {
   captureGoalSnapshots, logSnapshotRun, failedTwiceInARow,
   notifySnapshotFailure, recentSnapshotRuns,
-} from "@/lib/goal-snapshot";
+} from "@/lib/goals/snapshot";
 import { kstTodayForGoals } from "@/lib/goals";
-import { hasLead } from "@/lib/types";
+import { hasLead } from "@/lib/core/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,10 +1,10 @@
 // 보고 파일 내려주기 — 로그인한 팀원만, 살아 있는 보고의 경로만. 없거나 규칙 밖이면 404.
 //   GET ?p=reports/<보고 번호>/<uuid>-<이름>
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { queryOne } from "@/lib/db";
-import { blobEnabled, buildBlobResponse, getPrivate } from "@/lib/blob";
-import { localMode, readLocal, reportIdOfPath } from "@/lib/report-files";
+import { getSession } from "@/lib/core/auth";
+import { queryOne } from "@/lib/core/db";
+import { blobEnabled, buildBlobResponse, getPrivate } from "@/lib/files/blob";
+import { localMode, readLocal, reportIdOfPath } from "@/lib/report/files";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

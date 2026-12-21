@@ -8,12 +8,12 @@
 // 「내 등급으로는 못 보는 것」이기 때문이다. 두 말을 섞으면 읽는 사람이
 // 「기다리면 열리나?」로 잘못 읽는다.
 //
-// 이유 문구는 `lib/denied.ts` 의 표 하나에서 나온다 (053 §B-31).
-import { getLiveSession } from "@/lib/auth";
+// 이유 문구는 `lib/nav/denied.ts` 의 표 하나에서 나온다 (053 §B-31).
+import { getLiveSession } from "@/lib/core/auth";
 import { redirect } from "next/navigation";
-import { isAdmin } from "@/lib/types";
-import { deniedHref } from "@/lib/denied";
-import Members from "@/components/ed/account/Members";
+import { isAdmin } from "@/lib/core/types";
+import { deniedHref } from "@/lib/nav/denied";
+import Members from "@/components/account/Members";
 
 export const dynamic = "force-dynamic";
 

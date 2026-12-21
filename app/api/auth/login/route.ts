@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { authenticate, createSessionToken, SESSION_COOKIE, SESSION_COOKIE_OPTS } from "@/lib/auth";
+import { authenticate, createSessionToken, SESSION_COOKIE, SESSION_COOKIE_OPTS } from "@/lib/core/auth";
 import { logActivity } from "@/lib/activity";
-import { jsonError } from "@/lib/api";
-import { clientIp, lockedFor, recordFail } from "@/lib/login-limit";
+import { jsonError } from "@/lib/core/api";
+import { clientIp, lockedFor, recordFail } from "@/lib/core/login-limit";
 
 export const runtime = "nodejs";
 
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     if (!email || !password) {
       return NextResponse.json({ error: "이메일과 비밀번호를 입력하세요." }, { status: 400 });
     }
-    // 시도 제한 — 막혀 있으면 비밀번호를 보지 않고 돌려보낸다(lib/login-limit.ts)
+    // 시도 제한 — 막혀 있으면 비밀번호를 보지 않고 돌려보낸다(lib/core/login-limit.ts)
     const ip = clientIp(request);
     const wait = await lockedFor(String(email), ip);
     if (wait > 0) {

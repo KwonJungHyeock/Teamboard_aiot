@@ -3,12 +3,12 @@
 // ── 화면과 **같은 조건**이다 ────────────────────────────────────
 //
 // 지시서 §C-21: 「지금 화면에 보이는 것과 같은 조건으로 나온다.」
-// 그래서 조건을 여기서 새로 안 읽고 안 건다 — `lib/v3/list-query.ts` 의
+// 그래서 조건을 여기서 새로 안 읽고 안 건다 — `lib/work/list-query.ts` 의
 // `parseListQuery()` · `selectRows()` 를 **화면과 똑같이** 부른다(§C-19).
 //
 // 이 파일이 혼자 하는 일은 셋뿐이다:
 //   ① 재료를 DB 에서 긁어 온다 (권한 조건은 `visibleTaskSql` 그대로)
-//   ② 고른 행을 글자로 바꾼다 (`lib/csv.ts` — BOM · 수식 주입 막기)
+//   ② 고른 행을 글자로 바꾼다 (`lib/files/csv.ts` — BOM · 수식 주입 막기)
 //   ③ 파일로 내려보낸다
 //
 // ── 권한은 **두 겹**이다 (§C-20) ────────────────────────────────
@@ -23,17 +23,17 @@
 // 이 경로는 GET 이고, 부르면 전 건을 읽어 파일을 만든다. 화면이 `<Link>` 로
 // 걸면 Next 가 **미리 불러오기**를 하면서 사람이 누르지 않아도 만들어진다.
 // 그래서 단추는 평범한 `<a href>` 다 — 그 판단은 `TasksView` 쪽에 적어 뒀다.
-import { requireSession } from "@/lib/auth";
-import { query } from "@/lib/db";
-import { jsonError } from "@/lib/api";
-import { kstToday } from "@/lib/home";
-import { visibleTaskSql } from "@/lib/visibility";
-import { countableSql, doneSql, taskProgress } from "@/lib/progress";
-import { STATUS_META } from "@/lib/task-view";
-import { parseListQuery, selectRows, type SelectableRow } from "@/lib/v3/list-query";
-import { toCsv, csvFilename } from "@/lib/csv";
-import { laneOf, matchEdFilter, parseEdFilter, type Lane } from "@/lib/task-filter";
-import { priorityRank } from "@/lib/ed/core";
+import { requireSession } from "@/lib/core/auth";
+import { query } from "@/lib/core/db";
+import { jsonError } from "@/lib/core/api";
+import { kstToday } from "@/lib/core/time";
+import { visibleTaskSql } from "@/lib/core/visibility";
+import { countableSql, doneSql, taskProgress } from "@/lib/work/progress";
+import { STATUS_META } from "@/lib/work/task-view";
+import { parseListQuery, selectRows, type SelectableRow } from "@/lib/work/list-query";
+import { toCsv, csvFilename } from "@/lib/files/csv";
+import { laneOf, matchEdFilter, parseEdFilter, type Lane } from "@/lib/work/task-filter";
+import { priorityRank } from "@/lib/core/rules";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,7 +56,7 @@ interface Row extends SelectableRow {
 
 /**
  * 「전체 업무」 화면(2026-12 점검)의 내보내기 — `?view=ed&f=…&who=…&q=…`.
- * 조건은 화면과 **같은 함수**(lib/task-filter.ts)로 고른다. 글자 바꾸기는 위와 같은 `toCsv`(수식 주입 막기 · BOM).
+ * 조건은 화면과 **같은 함수**(lib/work/task-filter.ts)로 고른다. 글자 바꾸기는 위와 같은 `toCsv`(수식 주입 막기 · BOM).
  * 날짜는 표시 글자(「3일 지남」)가 아니라 YYYY-MM-DD 원래 값 — 엑셀에서 월별로 걸러 정리할 수 있게.
  */
 const ED_HEADER = ["업무", "담당", "함께하는 사람", "카테고리", "상태", "우선순위", "지남", "공개", "반복", "시작일", "기한", "완료일", "등록일", "체크리스트", "목표", "메모"] as const;

@@ -1,10 +1,10 @@
 // 달력 앱 연결(.ics) — 내 구독 주소 관리. GET: 연결돼 있나 / POST: 새 주소 만들기(예전 주소는 끊김) / DELETE: 연결 끊기.
 // 주소는 POST 응답에서 한 번만 보인다(DB 에는 열쇠의 sha256 만). Claude 를 거친 세션은 주소를 만들거나 끊지 않는다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { viaClaude } from "@/lib/claude-guard";
-import { FEED_PATH, feedStatus, regenerateFeed, revokeFeed } from "@/lib/calendar-feed";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { FEED_PATH, feedStatus, regenerateFeed, revokeFeed } from "@/lib/home/calendar-feed";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

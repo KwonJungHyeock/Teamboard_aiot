@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { getLiveSession } from "@/lib/auth";
-import MyTasks from "@/components/ed/screens/MyTasks";
-import "../../ed-my.css";
+import { getLiveSession } from "@/lib/core/auth";
+import MyTasks from "@/components/work/MyTasks";
+import "@/styles/my.css";
 
 export const dynamic = "force-dynamic";
 

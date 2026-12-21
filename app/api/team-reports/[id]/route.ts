@@ -3,16 +3,16 @@
 //   PATCH  { title?, headline?, partOrder?, status?: "final" | "draft", pdfPath? }   — 팀장
 //   DELETE 작성중인 보고만 — 팀장
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { query, queryOne } from "@/lib/db";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
-import { isLeadUser } from "@/lib/task-permission";
-import { reportIdOfPath } from "@/lib/report-files";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { reportIdOfPath } from "@/lib/report/files";
 import {
   aggregate, getReportRow, KIND_LABEL, normalizeOrder, periodLabel, prevPlans, ReportError, tasksByIds, unfinishedSubs,
   type RTask, type Snapshot,
-} from "@/lib/team-report";
+} from "@/lib/report/team-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

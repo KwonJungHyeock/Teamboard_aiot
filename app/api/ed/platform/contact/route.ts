@@ -1,9 +1,9 @@
 // 연락 기록 — GET: 팀 현황(날짜별 · 회원별 마지막 · 이번 주 기여) / POST: 남기기 { pid, kind, result, note? }
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { viaClaude } from "@/lib/claude-guard";
-import { PfError } from "@/lib/platform";
-import { contactStats, logContact } from "@/lib/platform-contact";
+import { requireSession } from "@/lib/core/auth";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { PfError } from "@/lib/insight/platform";
+import { contactStats, logContact } from "@/lib/insight/contact";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";

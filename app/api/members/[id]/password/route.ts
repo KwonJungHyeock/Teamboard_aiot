@@ -5,11 +5,11 @@
 // 활동 기록에는 「누가 누구의 비밀번호를 다시 발급했는지」만 적는다.
 // 그 사람이 이미 로그인해 있으면 다음 화면부터 「내 정보 › 비밀번호」로 보내진다(app/v3/layout.tsx).
 import { NextResponse } from "next/server";
-import { requireLiveAdmin, hashPassword, generateTempPassword, AuthError } from "@/lib/auth";
-import { query, queryOne } from "@/lib/db";
+import { requireLiveAdmin, hashPassword, generateTempPassword, AuthError } from "@/lib/core/auth";
+import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
-import { jsonError } from "@/lib/api";
-import { viaClaude } from "@/lib/claude-guard";
+import { jsonError } from "@/lib/core/api";
+import { viaClaude } from "@/lib/ai/claude-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

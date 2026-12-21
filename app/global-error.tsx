@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
-import { APP_NAME_LONG } from "@/lib/brand";
-import { reportError } from "@/lib/report-error";
+import { APP_NAME_LONG } from "@/lib/core/brand";
+import { reportError } from "@/lib/core/report-error";
 
 // 루트 레이아웃 자체가 터진 경우의 최후 방어 (MD-P-2026-015 §D).
 // 이 컴포넌트는 <html>·<body>를 직접 그려야 하고, 레이아웃의 CSS를 못 받으므로

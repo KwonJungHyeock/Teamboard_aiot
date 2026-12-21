@@ -1,8 +1,8 @@
 // 고객상담 한 건 — GET: 상세 + 연락 기록 / PATCH: 칸 고치기 · { taskId } 업무로 등록한 업무 붙이기(한 번만) / DELETE: 지우기(소프트, 등록한 사람 · 팀장)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { getConsult, linkConsultTask, mustSee, removeConsult, updateConsult } from "@/lib/consult";
-import { logAccess } from "@/lib/access-log";
+import { requireSession } from "@/lib/core/auth";
+import { getConsult, linkConsultTask, mustSee, removeConsult, updateConsult } from "@/lib/insight/consult";
+import { logAccess } from "@/lib/core/access-log";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";

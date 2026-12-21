@@ -1,6 +1,6 @@
 // 표 줄 더하기 — POST { rows: [{열id: 값}, …] } (붙여넣기 · CSV 는 여러 줄) 또는 { cells } 한 줄
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { requireSession } from "@/lib/core/auth";
 import { addRows } from "@/lib/docs";
 import { fail, idOf } from "../../_err";
 

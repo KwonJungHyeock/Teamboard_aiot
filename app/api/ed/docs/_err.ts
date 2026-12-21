@@ -1,6 +1,6 @@
 // 문서 API 공통 — 규칙 오류는 사람 말로(저장 충돌은 지금 version 을 함께)
 import { NextResponse } from "next/server";
-import { jsonError } from "@/lib/api";
+import { jsonError } from "@/lib/core/api";
 import { DocError } from "@/lib/docs";
 
 export function fail(e: unknown) {

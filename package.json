@@ -3,15 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "node scripts/migrate-at-build.mjs && next build",
-    "db:init": "node scripts/init-db.mjs",
-    "db:seed-demo": "node scripts/seed-demo.mjs",
+    "build": "node scripts/db/migrate-at-build.mjs && next build",
+    "db:init": "node scripts/db/init-db.mjs",
+    "db:seed-demo": "node scripts/db/seed-demo.mjs",
     "dev": "next dev",
+    "check": "tsc --noEmit -p tsconfig.json && node scripts/audit/structure-audit.mjs && node scripts/audit/motion-audit.mjs && node scripts/audit/nested-button-audit.mjs && node scripts/audit/perm-call-audit.mjs && node scripts/audit/name-in-code-audit.mjs",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "lint": "next lint",
     "start": "next start",
-    "verify:blob": "node scripts/verify-blob-access.mjs"
+    "verify:blob": "node scripts/walk/verify-blob-access.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.111.0",

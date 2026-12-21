@@ -3,12 +3,12 @@
 //   ① lead는 본인을 비활성화할 수 없다
 //   ② 시스템에 활성 lead가 1명뿐이면 그 lead의 강등·비활성화 불가
 import { NextResponse } from "next/server";
-import { requireLiveAdmin, requireSession } from "@/lib/auth";
-import { visibleTaskSql } from "@/lib/visibility";
-import { query, queryOne } from "@/lib/db";
+import { requireLiveAdmin, requireSession } from "@/lib/core/auth";
+import { visibleTaskSql } from "@/lib/core/visibility";
+import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
-import { jsonError } from "@/lib/api";
-import { isAdmin, ROLES, hasLead, adminWhereSql } from "@/lib/types";
+import { jsonError } from "@/lib/core/api";
+import { isAdmin, ROLES, hasLead, adminWhereSql } from "@/lib/core/types";
 
 /*
  * ⚠ **관리자 전용입니다.** 담당자 선택처럼 팀장·팀원이 멤버 이름을 봐야 하는

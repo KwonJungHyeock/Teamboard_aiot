@@ -1,10 +1,10 @@
 // 월간 · 주간 보고 AI 초안 — **흘려 보낸다**(text/plain 조각). 끝나면 서버가 본문 저장 + ai_at.
-// 보내는 것: 그 기간(달 · 주) 내 기록 · 끝낸 업무 제목 · 들어간 회의 이름(lib/monthly.ts facts). 첨부 파일은 보내지 않는다.
+// 보내는 것: 그 기간(달 · 주) 내 기록 · 끝낸 업무 제목 · 들어간 회의 이름(lib/report/monthly.ts facts). 첨부 파일은 보내지 않는다.
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { streamText } from "@/lib/llm";
-import { checkPeriod, draftHeader, draftReady, draftUser, MonthlyError, saveDraft, systemOf } from "@/lib/monthly";
+import { getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { streamText } from "@/lib/ai/llm";
+import { checkPeriod, draftHeader, draftReady, draftUser, MonthlyError, saveDraft, systemOf } from "@/lib/report/monthly";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

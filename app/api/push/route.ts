@@ -4,10 +4,10 @@
 // 푸시 서버들(구글 · 모질라 · 마이크로소프트 · 애플)만. 안 그러면 서버를 시켜 내부 주소를
 // 두드리게 할 수 있다. 로컬 검사에서만 http://localhost 를 연다.
 import { NextResponse } from "next/server";
-import { getLiveSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { query } from "@/lib/db";
-import { PUSH_KINDS, pushPublicKey, type PushKind } from "@/lib/push";
+import { getLiveSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { query } from "@/lib/core/db";
+import { PUSH_KINDS, pushPublicKey, type PushKind } from "@/lib/activity/push";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

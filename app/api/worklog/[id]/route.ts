@@ -1,8 +1,8 @@
 // 업무기록 한 줄 — 고치기 · 지우기 · 되살리기(PATCH { restore: true }) (0037). 남의 줄이면 **없는 것처럼** 404 다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { deleteEntry, restoreEntry, updateEntry, WorklogInputError } from "@/lib/worklog";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { deleteEntry, restoreEntry, updateEntry, WorklogInputError } from "@/lib/report/worklog";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

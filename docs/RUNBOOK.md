@@ -29,7 +29,7 @@
 
 ### 스키마 변경이 있는 배포
 
-마이그레이션은 **첫 DB 접근 시 자동 적용**된다(`lib/migrate.ts`). 별도 명령이 필요 없다.
+마이그레이션은 **첫 DB 접근 시 자동 적용**된다(`lib/core/migrate.ts`). 별도 명령이 필요 없다.
 
 - 파일은 `db/migrations/NNNN_이름.sql`, 번호 오름차순으로 적용된다.
 - 적용 이력은 `schema_migrations` 테이블에 남는다.
@@ -139,7 +139,7 @@ curl -X POST https://<도메인>/api/cron/goal-snapshot \
     ORDER BY last_at DESC LIMIT 50;
    ```
    운영 빌드에서 서버 쪽 화면 오류는 글이 가려지고 `digest` 만 온다 — 그 번호로 Vercel 로그를 찾는다.
-   주소는 물음표 뒤를 빼고 남긴다. 기록 실패는 앱 동작을 막지 않는다(`lib/app-error.ts`).
+   주소는 물음표 뒤를 빼고 남긴다. 기록 실패는 앱 동작을 막지 않는다(`lib/core/app-error.ts`).
 
 ### B. 증상별
 
@@ -190,7 +190,7 @@ pg_restore -d "$DATABASE_URL" --clean --if-exists mission-deck-YYYYMMDD.dump   #
 
 - 신규 팀원: **구성원 관리** 화면에서 추가. 임시 비밀번호가 발급되고 첫 로그인 때 변경을 요구한다.
 - 퇴사·이동: 계정을 **지우지 말고 비활성**으로 둔다. 작성한 업무·결정 기록이 함께 사라진다.
-- 로그인 막힘(2026-12-21, `lib/login-limit.ts`): 같은 이메일로 15분 안 5번, 같은 주소로 20번 넘게 틀리면
+- 로그인 막힘(2026-12-21, `lib/core/login-limit.ts`): 같은 이메일로 15분 안 5번, 같은 주소로 20번 넘게 틀리면
   15분 동안 「잠시 막았습니다」가 뜬다(맞는 비밀번호여도). 기다리면 풀린다.
   바로 풀어야 하면 운영 DB 에서 `login_fail` 의 그 이메일 줄(`who` = 소문자 이메일의 sha256)을 지운다(기록용 표라 지워도 된다).
   표가 없거나 DB 가 이상하면 막지 않고 통과시킨다(로그인이 이 기능 때문에 막히지 않게).
@@ -230,7 +230,7 @@ SELECT count(*) FROM account ac JOIN actor a ON a.id = ac.actor_id
 
 ### 「왜 갑자기 관리자 권한이 빠졌지」 — 시드가 되돌리고 있었다 (MD-P-2026-063 §B-1)
 
-로컬 시드(`scripts/init-db.mjs`)가 **돌 때마다 역할과 권한을 제 값으로 덮어쓴다.**
+로컬 시드(`scripts/db/init-db.mjs`)가 **돌 때마다 역할과 권한을 제 값으로 덮어쓴다.**
 063 이전에는 그 표가 실제 결정과 어긋나 있었다:
 
 - 시드의 권정혁이 `role: "lead"` 였다. DB 는 `admin` 인데 시드를 다시 돌리면

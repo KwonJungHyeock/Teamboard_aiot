@@ -13,10 +13,10 @@
 // **적용은 하지 않는다.** `getMigrationStatus()` 는 `ensureMigrated()` 를 부르지
 // 않는다. 물어보는 행위가 답을 바꾸면 「묻기 전의 상태」를 영영 못 본다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { getMigrationStatus } from "@/lib/db";
-import { jsonError } from "@/lib/api";
-import { hasLead } from "@/lib/types";
+import { requireSession } from "@/lib/core/auth";
+import { getMigrationStatus } from "@/lib/core/db";
+import { jsonError } from "@/lib/core/api";
+import { hasLead } from "@/lib/core/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

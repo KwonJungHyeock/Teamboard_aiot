@@ -1,8 +1,8 @@
 // 확인 요청 — 맡긴 일의 담당에게 알림 한 번 (2026-10 리디자인 · 업무 상세 드로어)
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { nudge, RevisionError } from "@/lib/revision";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { nudge, RevisionError } from "@/lib/work/revision";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

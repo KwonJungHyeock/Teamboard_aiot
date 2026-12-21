@@ -1,7 +1,7 @@
 // 회의록 본문 — 함께 쓴다(회의 중 · 끝난 뒤 모두). PUT { body, rev } → 새 판. 판이 어긋나면 409 + 최신 판.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { MeetingError, NotesConflict, saveNotes } from "@/lib/meeting";
 
 export const runtime = "nodejs";

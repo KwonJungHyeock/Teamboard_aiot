@@ -1,7 +1,7 @@
 // 내부 계정 — PUT { domains?: string[] } 또는 { id, internal: boolean } (관리자). 우리 팀 · 테스트 계정을 고객 숫자에서 뺀다
 import { NextResponse } from "next/server";
-import { AuthError, getLiveSession } from "@/lib/auth";
-import { setInternal } from "@/lib/platform";
+import { AuthError, getLiveSession } from "@/lib/core/auth";
+import { setInternal } from "@/lib/insight/platform";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";

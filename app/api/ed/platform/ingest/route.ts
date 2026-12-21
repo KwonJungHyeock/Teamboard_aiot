@@ -3,10 +3,10 @@
 //   관리자: 화면에서 묶음 파일 올리기(로그인 세션)
 import { NextResponse } from "next/server";
 import { gunzipSync } from "node:zlib";
-import { AuthError, getLiveSession } from "@/lib/auth";
-import { viaClaude } from "@/lib/claude-guard";
-import { isAdmin } from "@/lib/types";
-import { MAX_BUNDLE_BYTES, PfError, ingest, keyOk, readBundle } from "@/lib/platform";
+import { AuthError, getLiveSession } from "@/lib/core/auth";
+import { viaClaude } from "@/lib/ai/claude-guard";
+import { isAdmin } from "@/lib/core/types";
+import { MAX_BUNDLE_BYTES, PfError, ingest, keyOk, readBundle } from "@/lib/insight/platform";
 import { fail } from "../_err";
 
 export const runtime = "nodejs";

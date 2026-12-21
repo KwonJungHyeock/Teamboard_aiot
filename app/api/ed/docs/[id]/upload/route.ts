@@ -2,10 +2,10 @@
 // 올린 뒤 화면이 POST …/files { pathname, name, size, mime } 로 주소를 받는다.
 import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { blobEnabled } from "@/lib/blob";
-import { localMode } from "@/lib/report-files";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { blobEnabled } from "@/lib/files/blob";
+import { localMode } from "@/lib/report/files";
 import { MEETING_TYPES } from "@/lib/meeting";
 import { canUpload, DOC_FILE_MAX, docIdOfPath } from "@/lib/docs";
 

@@ -1,7 +1,7 @@
 // 고객상담 연락 기록 — POST { body, minutes? }. 접수 상태였으면 진행으로 넘어간다
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { addConsultNote } from "@/lib/consult";
+import { requireSession } from "@/lib/core/auth";
+import { addConsultNote } from "@/lib/insight/consult";
 import { fail } from "../../_err";
 
 export const runtime = "nodejs";

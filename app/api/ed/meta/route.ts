@@ -1,10 +1,10 @@
 // 등록창 · 드로어가 고르는 목록 — 사람 · 카테고리(area) · 목표(활성). 화면마다 따로 묻지 않는다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { query } from "@/lib/db";
-import { hasLead } from "@/lib/types";
-import { teamLayout } from "@/lib/team";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { query } from "@/lib/core/db";
+import { hasLead } from "@/lib/core/types";
+import { teamLayout } from "@/lib/home/team";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

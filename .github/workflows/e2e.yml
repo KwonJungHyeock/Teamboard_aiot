@@ -28,7 +28,7 @@ jobs:
           --health-retries 5
 
     env:
-      # 스키마는 첫 DB 접근 시 db/migrations 가 자동 적용된다(lib/migrate.ts).
+      # 스키마는 첫 DB 접근 시 db/migrations 가 자동 적용된다(lib/core/migrate.ts).
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/teamboard
       AUTH_SECRET: ci-only-not-a-real-secret-0123456789abcdef
       SEED_DEFAULT_PASSWORD: ci-seed-not-used
@@ -44,6 +44,10 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # 타입 · 폴더 지도(docs/STRUCTURE.md) · 파일만 읽는 검사 — 브라우저 없이 1분 안
+      - name: 정적 검사
+        run: npm run check
 
       - name: 브라우저 설치
         run: npx playwright install --with-deps chromium

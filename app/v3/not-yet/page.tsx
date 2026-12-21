@@ -1,6 +1,6 @@
 // 없어진 기능 · 열 수 없는 화면 — 무엇이 대신하는지와 갈 길.
 import Link from "next/link";
-import { notYetOf, NOT_YET_BACK } from "@/lib/v3/not-yet";
+import { notYetOf, NOT_YET_BACK } from "@/lib/nav/not-yet";
 
 export const dynamic = "force-dynamic";
 

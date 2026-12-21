@@ -1,10 +1,10 @@
 // 팀 보고의 줄 하나 고치기 · 지우기(소프트) — 팀장. res = items | assets | requests | issues | actions | plans
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { isLeadUser } from "@/lib/task-permission";
-import { ReportError } from "@/lib/team-report";
-import { removeRow, updateRow } from "@/lib/team-report-rows";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { isLeadUser } from "@/lib/work/task-permission";
+import { ReportError } from "@/lib/report/team-report";
+import { removeRow, updateRow } from "@/lib/report/team-report-rows";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

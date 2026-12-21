@@ -1,7 +1,7 @@
 // 회의실 — 목록(?q= 이름 · 날짜 찾기, ?before= 더 보기) · 열기 (0038). 회의는 팀 것이라 팀원 누구나 본다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { searchMeetings, notifyMeetingStarted, startMeeting, MeetingError } from "@/lib/meeting";
 
 export const runtime = "nodejs";

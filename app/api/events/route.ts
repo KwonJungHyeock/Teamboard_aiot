@@ -1,16 +1,16 @@
 // 일정 — 조회(캘린더 주·월 뷰) · 팀 일정 등록.
 //
-// 날짜 · 시각 규칙은 lib/event-time.ts 머리말(종일이면 끝은 종료일 다음 날 0시, 시각이 있으면 그 시각).
+// 날짜 · 시각 규칙은 lib/home/event-time.ts 머리말(종일이면 끝은 종료일 다음 날 0시, 시각이 있으면 그 시각).
 // 돌려줄 때는 startDate · endDate(종료일 포함) · startTime · endTime 으로 다시 바꿔 준다.
 // 2026-12 점검: 시작 시각 · 참석자 · 「회의 예약」(isMeeting — 그 시간에 홈 · 회의에서 바로 연다).
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { query, queryOne } from "@/lib/db";
-import { isoify } from "@/lib/home";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { query, queryOne } from "@/lib/core/db";
+import { isoify } from "@/lib/core/time";
+import { jsonError } from "@/lib/core/api";
 import { logActivity } from "@/lib/activity";
-import { md } from "@/lib/ed/core";
-import { checkEvent, cleanAgenda, cleanParticipants, EventInputError, isTime, setParticipants, toRange } from "@/lib/event-time";
+import { md } from "@/lib/core/rules";
+import { checkEvent, cleanAgenda, cleanParticipants, EventInputError, isTime, setParticipants, toRange } from "@/lib/home/event-time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

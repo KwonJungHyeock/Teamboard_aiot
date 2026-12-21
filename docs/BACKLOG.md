@@ -31,7 +31,7 @@
   "활동"의 정의(완료 건수인지, 갱신 건수인지)는 착수 시 확정할 것.
 
 **손댈 곳(예상).** `lib/perf-report.ts` · `components/PerfReport.tsx`.
-진척 계산기(`lib/progress.ts`)는 건드리지 않는다 — 집계 제외 규칙은 그대로 둔다.
+진척 계산기(`lib/work/progress.ts`)는 건드리지 않는다 — 집계 제외 규칙은 그대로 둔다.
 
 ---
 
@@ -85,7 +85,7 @@
 > 지금 규격을 입히면 그대로 폐기됩니다.
 > 붕괴가 아니라 규격 위반 수준이므로 그때 함께 처리합니다.
 
-**실측 (2026-08-06, `scripts/measure-screens.mjs`).**
+**실측 (2026-08-06, `scripts/screen/measure-screens.mjs`).**
 
 | 경로 | 상태 | scrollHeight | §G 폰트 위반 | §G 라운드 위반 |
 | --- | --- | --- | --- | --- |
@@ -172,12 +172,12 @@
 메모는 문서형 업무의 편집기(`DocEditor`)를 그대로 재사용하는데,
 이미지 블록만 동작하지 않는다.
 
-**원인.** `lib/blob.ts` 의 `BlobScopeKind` 가
+**원인.** `lib/files/blob.ts` 의 `BlobScopeKind` 가
 `"project" | "task" | "review" | "signal"` 네 가지뿐이고 `note` 가 없다.
 경로를 만들 수도, `canReadBlob`/`canWriteBlob` 으로 접근을 판정할 수도 없다.
 
 **이번 단계에서 넣지 않은 이유.**
-스코프를 추가하려면 `lib/blob-access.ts` 에 **새 접근 판정 분기**가 생긴다.
+스코프를 추가하려면 `lib/files/blob-access.ts` 에 **새 접근 판정 분기**가 생긴다.
 §A3 는 누출 경로를 하나하나 실제 요청으로 확인하라고 정했는데,
 검증하지 못한 접근 경로를 늘리는 것은 그 취지와 정면으로 어긋난다.
 지금은 `blobReady: false` 로 내려보내 편집기가 이미지 명령 자체를 막는다 —
@@ -349,7 +349,7 @@ MD-P-2026-026 §B-4 에서 45건 삭제. 삭제 전 TSX 사용 0건을 표로 �
 
 > `actor_area` 를 **읽는** 곳 5군데, **쓰는** 곳 **0군데**.
 > (읽기 — `api/handover` 2 · `api/tasks` 1 · `api/signals/[id]` 1 · `api/meta/selectors` 1)
-> 소속을 넣는 곳은 `scripts/init-db.mjs` 와 `db/migrations/0003_area_rework.sql` 뿐이다.
+> 소속을 넣는 곳은 `scripts/db/init-db.mjs` 와 `db/migrations/0003_area_rework.sql` 뿐이다.
 > `POST /api/members` 는 actor · account · 에이전트 · agent_config 를 만들지만
 > **`actor_area` 행은 안 만든다.** 그래서 **오늘 발급되는 계정은 영역이 0개로 시작한다.**
 **⚠ `workAreas` 를 영역 배정으로 착각하지 말 것.**
@@ -468,7 +468,7 @@ MD-P-2026-026 §B-4 에서 45건 삭제. 삭제 전 TSX 사용 0건을 표로 �
 **할 일(제안).**
 1. `UPDATE task SET goal_source = 'unset' WHERE goal_source = 'inherited'`
 2. CHECK 를 `('unset','manual','none')` 로 교체 — 롤백은 역방향 UPDATE + 원래 CHECK.
-3. `lib/goal-inherit.ts` 를 `lib/goal-source.ts` 로 옮긴다. **파일 이름도 같이 낡았다.**
+3. `lib/goals/inherit.ts` 를 `lib/goal-source.ts` 로 옮긴다. **파일 이름도 같이 낡았다.**
 4. 코드에서 `"inherited"` 문자열을 훑는다 (지금은 타입 정의와 주석에만 남아 있다).
 5. 검증: 이름 변경 후 미연결 배너 건수가 **바뀌지 않아야 한다** — 뜻이 같은 값의 개명이므로.
 
@@ -716,7 +716,7 @@ MD-P-2026-032 §B2 는 이렇게 적었다.
 
 ## B-29. 마이그레이션 하나가 실패하면 사이트 전체가 죽는다 · **2번 처리 (2026-12-21)**
 
-> 프로덕션 빌드 때 한 번 적용한다(`scripts/migrate-at-build.mjs`, package.json `build`). 미리보기 빌드는 건너뛴다.
+> 프로덕션 빌드 때 한 번 적용한다(`scripts/db/migrate-at-build.mjs`, package.json `build`). 미리보기 빌드는 건너뛴다.
 > SQL 이 실패하면 빌드가 멈춰 새 배포가 안 올라간다 — 지금 사이트는 그대로 돈다. DB 에 못 닿으면 건너뛰고
 > 지금처럼 첫 요청의 `ensureMigrated()` 가 적용한다(예비). 1번(실패 종류 나누기)은 그대로 열어 둔다.
 
@@ -729,12 +729,12 @@ MD-P-2026-032 §B2 는 이렇게 적었다.
 
 **이미 넣은 것 (최소).** 예외 **두 개**만 열었다.
 
-- 로그인 — 사람이 들어올 수는 있어야 한다 (`lib/db.ts` `queryUnmigrated`)
+- 로그인 — 사람이 들어올 수는 있어야 한다 (`lib/core/db.ts` `queryUnmigrated`)
 - `GET /api/admin/migrations` — 들어와서 원인을 볼 수 있어야 한다
   (`getMigrationStatus()` 는 `ensureMigrated()` 를 부르지 않는다)
 
 나머지는 지금처럼 막는다. 호출부가 늘지 않는지 검사기가 센다
-(`scripts/migrate-runner-walk.mjs` ⑧ — 허용 목록 `lib/db.ts` · `lib/auth.ts`).
+(`scripts/walk/migrate-runner-walk.mjs` ⑧ — 허용 목록 `lib/core/db.ts` · `lib/core/auth.ts`).
 
 **남은 설계 판단 — 불 끄고 나서 볼 것 둘.**
 
@@ -794,7 +794,7 @@ MD-P-2026-032 §B2 는 이렇게 적었다.
 
 | 자리 | 지금 상태 |
 | --- | --- |
-| `components/AgentUsage.tsx` (`/admin/agent-usage`) | **074 §B: 막음 목록(`lib/v3/not-yet.ts`)에 `agent-usage` 한 줄이 있다 — 철거할 때 그 줄도 지운다.** 화면 제 글이 「**철거 전에 세어 두는 값입니다** · 이 화면은 읽기만 합니다」라고 적고 있다. 표 셋 중 하나가 업무 목록이라 `component-reuse-audit` ③ 이 이것을 「두 번째 표」로 잡는다 — **철거하면 그 빨강이 저절로 없어진다.** 그래서 지금 합치지 않는다(064 §B-2 판단). |
+| `components/AgentUsage.tsx` (`/admin/agent-usage`) | **074 §B: 막음 목록(`lib/nav/not-yet.ts`)에 `agent-usage` 한 줄이 있다 — 철거할 때 그 줄도 지운다.** 화면 제 글이 「**철거 전에 세어 두는 값입니다** · 이 화면은 읽기만 합니다」라고 적고 있다. 표 셋 중 하나가 업무 목록이라 `component-reuse-audit` ③ 이 이것을 「두 번째 표」로 잡는다 — **철거하면 그 빨강이 저절로 없어진다.** 그래서 지금 합치지 않는다(064 §B-2 판단). |
 | `scripts/agent-removal-walk.mjs` | 철거가 된 자리를 이미 센다. `①짝-팔레트-소스에도-없다` 가 `/assistant` 잔여를 지킨다. |
 | `/assistant` 화면 | **없어졌다.** 지금 열면 404. 누를 수 있는 자리는 0개(064 §C 에서 옛 화면 20곳 링크 494개 · v3 6곳 87개를 훑었다). 064 §C-15 로 검사기 경로 목록 다섯 곳에서 뺐다. |
 
@@ -805,7 +805,7 @@ MD-P-2026-032 §B2 는 이렇게 적었다.
 
 ## `db/schema.sql` 에서 데이터 문장 분리 — MD-P-2026-064 §E-22 · **닫음 (2026-12-21)**
 
-> `db:init` 이 schema.sql 대신 마이그레이션 전량을 돈다(`scripts/init-db.mjs`). 적용한 파일은 건너뛰므로 다시 돌려도 데이터를 안 건드린다. schema.sql 은 지웠다.
+> `db:init` 이 schema.sql 대신 마이그레이션 전량을 돈다(`scripts/db/init-db.mjs`). 적용한 파일은 건너뛰므로 다시 돌려도 데이터를 안 건드린다. schema.sql 은 지웠다.
 
 `init-db.mjs` 는 `db/schema.sql` 을 **다시 적용**한다. 그 파일에는 DDL 만 있는 것이
 아니라 아래 두 줄이 섞여 있다:
@@ -980,9 +980,9 @@ ERROR:  relation "note" does not exist
 
 ## 되돌리기가 진행률도 못 되돌린다 — **닫음 (2026-12-21)**
 
-> 완료로 바꿀 때 진행률 칸을 100 으로 덮어쓰지 않게 했다. 완료 업무는 계산이 이미 100 으로 센다(lib/progress.ts).
+> 완료로 바꿀 때 진행률 칸을 100 으로 덮어쓰지 않게 했다. 완료 업무는 계산이 이미 100 으로 센다(lib/work/progress.ts).
 > 그래서 모든 되돌리기 길(내 업무 · 달력 · 전체 업무 · 정리 · Claude)이 손대지 않아도 원래 진행률로 돌아온다.
-> 반복 업무는 되돌리면 손대지 않은 다음 회차를 거둔다(`withdrawNextOccurrence`). 검사: `scripts/progress-permission-walk.mjs` ⑥.
+> 반복 업무는 되돌리면 손대지 않은 다음 회차를 거둔다(`withdrawNextOccurrence`). 검사: `scripts/walk/progress-permission-walk.mjs` ⑥.
 
 
 **조건: 지시자 결정 전까지 그대로.** (위 「완료 시각」 줄과 같은 결의 결함이다)
@@ -1011,7 +1011,7 @@ ERROR:  relation "note" does not exist
   `newuser-walk`(모든 업무를 잠시 끔 — 되돌림) · `admin-grant-walk` · `v3-screens-walk`(권한 — 되돌림)
 - 낮음 1: `reorder-walk` — 제품이 순서 번호를 전부 다시 매긴다(순서는 그대로)
 
-074 에서 붙인 **사람 줄 대조**(`scripts/people-guard.mjs`)가 이 중 `goal-screen-walk` ·
+074 에서 붙인 **사람 줄 대조**(`scripts/lib/people-guard.mjs` — 쓰는 곳이 없어져 2026-12-21 지움)가 이 중 `goal-screen-walk` ·
 `quick-create-walk` · `newuser-walk` 에는 붙어 있다 — 되돌리기가 빗나가면 빨강이다.
 
 ---
@@ -1022,5 +1022,5 @@ ERROR:  relation "note" does not exist
 
 070 의 되돌리기가 진행률을 100 에 남기던 결함(073 §A 에서 고침)은 **v3 를 쓰는 사람에게만** 생긴다.
 스위치가 꺼져 있는 동안은 거의 아무도 안 쓰므로 지금 셀 값이 없다. 켜고 한 달 뒤에
-`docs/073-진행률-100-세기.sql`(읽기 전용)을 프로덕션에서 돌려 개수를 보고, 있으면 지시자가 화면에서 고친다.
+`docs/notes/073-진행률-100-세기.sql`(읽기 전용)을 프로덕션에서 돌려 개수를 보고, 있으면 지시자가 화면에서 고친다.
 SQL 은 로컬에서 짝을 확인했다(100 인 줄은 잡고 70 인 줄은 안 잡는다).

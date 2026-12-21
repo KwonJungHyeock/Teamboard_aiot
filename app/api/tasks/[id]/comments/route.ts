@@ -1,12 +1,12 @@
 // 업무 코멘트 (파트 1 상세 패널) — task_comment 신규 테이블. signal comment(signal_id 전용)와 분리.
 // 2026-12 점검 — 업무 상세 드로어의 「댓글」이 쓴다. 담당 · 함께하는 사람 · 만든 사람에게 알리고, 본문의 @이름도 알린다.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { visibleTaskSql } from "@/lib/visibility";
-import { query, queryOne } from "@/lib/db";
+import { requireSession } from "@/lib/core/auth";
+import { visibleTaskSql } from "@/lib/core/visibility";
+import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
-import { jsonError } from "@/lib/api";
-import { notify, notifyMentions } from "@/lib/notify";
+import { jsonError } from "@/lib/core/api";
+import { notify, notifyMentions } from "@/lib/activity/notify";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

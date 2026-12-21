@@ -3,11 +3,11 @@
 // 저장소가 안 붙은 로컬 개발이면 GET 이 { mode: "local" } — 화면이 …/files 로 파일 본문을 보낸다.
 import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { queryOne } from "@/lib/db";
-import { blobEnabled } from "@/lib/blob";
-import { localMode } from "@/lib/report-files";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { queryOne } from "@/lib/core/db";
+import { blobEnabled } from "@/lib/files/blob";
+import { localMode } from "@/lib/report/files";
 import { MEETING_TYPES, MEETING_UPLOAD_MAX, meetingIdOfPath } from "@/lib/meeting";
 
 export const runtime = "nodejs";

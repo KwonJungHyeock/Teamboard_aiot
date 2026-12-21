@@ -1,14 +1,14 @@
 // 일정 수정 · 삭제 — 만든 사람이나 팀장만.
-// 날짜 · 시각 규칙은 lib/event-time.ts 머리말과 같다. 날짜만 고쳐도 시각은 그대로 둔다(2026-12 점검 —
+// 날짜 · 시각 규칙은 lib/home/event-time.ts 머리말과 같다. 날짜만 고쳐도 시각은 그대로 둔다(2026-12 점검 —
 // 예전에는 날짜를 고치면 종일 일정으로 바뀌었다). 시각을 지우려면 startTime: null.
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { query, queryOne } from "@/lib/db";
-import { jsonError } from "@/lib/api";
+import { requireSession } from "@/lib/core/auth";
+import { query, queryOne } from "@/lib/core/db";
+import { jsonError } from "@/lib/core/api";
 import { logActivity } from "@/lib/activity";
-import { hasLead } from "@/lib/types";
-import { md } from "@/lib/ed/core";
-import { checkEvent, cleanAgenda, cleanParticipants, EventInputError, isTime, setParticipants, toRange } from "@/lib/event-time";
+import { hasLead } from "@/lib/core/types";
+import { md } from "@/lib/core/rules";
+import { checkEvent, cleanAgenda, cleanParticipants, EventInputError, isTime, setParticipants, toRange } from "@/lib/home/event-time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

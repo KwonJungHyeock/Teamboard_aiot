@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { SESSION_COOKIE, sessionProblem } from "@/lib/auth";
-import { safeNext } from "@/lib/v3/routes";
+import { SESSION_COOKIE, sessionProblem } from "@/lib/core/auth";
+import { safeNext } from "@/lib/nav/routes";
 
 export const runtime = "nodejs";
 

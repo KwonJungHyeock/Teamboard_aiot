@@ -4,17 +4,17 @@
 //
 // ── 왜 마이그레이션이 없는가 ──────────────────────────────────────
 // 값 둘 다 `config` 표의 행이다. 행이 없으면 코드가 기본값을 쓴다
-// (`lib/platform-config.ts`). 설정값 하나 때문에 마이그레이션을 만들면
+// (`lib/insight/config.ts`). 설정값 하나 때문에 마이그레이션을 만들면
 // **배포마다 도는 자동 러너에 실패할 자리를 하나 더 만드는 것**이고,
 // 방금 그 자리에서 전면 장애를 겪었다.
 import { NextResponse } from "next/server";
-import { requireLiveLeadOrAdmin } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
+import { requireLiveLeadOrAdmin } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
 import { logActivity } from "@/lib/activity";
 import {
   getPlatformOpen, setPlatformOpen, getProgressEditor, setProgressEditorId,
-} from "@/lib/platform-config";
-import { query } from "@/lib/db";
+} from "@/lib/insight/config";
+import { query } from "@/lib/core/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

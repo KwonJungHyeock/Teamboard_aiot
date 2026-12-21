@@ -3,10 +3,10 @@
 // 로그인 — 디자인 v1.0 (login.dc.html · DESIGN.md 5.1). 가운데 400px 열 + 공통 배경 + 오른쪽 위 테마.
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Backdrop, ThemePill } from "@/components/ed/Frame";
-import { TEAM_NAME } from "@/lib/brand";
-import { safeNext } from "@/lib/v3/routes";
-import "../ed-login.css";
+import { Backdrop, ThemePill } from "@/components/shell/Frame";
+import { TEAM_NAME } from "@/lib/core/brand";
+import { safeNext } from "@/lib/nav/routes";
+import "@/styles/login.css";
 
 // 왜 로그인 화면에 왔는가 — 기간이 끝난 것과 계정이 꺼진 것은 다른 말이다
 const REASON: Record<string, string> = {

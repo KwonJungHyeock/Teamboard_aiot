@@ -8,6 +8,7 @@
 import { test, expect } from "@playwright/test";
 import { Pool } from "pg";
 import { randomBytes, scryptSync } from "node:crypto";
+import { MENU } from "../lib/nav/menu";
 
 const EMAIL = `e2e-smoke-${process.pid}@example.invalid`;
 const PASSWORD = "E2eSmoke!2026";
@@ -38,6 +39,9 @@ async function login(page: import("@playwright/test").Page) {
 }
 
 test.beforeAll(async () => {
+  // 이 테스트는 계정을 만들고 지운다 — 로컬 · CI 의 DB 에서만 돈다(운영 DB 를 건드리지 않는다)
+  const host = new URL(process.env.DATABASE_URL ?? "postgres://x@missing/x").hostname;
+  if (!["127.0.0.1", "localhost", "::1"].includes(host)) throw new Error(`e2e 는 로컬 DB 에서만 돈다 — 지금 DB 호스트: ${host}`);
   const a = await pool.query<{ id: number }>(
     `INSERT INTO actor (display_name, type, short_name) VALUES ($1, 'human', 'e2e') RETURNING id`,
     [NAME]
@@ -50,9 +54,20 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  // 화면을 돌며 남긴 흔적(활동 · 접속기록 · 오류 기록 …)까지 — actor 를 가리키는 줄을 스키마에서 찾아 지운다.
+  // 테스트가 만든 계정 하나만 지운다(이 테스트는 로컬 · CI DB 에서만 돈다).
   if (actorId) {
     await pool.query(`DELETE FROM activity_log WHERE user_id = $1`, [actorId]);
-    await pool.query(`DELETE FROM account WHERE actor_id = $1`, [actorId]);
+    const refs = await pool.query<{ t: string; c: string }>(`
+      SELECT tc.table_name AS t, kcu.column_name AS c
+        FROM information_schema.table_constraints tc
+        JOIN information_schema.key_column_usage kcu ON kcu.constraint_name = tc.constraint_name
+        JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name
+       WHERE tc.constraint_type = 'FOREIGN KEY' AND ccu.table_name = 'actor' AND ccu.column_name = 'id'
+         AND tc.table_name <> 'actor'`);
+    for (let pass = 0; pass < 2; pass++)
+      for (const { t, c } of refs.rows) await pool.query(`DELETE FROM "${t}" WHERE "${c}" = $1`, [actorId]).catch(() => {});
+    await pool.query(`DELETE FROM app_error WHERE actor_id = $1`, [actorId]).catch(() => {});
     await pool.query(`DELETE FROM actor WHERE id = $1`, [actorId]);
   }
   await pool.end();
@@ -78,10 +93,35 @@ test("로그인 → 홈 진입", async ({ page }) => {
 test("member 는 관리 화면에 들어갈 수 없다", async ({ page }) => {
   await login(page);
 
-  for (const path of ["/members", "/settings", "/status"]) {
+  for (const path of ["/v3/members", "/v3/settings"]) {
     await page.goto(path);
     await expect(page, `${path} 가 열렸다`).not.toHaveURL(new RegExp(`${path}$`));
   }
+});
+
+/*
+ * 메뉴에 있는 화면이 전부 **오류 없이** 열린다 — 화면 내용은 보지 않는다(데이터마다 다르다).
+ * 목록은 lib/nav/menu.ts 에서 읽는다 — 탭을 늘리면 이 검사도 저절로 늘어난다.
+ * 권한이 없어 막음 화면으로 가는 것은 괜찮다. 오류 화면(.errpage-code)과 런타임 오류만 실패다.
+ */
+test("메뉴의 화면이 오류 없이 열린다", async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`${page.url()} · ${e.message}`));
+  await login(page);
+  const hrefs = Array.from(new Set(MENU.flatMap((m) => [m.href, ...(m.tabs ?? []).map((t) => t.href)])));
+  expect(hrefs.length, "메뉴 목록이 비었다").toBeGreaterThan(8);
+  for (const href of hrefs) {
+    await page.goto(href);
+    await expect(page.locator(".ed-nav"), `${href} — 머리가 안 그려졌다`).toBeVisible();
+    await expect(page.locator(".errpage-code"), `${href} — 오류 화면`).toHaveCount(0);
+  }
+  expect(errors, `런타임 에러: ${errors.join(" | ")}`).toHaveLength(0);
+});
+
+test("오류 기록 창구는 로그인 없이 막힌다", async ({ request }) => {
+  const r = await request.post("/api/client-error", { data: { message: "e2e", path: "/e2e" } });
+  expect(r.status()).toBe(401);
 });
 
 /*

@@ -1,6 +1,6 @@
 // 앱 설치(PWA) — 브라우저 주소창의 「설치」로 독 · 작업 표시줄에 아이콘이 생긴다 (2026-10 알림 A).
 import type { MetadataRoute } from "next";
-import { TEAM_NAME } from "@/lib/brand";
+import { TEAM_NAME } from "@/lib/core/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

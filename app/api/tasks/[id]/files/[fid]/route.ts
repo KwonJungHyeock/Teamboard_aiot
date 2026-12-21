@@ -1,10 +1,10 @@
 // 업무 첨부 읽기 (2026-12 점검) — 그 업무를 볼 수 있는 사람만. ?dl=1 이면 원래 이름으로 내려받기
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { jsonError } from "@/lib/api";
-import { blobEnabled, buildBlobResponse, getPrivate } from "@/lib/blob";
-import { localMode, readLocal } from "@/lib/report-files";
-import { fileForRead } from "@/lib/task-file";
+import { requireSession } from "@/lib/core/auth";
+import { jsonError } from "@/lib/core/api";
+import { blobEnabled, buildBlobResponse, getPrivate } from "@/lib/files/blob";
+import { localMode, readLocal } from "@/lib/report/files";
+import { fileForRead } from "@/lib/work/task-file";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

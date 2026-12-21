@@ -1,8 +1,8 @@
 // 페이지 접근 가드 — 세션 쿠키 없으면 /login으로. (서명 검증은 서버 컴포넌트/API에서 수행)
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { HOME_PATH, V3_BASE, V3_MOVED, safeNext, v3Destination } from "./lib/v3/routes";
-import { notYetForOld, notYetHref } from "./lib/v3/not-yet";
+import { HOME_PATH, V3_BASE, V3_MOVED, safeNext, v3Destination } from "./lib/nav/routes";
+import { notYetForOld, notYetHref } from "./lib/nav/not-yet";
 
 const SESSION_COOKIE = "tb_session";
 /** 미들웨어가 실어 주는 지금 경로. `app/v3/layout.tsx` 가 읽는다. */
