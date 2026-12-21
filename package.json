@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "next build",
+    "build": "node scripts/migrate-at-build.mjs && next build",
     "db:init": "node scripts/init-db.mjs",
     "db:seed-demo": "node scripts/seed-demo.mjs",
     "dev": "next dev",
