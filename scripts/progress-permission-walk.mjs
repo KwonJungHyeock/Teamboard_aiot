@@ -171,13 +171,17 @@ try {
      detail.task?.rolledUpFromChildren === false,
      `rolledUpFromChildren ${detail.task?.rolledUpFromChildren} · childCount ${detail.task?.childCount} · childCounted ${detail.task?.childCounted}`);
 
-  // ── ⑥ 완료 전환으로 100 이 되는 길은 안 막힌다 ──────────────────
+  // ── ⑥ 완료 전환은 진척 권한과 따로다 ──────────────────
   // 여기까지 막으면 「완료 처리를 한 사람만 할 수 있다」가 되어 버린다 — 다른 규칙이다.
+  // 2026-12-21: 완료 때 진행률 칸은 그대로 둔다(계산이 완료를 100 으로 센다). 그래서 되돌리면 원래 진행률로 돌아온다.
+  const before4 = await one(`SELECT progress FROM task WHERE id=$1`, [plain.id]);
   const r4 = await patch(plain.id, { id: other.id, name: other.display_name, role: "lead" }, { status: "done" });
   const after4 = await one(`SELECT progress, status FROM task WHERE id=$1`, [plain.id]);
   ok("⑥ 완료 전환은 지정 안 된 사람도 할 수 있다 (진척 규칙과 다른 규칙)",
-     r4.ok && after4.status === "done" && after4.progress === 100,
+     r4.ok && after4.status === "done",
      `${r4.status} · ${after4.status} · ${after4.progress}%`);
+  ok("⑥ 완료 전환이 진행률 칸을 덮어쓰지 않는다 (되돌리면 원래 진행률)",
+     after4.progress === before4.progress, `${before4.progress}% → ${after4.progress}%`);
 
   console.log("");
   console.log(`${pass}/${pass + fail} 통과`);

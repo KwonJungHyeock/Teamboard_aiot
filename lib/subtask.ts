@@ -113,6 +113,6 @@ export async function childrenOf(parentId: number): Promise<ChildRow[]> {
   return rows.map((r) => ({
     id: r.id, title: r.title, status: r.status, resolution: r.resolution,
     assigneeId: r.assignee_id, assigneeName: r.assignee_name,
-    dueDate: r.due_date, progress: r.progress ?? 0,
+    dueDate: r.due_date, progress: r.status === "done" ? 100 : r.progress ?? 0, // 완료는 100(진행률 칸은 완료 때 안 바꾼다)
   }));
 }

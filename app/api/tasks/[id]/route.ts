@@ -20,7 +20,7 @@ import { hasLead } from "@/lib/types";
 import { canEditTask, EDIT_DENIED, isLeadUser } from "@/lib/task-permission";
 import { logsOfTask } from "@/lib/worklog";
 import { notifyRequestDone } from "@/lib/task-request";
-import { isRecur, RECUR_LABEL, spawnNextOccurrence } from "@/lib/task-recur";
+import { isRecur, RECUR_LABEL, spawnNextOccurrence, withdrawNextOccurrence } from "@/lib/task-recur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -402,7 +402,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       const p = Math.round(Number(payload.progress));
       if (!Number.isNaN(p)) nextProgress = Math.max(0, Math.min(100, p));
     }
-    if (payload.status === "done") nextProgress = 100;
+    // 완료로 바꿀 때 진행률 칸을 100 으로 덮어쓰지 않는다(2026-12-21). 완료 업무는 계산(lib/progress.ts)이
+    // 이미 100 으로 센다. 덮어쓰면 「되돌리기」(상태만 보냄) 뒤 「진행 중 · 100%」가 남아 목표 · 프로젝트 진척이 부풀었다.
     if (nextProgress !== undefined && nextProgress !== task.progress) {
       set("progress", nextProgress);
       extraLogs.push(`${session.name}이(가) 진행률 변경 (${task.progress}% → ${nextProgress}%) — "${task.title}"`);
@@ -723,7 +724,10 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     // 반복 업무를 끝냈으면 다음 회차 — 저장이 다 끝난 뒤에. 이미 만들었으면 null(한 회차에 하나)
     const finished = (payload.status === "done" && task.status !== "done") || autoCompleted;
     const next = finished ? await spawnNextOccurrence(taskId, session) : null;
-    return NextResponse.json({ ok: true, next });
+    // 완료를 되돌렸으면(완료 → 다른 상태) 그 완료로 막 만든 다음 회차를 거둔다 — 다시 완료하면 새로 생긴다
+    const reopened = task.status === "done" && payload.status !== undefined && payload.status !== "done";
+    const withdrawn = reopened ? await withdrawNextOccurrence(taskId, session) : null;
+    return NextResponse.json({ ok: true, next, withdrawn });
   } catch (error) {
     return jsonError(error);
   }

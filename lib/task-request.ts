@@ -124,7 +124,7 @@ export async function acceptRequest(me: { id: number; name: string }, id: number
              COALESCE((SELECT max(s.sort_order) + 1 FROM task s WHERE s.is_active = true AND s.parent_task_id IS NULL), 1))
      RETURNING id`,
     [areaId, req.title, desc.slice(0, 4000), me.id, req.dueDate, req.priority, req.fromId, NEW_TASK_GOAL_SOURCE, done ? "done" : "todo"]);
-  if (done) await query(`UPDATE task SET completed_at = now(), progress = 100 WHERE id = $1`, [task!.id]);
+  if (done) await query(`UPDATE task SET completed_at = now() WHERE id = $1`, [task!.id]);
   await query(`UPDATE task_request SET task_id = $2 WHERE id = $1`, [id, task!.id]);
   await logActivity({ userId: me.id, taskId: task!.id, message: `${me.name}이(가) ${clean(req.fromName)} 님의 요청을 ${done ? "수락하고 완료" : "수락"} — "${req.title}"` });
   if (done) await notifyRequestDone(task!.id, me.id);

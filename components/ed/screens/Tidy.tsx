@@ -36,9 +36,14 @@ export default function Tidy({ embedded = false }: { embedded?: boolean }) {
   ], [open, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = groups.reduce((s, g) => s + g.rows.length, 0);
 
+  // 완료는 5초 동안 「되돌리기」(원래 상태로) — 내 업무 · 전체 업무와 같은 약속
+  const undoDone = (rows: EdTask[]) => ({ label: "되돌리기", run: () => {
+    setTasks((xs) => xs && xs.map((x) => { const o = rows.find((r) => r.id === x.id); return o ? { ...x, status: o.status } : x; }));
+    void Promise.all(rows.map((r) => patchTask(r.id, { status: r.status }, true))).then(() => emitChanged({ taskIds: rows.map((r) => r.id) })).catch(fail);
+  } });
   const save = async (t: EdTask, body: Record<string, unknown>, local: Partial<EdTask>, msg: string) => {
     setTasks((xs) => xs && xs.map((x) => (x.id === t.id ? { ...x, ...local } : x)));
-    try { await patchTask(t.id, body); show(msg); } catch (e) { show(e instanceof Error ? e.message : "저장하지 못했습니다"); }
+    try { await patchTask(t.id, body); show(msg, body.status === "done" ? undoDone([t]) : undefined); } catch (e) { show(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
   const fail = (e: unknown) => show(e instanceof Error ? e.message : "처리하지 못했습니다");
 
@@ -52,12 +57,14 @@ export default function Tidy({ embedded = false }: { embedded?: boolean }) {
     const ids = pickOf(key, rows);
     if (!ids.length || busy) return;
     setBusy(true);
+    const before = rows.filter((t) => ids.includes(t.id));
     setTasks((xs) => xs && xs.map((x) => (ids.includes(x.id) ? { ...x, ...local } : x)));
-    let bad = 0; let why = "";
-    for (const id of ids) { try { await patchTask(id, body, true); } catch (e) { bad++; why = e instanceof Error ? e.message : ""; } }
+    let bad = 0; let why = ""; const okRows: EdTask[] = [];
+    for (const id of ids) { try { await patchTask(id, body, true); const r = before.find((t) => t.id === id); if (r) okRows.push(r); } catch (e) { bad++; why = e instanceof Error ? e.message : ""; } }
     setPicked((p) => ({ ...p, [key]: [] })); setBusy(false);
     emitChanged({ taskIds: ids });
-    show(bad ? `${ids.length - bad}건 ${msg} · ${bad}건 실패${why ? ` (${why})` : ""}` : `${ids.length}건 ${msg}`);
+    show(bad ? `${ids.length - bad}건 ${msg} · ${bad}건 실패${why ? ` (${why})` : ""}` : `${ids.length}건 ${msg}`,
+         body.status === "done" && okRows.length ? undoDone(okRows) : undefined);
   };
   /** 묶음 머리의 한 번에 고치기 — 줄마다 고치는 것과 같은 값 */
   const bulkFix = (key: string, rows: EdTask[]) => {

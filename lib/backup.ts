@@ -98,7 +98,7 @@ const day = (v: string | null) => (v ? v.slice(0, 10) : "");
 export async function collectBackup(me: number, today: string): Promise<{ name: string; data: string }[]> {
   const [tasks, docs, docRows, meetings, items, teamReports, monthly, worklogs, goals, consults, consultNotes, members] = await Promise.all([
     query<Record<string, string | null>>(
-      `SELECT t.id, t.title, t.status, a.display_name AS assignee, t.start_date::text, t.due_date::text, t.priority, t.progress::text,
+      `SELECT t.id, t.title, t.status, a.display_name AS assignee, t.start_date::text, t.due_date::text, t.priority, (CASE WHEN t.status = 'done' THEN 100 ELSE t.progress END)::text AS progress,
               t.visibility, t.created_at::text, t.completed_at::text, t.description
          FROM task t LEFT JOIN actor a ON a.id = t.assignee_id
         WHERE t.is_active AND ${visibleTaskSql("$1")} ORDER BY t.id`, [me]),
