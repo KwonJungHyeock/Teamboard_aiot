@@ -74,7 +74,14 @@ export const V3_MOVED: Record<string, string> = {
   [`${V3_BASE}/team`]: `${V3_BASE}/control`, // 옛 「팀」 — 팀원별 현황으로 합쳤다
   [`${V3_BASE}/stats`]: `${V3_BASE}/people/team`, // 옛 「성과 분석」 — 성과 카드의 「팀 전체」로 합쳤다(2026-12-17)
   [`${V3_BASE}/tidy`]: `${V3_BASE}/tasks?fix=1`, // 옛 「정리 필요」 — 전체 업무 안으로 합쳤다(2026-12-17)
-  [`${V3_BASE}/unit`]: `${V3_BASE}/an/money#price`, // 옛 「가격 분석」 — 비용 · 매출 화면 아래로 합쳤다(2026-12-17)
+  [`${V3_BASE}/unit`]: `${V3_BASE}/flow?s=money#price`, // 옛 「가격 분석」 — 비용 · 매출 구간 아래로 합쳤다(2026-12-17)
+  // 옛 「핵심 지표」 · 「분석」 — 흐름 한 화면으로 합쳤다(2026-12-21). ?k= 는 middleware 가 그대로 붙여 준다
+  [`${V3_BASE}/pulse`]: `${V3_BASE}/flow`,
+  [`${V3_BASE}/an`]: `${V3_BASE}/flow`,
+  [`${V3_BASE}/an/in`]: `${V3_BASE}/flow?s=in`,
+  [`${V3_BASE}/an/run`]: `${V3_BASE}/flow?s=run`,
+  [`${V3_BASE}/an/content`]: `${V3_BASE}/flow?s=content`,
+  [`${V3_BASE}/an/money`]: `${V3_BASE}/flow?s=money`,
 };
 
 /**

@@ -1,68 +1,43 @@
-// 인사이트 네 탭 맨 위 「흐름 줄기」(components/insight/flow-spine.tsx) — 회원이 어디서 어디로 움직이는지 노드와 선으로.
-//   노드 크기 = 그 단계 사람 수 · 선 위 입자 = 최근 실제로 넘어간 사람 수 · 빨간 갈래 = 오늘 연락할 묶음
-//   우리 팀 노드 → 빨간 노드: 오늘 남긴 연락 기록(바로 반영). 숫자 기준은 compute() 와 같다(내부 계정 뺌).
+// 흐름 화면(/v3/flow) 맨 위 「흐름 줄기」(components/insight/flow-spine.tsx) — 같은 사람들이 어디까지 왔나.
+//   2026-12-21: 기간을 하나로 맞춘다. 「최근 4주에 가입한 선생님 계정」만 놓고 → 이용권 받음 → 수업 열어 봄 → 유료.
+//   범위는 아래 「가입 → 꾸준한 수업」(run.ts)과 같은 선생님 · 강사 · 기관 계정(opensClass) — 학생 · 학부모 가입은 수업을 열지 않는다.
+//   (전에는 방문 7일 · 가입 누적 · 수업 7일 · 유료 30일이 한 줄에 섞여, 퍼널처럼 보여도 같은 사람의 흐름이 아니었다.)
+//   방문은 사람 단위가 아니라서 이 줄에 넣지 않는다 — 「유입」 구간에서 따로 본다. 내부 계정 · 탈퇴 회원은 뺀다.
 import type { CalcInput } from "./calc";
 import { isSale } from "./calc";
-import { isInternal, isPaid, passLive, passState } from "./words";
-import type { Act, ActKind, ContactStats } from "./pulse";
+import { isInternal, isPaid } from "./words";
+import { opensClass } from "./run";
 
 const DAY = 86_400_000;
+export const COHORT_DAYS = 28;
 
-export type FlowKey = "web" | "signup" | "pass" | "class" | "paid" | ActKind | "team";
-export interface FlowNode { key: FlowKey; label: string; value: number; unit: string; sub: string; kind: "stage" | "risk" | "team"; href: string }
-/** rate — 이 선으로 최근 넘어간 사람(또는 건) 수, window — 그 기간 설명 */
-export interface FlowEdge { from: FlowKey; to: FlowKey; rate: number; window: string; kind: "flow" | "leak" | "care" }
-export interface FlowModel { nodes: FlowNode[]; edges: FlowEdge[]; today: number }
+export type FlowKey = "signup" | "pass" | "class" | "paid";
+export interface FlowNode { key: FlowKey; label: string; value: number; unit: string; sub: string }
+/** rate — 앞 단계에서 이 단계로 넘어온 사람 수, window — 설명 */
+export interface FlowEdge { from: FlowKey; to: FlowKey; rate: number; window: string }
+export interface FlowModel { nodes: FlowNode[]; edges: FlowEdge[] }
 
-// 예산 시즌(budget)은 철 묶음이라 흐름 줄기에는 안 그린다 — 연락할 회원 목록에만
-const RISK_LABEL: Record<ActKind, string> = { new: "새로 가입", unstarted: "시작 안 함", expiring: "만료 임박", budget: "예산 시즌", idle_paid: "유료 미접속" };
-const RISK_PARENT: Record<ActKind, FlowKey> = { new: "signup", unstarted: "pass", expiring: "paid", budget: "paid", idle_paid: "paid" };
-
-export function flowModel(x: CalcInput, acts: Act[], cs: ContactStats | null, web7: number | null): FlowModel {
+export function flowModel(x: CalcInput): FlowModel {
   const now = x.now;
-  const people = x.users.filter((u) => !u.deletedAt && !isInternal(u, x.internal));
-  const ids = new Set(people.map((u) => u.id));
+  const fresh = x.users.filter((u) => !u.deletedAt && !isInternal(u, x.internal) && opensClass(u) && now - Date.parse(u.createdAt) <= COHORT_DAYS * DAY);
+  const ids = new Set(fresh.map((u) => u.id));
   const passes = x.passes.filter((p) => ids.has(p.userId));
-  const within = (iso: string | null | undefined, days: number) => !!iso && now - Date.parse(iso) <= days * DAY && Date.parse(iso) <= now + DAY;
-
   const holders = new Set(passes.map((p) => p.userId));
-  const classed = people.filter((u) => u.sAll > 0);
-  const paidUsers = new Set(passes.filter((p) => passLive(passState(p, now)) && (isPaid(p) || isSale(p, x.settings))).map((p) => p.userId));
-  const signups7 = people.filter((u) => within(u.createdAt, 7)).length;
-  const granted7 = new Set(passes.filter((p) => within(p.grantedAt, 7)).map((p) => p.userId)).size;
-  const class7 = people.filter((u) => u.s7 > 0).length;
-  const paid30 = passes.filter((p) => (isPaid(p) || isSale(p, x.settings)) && within(p.grantedAt, 30)).length;
+  const classed = fresh.filter((u) => holders.has(u.id) && u.sAll > 0);
+  const paid = new Set(passes.filter((p) => isPaid(p) || isSale(p, x.settings)).map((p) => p.userId));
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
 
-  const nodes: FlowNode[] = [];
-  const edges: FlowEdge[] = [];
-  if (web7 !== null) {
-    nodes.push({ key: "web", label: "웹 방문", value: web7, unit: "명", sub: "최근 7일", kind: "stage", href: "/v3/platform?tab=web" });
-    edges.push({ from: "web", to: "signup", rate: signups7, window: "7일 가입", kind: "flow" });
-  }
-  nodes.push(
-    { key: "signup", label: "가입", value: people.length, unit: "명", sub: `7일 +${signups7}`, kind: "stage", href: "/v3/platform?tab=people" },
-    { key: "pass", label: "이용권 받음", value: people.filter((u) => holders.has(u.id)).length, unit: "명", sub: `7일 +${granted7}`, kind: "stage", href: "/v3/platform?tab=passes" },
-    { key: "class", label: "수업 열어 봄", value: classed.length, unit: "명", sub: `7일 수업 ${class7}명`, kind: "stage", href: "/v3/platform?tab=classes" },
-    { key: "paid", label: "유료 이용", value: paidUsers.size, unit: "명", sub: `30일 판매 ${paid30}건`, kind: "stage", href: "/v3/insights" },
-  );
-  edges.push(
-    { from: "signup", to: "pass", rate: granted7, window: "7일 이용권 받음", kind: "flow" },
-    { from: "pass", to: "class", rate: class7, window: "7일 수업한 회원", kind: "flow" },
-    { from: "class", to: "paid", rate: paid30, window: "30일 유료 판매", kind: "flow" },
-  );
-
-  // 오늘 연락한 건수(종류별) — 우리 팀 → 묶음 선 위로 흐른다
-  const today = new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
-  const todayBy = new Map<string, number>();
-  for (const l of cs?.last ?? []) if (new Date(Date.parse(l.at) + 9 * 3_600_000).toISOString().slice(0, 10) === today) todayBy.set(l.kind, (todayBy.get(l.kind) ?? 0) + 1);
-  const todayAll = cs?.days.find((d) => d.d === today)?.n ?? 0;
-
-  for (const k of ["new", "unstarted", "expiring", "idle_paid"] as ActKind[]) {
-    const n = acts.filter((a) => a.kind === k).length;
-    nodes.push({ key: k, label: RISK_LABEL[k], value: n, unit: "명", sub: n ? "연락 필요" : "없음", kind: "risk", href: `/v3/consult#act-${k}` });
-    edges.push({ from: RISK_PARENT[k], to: k, rate: n, window: "연락할 회원", kind: "leak" });
-    edges.push({ from: "team", to: k, rate: todayBy.get(k) ?? 0, window: "오늘 연락", kind: "care" });
-  }
-  nodes.push({ key: "team", label: "우리 팀", value: todayAll, unit: "건", sub: "오늘 연락", kind: "team", href: "/v3/consult#acts" });
-  return { nodes, edges, today: todayAll };
+  const v = { signup: fresh.length, pass: holders.size, class: classed.length, paid: paid.size };
+  const nodes: FlowNode[] = [
+    { key: "signup", label: "가입", value: v.signup, unit: "명", sub: `최근 ${COHORT_DAYS / 7}주 · 선생님` },
+    { key: "pass", label: "이용권 받음", value: v.pass, unit: "명", sub: pct(v.pass, v.signup) },
+    { key: "class", label: "수업 열어 봄", value: v.class, unit: "명", sub: pct(v.class, v.pass) },
+    { key: "paid", label: "유료", value: v.paid, unit: "명", sub: `가입의 ${pct(v.paid, v.signup)}` },
+  ];
+  const edges: FlowEdge[] = [
+    { from: "signup", to: "pass", rate: v.pass, window: "그중 이용권을 받은 사람" },
+    { from: "pass", to: "class", rate: v.class, window: "그중 수업을 한 번이라도 연 사람" },
+    { from: "class", to: "paid", rate: v.paid, window: "가입한 사람 중 유료 이용권이 있는 사람(수업 여부와 상관없이)" },
+  ];
+  return { nodes, edges };
 }

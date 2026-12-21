@@ -1,11 +1,10 @@
 "use client";
 
-// 인사이트 분석 (/v3/an/in · run · content · money) — 유입 → 수업 → 콘텐츠 → 비용·매출.
-//   맨 위 흐름 줄기(지금 구간이 보는 단계만 진하게) → 네 구간 숫자 탭, 아래는 고른 구간 하나만: 결론 한 문장 → 숫자 → 그림.
+// 흐름 화면(/v3/flow)의 구간 — 유입 → 수업 → 콘텐츠 → 비용·매출. 화면 틀 · 흐름 줄기는 Flow.tsx.
+//   네 구간 숫자 탭, 아래는 고른 구간 하나만: 결론 한 문장 → 숫자 → 그림 → (있으면) 근거 · 명단.
 //   계산은 lib/insight/analysis.ts, 그리기 조각은 components/insight/an-kit.tsx.
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AnHead, Breakdown, MetricCards, Pending, PeopleList, StageStrip, StepFunnel, type StageKey } from "./an-kit";
 import { Bars, Chart, Split, Why } from "./charts";
 import { KitChart } from "./kit-chart";
@@ -15,17 +14,12 @@ import { mapModel } from "@/lib/insight/map";
 import type { Region } from "@/lib/insight/kr-region";
 import { isInternal } from "@/lib/insight/words";
 import { useToast } from "@/components/common/ui";
-import { pfGet } from "./pf-cache";
-import { FlowSpineLive } from "./flow-spine";
-import { FlowNav } from "./flow-nav";
-import type { FlowKey } from "@/lib/insight/flow";
 import UnitPrice from "./UnitPrice";
 import { compute, type CostData, type Settings } from "@/lib/insight/calc";
 import { shortKit } from "@/lib/insight/map";
 import { analysisModel, delta, share, type Analysis, type WebIn } from "@/lib/insight/analysis";
 import type { RunKey } from "@/lib/insight/run";
 import type { PfActivity, PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/insight/words";
-import type { WebView } from "@/lib/insight/vercel-web";
 import { V3_BASE } from "@/lib/nav/routes";
 
 export interface AnRaw {
@@ -34,31 +28,9 @@ export interface AnRaw {
   activity?: PfActivity[] | null; internal: PfInternal; regions?: Record<string, string>; me?: { admin: boolean };
 }
 export interface AnIns { settings: Settings; cost: { configured: boolean } & CostData }
-// 구간마다 흐름 줄기에서 진하게 보일 단계
-const SPINE: Record<StageKey, FlowKey[]> = { in: ["web", "signup"], run: ["pass", "class"], content: ["class"], money: ["paid"] };
 const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}`;
 
-export default function AnalysisScreen({ stage }: { stage: StageKey }) {
-  const [raw, setRaw] = useState<AnRaw | null>(null);
-  const [ins, setIns] = useState<AnIns | null>(null);
-  const [web, setWeb] = useState<WebIn | null>(null);
-  const [err, setErr] = useState("");
-  useEffect(() => {
-    Promise.all([pfGet<AnRaw>("/api/ed/platform"), pfGet<AnIns>("/api/ed/platform/insights")])
-      .then(([r, i]) => { setRaw(r); setIns(i); }).catch((e) => setErr(e instanceof Error ? e.message : "불러오지 못했습니다"));
-    pfGet<WebView>("/api/ed/platform/web").then((w) => {
-      const f = w.configured ? w.projects.find((p) => p.name === "eduino-aiot-frontend") : undefined;
-      setWeb(f ? { v7: f.v7?.visitors ?? null, p7: f.p7?.visitors ?? null, refs: f.refs ?? [] } : null);
-    }).catch(() => setWeb(null));
-  }, []);
-  if (err) return <div className="ed-page pf in lin"><h1 className="ed-h1">인사이트 분석</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf in lin"><h1 className="ed-h1">인사이트 분석</h1><div className="ed-empty">불러오는 중</div></div>;
-  if (!raw.latest) return <div className="ed-page pf in lin"><h1 className="ed-h1">인사이트 분석</h1><div className="ed-empty">수집기 숫자가 아직 없어요</div></div>;
-  return <AnalysisView stage={stage} raw={raw} ins={ins} web={web} />;
-}
-
-export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: AnRaw; ins: AnIns; web: WebIn | null }) {
-  const router = useRouter();
+export function AnalysisView({ stage, raw, ins, web, onGo, proof }: { stage: StageKey; raw: AnRaw; ins: AnIns; web: WebIn | null; onGo: (k: StageKey) => void; proof?: ReactNode }) {
   const [sel, setSel] = useState<RunKey | null>(null);
   const [fKit, setFKit] = useState<number | null>(null);
   // 제품 · 지역 지도(옛 요약에서 옮김) — 고르면 서로 걸러지고, 올려 두면 미리 보인다
@@ -80,7 +52,6 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
       now, focusKit: hKit ?? fKit, focusRegion: hReg ?? fReg, overrides: regions });
   }, [raw, now, fKit, fReg, hKit, hReg, regions]);
   const R = A.run.model, S = (k: RunKey) => R.steps.find((s) => s.key === k)!;
-  const go = (k: StageKey) => router.push(`${V3_BASE}/an/${k}`);
 
   const worst = R.worst, wi = worst ? R.steps.findIndex((s) => s.key === worst) : -1;
   const wPrev = wi > 0 ? [...R.steps.slice(0, wi)].reverse().find((s) => s.n !== null) ?? null : null;
@@ -99,10 +70,8 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
   const chap = share(A.content.chDone, A.content.chSel, "개");
 
   return (
-    <div className="ed-page pf in lin an-page">
-      <div className="pf-head"><h1 className="ed-h1">흐름</h1><FlowNav on="an" /></div>
-      <FlowSpineLive active={SPINE[stage]} label="분석이 보는 흐름" />
-      <StageStrip current={stage} values={strip} onGo={go} />
+    <>
+      <StageStrip current={stage} values={strip} onGo={onGo} />
 
       {stage === "run" && <>
         <AnHead stage="run" verdict={worst && wPrev
@@ -190,6 +159,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
             <Split fmt={(v) => `${won(v)}원`} parts={[{ label: "고정", value: A.money.fixed, color: 1 }, { label: "변동", value: A.money.variable, color: 2 }]} />
             <h2 className="an-row-ttl an-gap">서버 전송량 <Pending>2차 수집</Pending></h2></section>
         </div>
+        {proof}
         <UnitPrice embedded />
       </>}
       {fixOpen && <RegionFix unknown={map.unknownList} regions={regions as Record<string, Region>} onClose={() => setFixOpen(false)} onErr={show} onSaved={(r) => setRegions(r)} />}
@@ -216,6 +186,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
           )}
         </div>
       </>}
-    </div>
+      {stage !== "money" && proof}
+    </>
   );
 }

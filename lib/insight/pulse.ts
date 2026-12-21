@@ -139,4 +139,4 @@ export function computePulse(x: CalcInput, C: Calc, cs: ContactStats | null) {
   ];
   return { goals, mission, todayContacts, streak, best, week, acts, lines, badges, day, dim, left, weekBoard: cs?.week ?? [] };
 }
-export type Pulse = ReturnType<typeof computePulse>;
+

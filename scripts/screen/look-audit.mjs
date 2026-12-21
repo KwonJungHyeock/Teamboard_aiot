@@ -1,6 +1,6 @@
 // 「뻔한 박스 · 글 많음 · 박스 색 띠」 검사 (§G 2026-12-16) — 화면을 실제로 열어 잰다. 로컬 DB 전용.
 //
-//   node scripts/screen/look-audit.mjs /v3/pulse /v3/platform        (BASE 기본 http://127.0.0.1:3000)
+//   node scripts/screen/look-audit.mjs /v3/flow /v3/platform        (BASE 기본 http://127.0.0.1:3000)
 //
 //   ① 색 띠   카드 · 패널 · 배너 · 행의 한 변에만 2px 이상 색 선(테두리 또는 inset 그림자)이 있다
 //   ② 상자 안 상자   바탕 · 둥근 모서리 · 그림자(또는 테두리)를 가진 상자 안에 또 그런 상자(120×48 이상)
@@ -19,7 +19,7 @@ const BASE = process.env.BASE ?? "http://127.0.0.1:3000";
 const S = process.env.AUTH_SECRET;
 if (!S) { console.error("AUTH_SECRET 필요"); process.exit(1); }
 const paths = process.argv.slice(2);
-if (!paths.length) { console.error("검사할 주소를 하나 이상 적는다 — 예: /v3/pulse"); process.exit(1); }
+if (!paths.length) { console.error("검사할 주소를 하나 이상 적는다 — 예: /v3/flow"); process.exit(1); }
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const lead = (await pool.query(`SELECT a.actor_id id, a.role, a.admin_grant FROM account a JOIN actor ac ON ac.id = a.actor_id
   WHERE ac.is_active AND (a.role IN ('admin','lead') OR a.admin_grant) ORDER BY a.actor_id LIMIT 1`)).rows[0];

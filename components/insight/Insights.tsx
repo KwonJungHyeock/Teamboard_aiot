@@ -13,7 +13,6 @@ import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/in
 import { api, Modal, Seg, useToast } from "@/components/common/ui";
 import { Glossary } from "./platform-help";
 import { pfGet } from "./pf-cache";
-import { FlowSpineLive } from "./flow-spine";
 
 interface Raw {
   latest: { takenAt: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -85,7 +84,6 @@ export default function Insights() {
           <button type="button" className="ed-btn sm pri" onClick={() => setSetOpen(true)}>설정</button>
         </div>}
       </div>
-      <FlowSpineLive active={["paid"]} label="비용 · 매출이 보는 흐름" />
       {!ins.cost.configured && <div className="pf-stale">Vercel 토큰이 아직 없어 Vercel 비용이 0으로 계산됩니다. teamboard-aiot 환경변수 VERCEL_ANALYTICS_TOKEN 을 넣어 주세요.</div>}
       {ins.cost.error && <div className="pf-stale">Vercel 비용을 새로 못 가져왔습니다: {ins.cost.error}</div>}
       <Seg<"sum" | "cost" | "rev" | "fc"> value={sec} onChange={setSec} options={[

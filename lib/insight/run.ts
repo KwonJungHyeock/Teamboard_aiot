@@ -23,11 +23,13 @@ const STEP_META: { key: RunKey; label: string; hint: string }[] = [
 ];
 
 const TEACHER = new Set(["teacher", "instructor", "public_org"]);
+/** 수업을 여는 쪽 계정 — 선생님 · 강사 · 기관, 또는 이미 클래스 · 수업이 있는 사람(흐름 줄기도 같은 범위) */
+export const opensClass = (u: PfUser) => TEACHER.has(u.accountType) || u.classes > 0 || u.sAll > 0;
 const t = (v: string | null | undefined) => (v ? Date.parse(v) : NaN);
 const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 export function runModel(x: { users: PfUser[]; passes: PfPass[]; classes: PfClass[]; internal: PfInternal; activity?: PfActivity[] | null; now: number }): RunModel {
-  const people = x.users.filter((u) => !u.deletedAt && !isInternal(u, x.internal) && (TEACHER.has(u.accountType) || u.classes > 0 || u.sAll > 0));
+  const people = x.users.filter((u) => !u.deletedAt && !isInternal(u, x.internal) && opensClass(u));
   const passBy = new Map<number, PfPass[]>(), classBy = new Map<number, PfClass[]>();
   for (const p of x.passes) passBy.set(p.userId, [...(passBy.get(p.userId) ?? []), p]);
   for (const c of x.classes) classBy.set(c.teacherId, [...(classBy.get(c.teacherId) ?? []), c]);

@@ -227,10 +227,9 @@ a.lw.link:hover { border-top-color: var(--ink2); text-decoration: none; }
 @media (max-width: 640px) { .ed-page.lin .in-kpi { padding: 4px 0; } }
 
 
-/* ── 흐름 줄기 (components/insight/flow-spine.tsx) — 비행 궤적. 머리 남색 띠 위에 그린다(띠 늘리기는 styles/skin.css 의 :has(.fs-sky)).
-   색은 노랑(궤적 · 넘어간 수 · 유료) · 흰 글씨 · 빨강(연락할 묶음)만. 띠가 남색이라 밝은 · 어두운 모드 모두 같은 색 ── */
+/* ── 흐름 줄기 (components/insight/flow-spine.tsx) — 비행 궤적, 흐름 화면 한 곳에만. 머리 남색 띠 위에 그린다(띠 늘리기는 styles/skin.css 의 :has(.fs-sky)).
+   색은 노랑(궤적 · 넘어간 수 · 유료) · 흰 글씨만. 띠가 남색이라 밝은 · 어두운 모드 모두 같은 색 ── */
 .fs { position: relative; margin: 4px 0 26px; padding: 0; min-width: 0; }
-.fs-wait { aspect-ratio: 1200 / 300; } .fs-wait.lk { aspect-ratio: 1200 / 380; }
 .fs + .kp-nums { margin-top: 0; }
 .fs-scroll { overflow-x: auto; scrollbar-width: none; }
 .fs-svg { display: block; width: 100%; min-width: 760px; height: auto; overflow: visible; }
@@ -257,25 +256,12 @@ a.lw.link:hover { border-top-color: var(--ink2); text-decoration: none; }
 .fs-gs { text-anchor: start; font-size: 12px; fill: rgba(220, 232, 242, .5); }
 .fs-rate { text-anchor: middle; font-size: 13px; font-weight: 700; fill: rgba(255, 199, 44, .5); }
 .fs-rate.on { fill: rgba(255, 199, 44, .9); }
-.fs-dl { fill: none; stroke: rgba(255, 255, 255, .2); stroke-width: 1; stroke-dasharray: 2 5; stroke-linecap: round; }
-.fs-drop.hot .fs-dl { stroke: rgba(255, 122, 102, .8); stroke-width: 1.6; }
-.fs-dp { fill: rgba(255, 255, 255, .3); } .fs-drop.hot .fs-dp { fill: #ff7a66; }
-.fs-dn { font-size: 13px; fill: rgba(220, 232, 242, .45); } .fs-dn.r, .fs-today.r { text-anchor: end; }
-.fs-dn .v { font-size: 16px; font-weight: 800; fill: rgba(220, 232, 242, .6); }
-.fs-drop.hot .fs-dn { fill: #ffb3a6; } .fs-drop.hot .fs-dn .v { fill: #ff8f7d; }
-.fs-drop:hover .fs-dn, .fs-drop:focus-visible .fs-dn { text-decoration: underline; }
-.fs-today { font-size: 12px; font-weight: 700; fill: #8fdcb0; }
-.fs-ring { fill: none; stroke: #ff7a66; stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
-  .fs:not(.still) .fs-ring { animation: fs-pulse 2.4s ease-out 3 backwards; }
   .fs.fly :is(.fs-st, .fs-rate) { animation: fs-in .45s cubic-bezier(.22, 1, .36, 1) backwards; }
-  .fs.fly .fs-drop { animation: fs-in .6s ease-out backwards; }
-  .fs.fly .fs-ring { animation-delay: 2s; }
 }
-@keyframes fs-pulse { from { transform: scale(.6); opacity: .55; } to { transform: scale(1.7); opacity: 0; } }
 @keyframes fs-in { from { opacity: 0; transform: translateY(6px); } }
 
-/* 숫자 탭 줄(핵심 지표 다섯 · 분석 네 구간) — 같은 모양. 분석은 네 칸 */
+/* 구간 탭 줄(흐름 화면 네 구간) — 숫자 탭과 같은 모양, 네 칸 */
 .kp-nums.an-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; }
 .kp-num .an-alert { color: var(--red); font-weight: 700; }
 @media (max-width: 860px) { .kp-nums.an-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

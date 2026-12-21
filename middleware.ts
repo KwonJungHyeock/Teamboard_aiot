@@ -40,7 +40,12 @@ export function middleware(request: NextRequest) {
   }
   // 없어진 v3 주소(옛 「새 업무」 · 「팀」) — 지금 화면으로
   const moved = V3_MOVED[pathname.replace(/\/+$/, "")];
-  if (moved) return NextResponse.redirect(new URL(moved, request.url));
+  if (moved) {
+    // 옮긴 곳에 제 쿼리가 없으면 원래 쿼리를 붙여 준다(옛 /v3/pulse?k=soon → /v3/flow?k=soon)
+    const to = new URL(moved, request.url);
+    if (!to.search && request.nextUrl.search) to.search = request.nextUrl.search;
+    return NextResponse.redirect(to);
+  }
   /*
    * ── 2026-10 옛 화면 철거 — 옛 주소는 **여기서** 새 화면으로 보낸다 ──────
    *

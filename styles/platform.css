@@ -380,6 +380,12 @@
 .kp-num + .kp-num.on::after { left: 18px; }
 .kp-num.warn b { color: var(--amber); }
 .kp-num:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+/* 근거 · 명단 고르기 (흐름 화면 구간 아래, components/insight/key-proof.tsx) — 이름 옆 숫자만 굵게, 상자 없이 */
+.kp-proof { margin-top: 30px; }
+.kp-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.kp-pick h2 { margin: 0; font-size: 15px; font-weight: 800; color: var(--ink); }
+.kp-pick .ed-seg button b { margin-left: 4px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kp-pick .ed-seg button b.warn { color: var(--amber); }
 .kp-why { display: grid; grid-template-columns: minmax(260px, 5fr) minmax(0, 7fr); gap: 36px; padding: 18px 0 8px; }
 .kp-how h2, .kp-chart h2, .kp-list h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: 15px; font-weight: 800; color: var(--ink); }
 .kp-how h2 small, .kp-chart h2 small, .kp-list h2 small { font-size: 12px; font-weight: 600; color: var(--faint); }

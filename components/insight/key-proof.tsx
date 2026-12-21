@@ -1,42 +1,30 @@
 "use client";
 
-// 핵심 지표 (/v3/pulse, 인사이트 첫 화면) — 매주 볼 숫자 다섯과 그 근거.
-//   2026-12-17 개편: 숫자는 계산한 것이라 근거가 함께 있어야 한다 — 숫자를 고르면 아래에
-//     계산식 · 출처 · 뺀 것 · 검산(명단 합 = 숫자) · 30일 추이 · 명단(앞 8건, 나머지는 「전체 데이터」에서 같은 조건으로)
-//   팀 미션 · 연락 목록은 「고객 응대」(components/insight/outreach.tsx), 제품 · 지역 지도는 「분석 › 콘텐츠」로 옮겼다.
-//   계산: lib/insight/calc.ts(compute) — 분석 · 비용 화면과 같은 식
-//   2026-12-17 v1: 정의는 lib/insight/metric-catalog.ts 한 곳. 첫 숫자는 북극성 v1(수업 연 선생님 + 주간 수업),
-//     14일 수업 자리를 대신한다(주소 ?k=s14 는 ns 로).
-import { useEffect, useMemo, useState } from "react";
+// 근거 · 명단 (흐름 화면 구간 아래) — 매주 볼 숫자 다섯을 그 구간 안에서 근거와 함께 본다.
+//   2026-12-17: 숫자는 계산한 것이라 근거가 함께 있어야 한다 — 고르면 계산식 · 출처 · 뺀 것 · 검산(명단 합 = 숫자) · 추이 · 명단(앞 8건).
+//   2026-12-21: 따로 있던 「핵심 지표」 화면을 흐름 화면에 합쳤다. 수업 구간 = 수업 연 선생님 · 7일 접속 · 시작 안 함,
+//     비용·매출 구간 = 2주 안 만료 · 1명당 비용. 정의는 lib/insight/metric-catalog.ts, 계산은 calc.ts · week-metrics.ts.
+import { useMemo } from "react";
 import Link from "next/link";
-import { compute, type CalcInput, type CostData, type Settings } from "@/lib/insight/calc";
-import { computePulse, type ContactStats } from "@/lib/insight/pulse";
 import { isInternal, pfLabel, type PfClass, type PfDay, type PfInternal, type PfKit, type PfPass, type PfUser } from "@/lib/insight/words";
 import { shortKit } from "@/lib/insight/map";
-import { useToast } from "@/components/common/ui";
-import { pfGet } from "./pf-cache";
-import { Glossary } from "./platform-help";
-import { RequestUpload } from "./request-upload";
-import { Chart, Num, SrcBadge, type Source } from "./charts";
-import { FlowSpine } from "./flow-spine";
-import { FlowNav } from "./flow-nav";
-import { flowModel, type FlowKey } from "@/lib/insight/flow";
-import type { WebView } from "@/lib/insight/vercel-web";
+import type { Calc, CostData, Settings } from "@/lib/insight/calc";
+import { Chart, SrcBadge, type Source } from "./charts";
 import { ALWAYS_OUT, METRIC, WEEK_RULE, type Metric } from "@/lib/insight/metric-catalog";
 import { weekCore } from "@/lib/insight/week-metrics";
 
-interface Raw {
+export interface KeyRaw {
   latest: { takenAt: string; source: string; totals?: Record<string, number>; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
   prev: { totals: Record<string, number> } | null;
   users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[]; activityOk?: boolean;
   prevScore: { c: Record<number, number>; u: Record<number, number> }; internal: PfInternal; me: { admin: boolean; canConsult: boolean };
 }
-interface Ins { settings: Settings; cost: { configured: boolean } & CostData; admin: boolean }
+export interface KeyIns { settings: Settings; cost: { configured: boolean } & CostData; admin: boolean }
 
-type Key = "ns" | "active7" | "soon" | "before" | "cost";
-const KEYS: Key[] = ["ns", "active7", "soon", "before", "cost"];
+export type Key = "ns" | "active7" | "soon" | "before" | "cost";
+export const KEYS: Key[] = ["ns", "active7", "soon", "before", "cost"];
 interface Ev {
-  key: Key; m: Metric; label: string; value: number; unit: string; fmt: (v: number) => string; sub: string; warn?: boolean; prev?: number; good?: "up" | "down";
+  key: Key; m: Metric; label: string; value: number; unit: string; fmt: (v: number) => string; sub: string; warn?: boolean;
   how: string; src: Source[]; out: string; check: { ok: boolean; text: string };
   trend?: { title: string; labels: string[]; values: number[]; kind: "line" | "bar"; note?: string; tip?: string };
   howTip?: string;
@@ -59,44 +47,10 @@ const dday = (iso: string | null, now: number) => {
   return d < 0 ? `${-d}일 지남` : d === 0 ? "오늘" : `D-${d}`;
 };
 const ALL = "/v3/platform";
-// 지표마다 흐름 줄기에서 진하게 보일 단계
-const SPINE: Record<Key, FlowKey[]> = { ns: ["class"], active7: ["signup", "pass", "class"], soon: ["paid"], before: ["pass"], cost: ["paid"] };
 
-export default function Pulse() {
-  const [raw, setRaw] = useState<Raw | null>(null);
-  const [ins, setIns] = useState<Ins | null>(null);
-  const [cs, setCs] = useState<ContactStats | null>(null);
-  const [web7, setWeb7] = useState<number | null>(null);
-  const [err, setErr] = useState("");
-  const [sel, setSel] = useState<Key>("ns");
-  const [toast, show] = useToast();
-  const load = async (fresh = true) => {
-    try {
-      const o = { fresh };
-      const [r, i, c] = await Promise.all([pfGet<Raw>("/api/ed/platform", o), pfGet<Ins>("/api/ed/platform/insights", o), pfGet<ContactStats>("/api/ed/platform/contact", o).catch(() => null)]);
-      setRaw(r); setIns(i); setCs(c); setErr("");
-    } catch (e) { setErr(e instanceof Error ? e.message : "불러오지 못했습니다"); }
-  };
-  useEffect(() => { void load(false); }, []);
-  useEffect(() => {
-    try { const k = new URLSearchParams(window.location.search).get("k"); if (k === "s14") setSel("ns"); else if (k && KEYS.includes(k as Key)) setSel(k as Key); } catch { /* 주소 없음 */ }
-    pfGet<WebView>("/api/ed/platform/web").then((w) => {
-      const f = w.configured ? w.projects.find((p) => p.name === "eduino-aiot-frontend") : undefined;
-      setWeb7(f?.v7 ? f.v7.visitors : null);
-    }).catch(() => setWeb7(null));
-  }, []);
-
-  const input = useMemo<CalcInput | null>(() => (raw?.latest && ins ? {
-    now: Date.parse(raw.latest.takenAt), users: raw.users, passes: raw.passes, classes: raw.classes, kits: raw.kits, daily: raw.dailyCustomer ?? raw.daily,
-    internal: raw.internal, prevUserScore: raw.prevScore.u, quality: raw.latest.extra.quality,
-    cost: ins.cost.configured ? ins.cost : null, web: [], settings: ins.settings,
-  } : null), [raw, ins]);
-  const C = useMemo(() => (input ? compute(input) : null), [input]);
-  const P = useMemo(() => (input && C ? computePulse(input, C, cs) : null), [input, C, cs]);
-  const flow = useMemo(() => (input && P ? flowModel(input, P.acts, cs, web7) : null), [input, P, cs, web7]);
-
+export function KeyProof({ raw, ins, C, keys, sel, onPick }: { raw: KeyRaw; ins: KeyIns; C: Calc; keys: Key[]; sel: Key | null; onPick: (k: Key | null) => void }) {
   const evs = useMemo<Ev[] | null>(() => {
-    if (!raw?.latest || !C) return null;
+    if (!raw.latest) return null;
     const allDaily = raw.dailyCustomer ?? raw.daily;
     // 북극성 v1 · 만료 · 시작 전 — 회의실 「지표」 한 줄과 같은 식(lib/insight/week-metrics.ts)
     const { now, people, soon, before, s7, s7n, wk, weeks, thisWk, wtd, lwtd, DOW } = weekCore({ takenAt: raw.latest.takenAt, users: raw.users, passes: raw.passes, daily: allDaily, internal: raw.internal });
@@ -108,7 +62,6 @@ export default function Pulse() {
     const daily = allDaily.slice(-30);
     const dl = daily.map((d) => `${d.d.slice(5, 7)}.${d.d.slice(8, 10)}`);
     const dailyNote = raw.activityOk ? undefined : "날짜별 숫자는 내부 계정 포함";
-    const T = raw.prev?.totals;
     // 검산 — 화면에서 다시 센 명단을 「서버가 수집 때 따로 센 숫자」 · 「날짜별 기록」과 견준다
     const L = raw.latest.totals ?? {};
     const vs = (mine: number, theirs: number | undefined, what: string, unit: string) => theirs === undefined
@@ -136,7 +89,6 @@ export default function Pulse() {
       },
       {
         key: "active7", m: M.active7, label: "최근 7일 접속", value: C.active7, unit: "명", fmt: n, sub: `회원 ${n(C.people)}명의 ${Math.round((C.active7 / Math.max(1, C.people)) * 100)}%`,
-        prev: T?.active7, good: "up",
         how: M.active7.how, src: M.active7.src, out,
         check: vs(a7.length, L.active7, "서버 집계", "명"),
         trend: { title: "하루 접속자", labels: dl, values: daily.map((d) => d.active), kind: "line", note: dailyNote },
@@ -145,7 +97,6 @@ export default function Pulse() {
       },
       {
         key: "soon", m: M.soon, label: "2주 안 만료", value: soon.length, unit: "건", fmt: n, sub: "연장 연락 대상", warn: soon.length > 0,
-        prev: T?.soon, good: "down",
         how: M.soon.how, src: M.soon.src, out,
         check: vs(soon.length, L.soon, "서버 집계", "건"),
         cols: ["회원", "키트", "만료"], rows: soon.map((x) => ({ k: x.p.id, uid: x.p.userId, cells: [who(byId.get(x.p.userId)), kitOf(x.p.kitId), <b key="d" className="warn">{dday(x.p.expiresAt, now)} · {md(x.p.expiresAt)}</b>] })),
@@ -153,7 +104,6 @@ export default function Pulse() {
       },
       {
         key: "before", m: M.before, label: "받고 시작 안 함", value: before.length, unit: "건", fmt: n, sub: "시작 안내 대상", warn: before.length > 0,
-        prev: T?.before, good: "down",
         how: M.before.how, src: M.before.src, out,
         check: vs(before.length, L.before, "서버 집계", "건"),
         cols: ["회원", "키트", "시작 기한"], rows: before.map((x) => ({ k: x.p.id, uid: x.p.userId, cells: [who(byId.get(x.p.userId)), kitOf(x.p.kitId), dday(x.p.activateBy, now)] })),
@@ -170,51 +120,24 @@ export default function Pulse() {
     ];
   }, [raw, C, ins]);
 
-  if (err) return <div className="ed-page pf kp lin"><h1 className="ed-h1">핵심 지표</h1><div className="ed-err">{err}</div></div>;
-  if (!raw || !ins) return <div className="ed-page pf kp lin"><h1 className="ed-h1">핵심 지표</h1><div className="ed-empty">불러오는 중</div></div>;
-  if (!raw.latest || !C || !evs) return (
-    <div className="ed-page pf kp lin"><h1 className="ed-h1">핵심 지표</h1>
-      <div className="pf-empty"><b>플랫폼 데이터가 아직 없습니다.</b><p>매일 새벽 4시 플랫폼 수집기가 보내면 나타납니다.</p></div></div>
-  );
-  const stale = Math.floor((Date.now() - Date.parse(raw.latest.takenAt)) / DAY);
-  const E = evs.find((e) => e.key === sel) ?? evs[0];
-  const pick = (k: Key) => {
-    setSel(k);
-    try { const u = new URL(window.location.href); u.searchParams.set("k", k); window.history.replaceState(null, "", u); } catch { /* 주소 없음 */ }
-  };
+  if (!raw.latest || !evs) return null;
+  const mine = evs.filter((e) => keys.includes(e.key));
+  const E = mine.find((e) => e.key === sel) ?? null;
 
   return (
-    <div className="ed-page pf kp lin">
-      <div className="pf-head">
-        <h1 className="ed-h1">흐름</h1>
-        <FlowNav on="pulse" />
-        <span className="pf-when">{kst(raw.latest.takenAt)} 기준 · {raw.latest.source === "collector" ? "수집기" : "올린 파일"}</span>
-        {stale >= 2 && <span className="pf-old" role="status" title="플랫폼 쪽 수집기가 돌고 있는지 확인하세요">{stale}일 지남</span>}
-        <span className="pf-sp" />
-        <Glossary />
-      </div>
-      {ins.admin && !(ins.settings.priceRows ?? []).length && (
-        <RequestUpload big kits={raw.kits} internal={raw.internal} onDone={(t) => { show(t); void load(); }} />
-      )}
-
-      {flow && <FlowSpine model={flow} active={SPINE[E.key]} leaks />}
-
-      <div className="kp-nums" role="tablist" aria-label="핵심 지표 다섯">
-        {evs.map((e) => {
-          const d = e.prev !== undefined ? e.value - e.prev : 0;
-          const good = d > 0 ? e.good === "up" : e.good === "down";
-          return (
-            <button key={e.key} type="button" role="tab" aria-selected={e.key === E.key} className={`kp-num${e.key === E.key ? " on" : ""}${e.warn ? " warn" : ""}`}
-                    onClick={() => pick(e.key)} title={`${e.how} — 누르면 근거`}>
-              <b className="tn"><Num v={e.fmt(e.value)} /><small>{e.unit}</small>
-                {e.prev !== undefined && d !== 0 && <em className={`pf-d ${good ? "good" : "bad"}`} title="지난 수집과 견줌">{d > 0 ? "▲" : "▼"} {n(Math.abs(d))}</em>}</b>
-              <span>{e.label}</span>
-              <small>{e.sub}</small>
+    <div className="kp-proof">
+      <div className="kp-pick">
+        <h2>근거 · 명단</h2>
+        <div className="ed-seg" role="tablist" aria-label="근거를 볼 숫자">
+          {mine.map((e) => (
+            <button key={e.key} type="button" role="tab" aria-selected={e.key === E?.key} className={e.key === E?.key ? "on" : ""}
+                    onClick={() => onPick(e.key === E?.key ? null : e.key)} title={`${e.sub} — ${e.how}`}>
+              {e.label} <b className={e.warn ? "warn" : ""}>{e.fmt(e.value)}{e.unit}</b>
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
-
+      {E && <>
       <section className="kp-why" role="tabpanel" aria-label={`${E.label} 근거`}>
         <div className="kp-how">
           <h2>{E.label} <small>근거</small></h2>
@@ -247,8 +170,7 @@ export default function Pulse() {
           ))}
         </div>
       </section>
-
-      {toast}
+      </>}
     </div>
   );
 }
