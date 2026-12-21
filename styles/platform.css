@@ -503,3 +503,31 @@
 .ht-go { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
 .ht-go:hover { text-decoration: underline; }
 @media (max-width: 640px) { .ht-keys { grid-template-columns: 1fr; gap: 8px; } }
+/* 「보는 법」 같이 보면: 숫자 둘(작은 선 + 이름) + 숫자 둘 → 뜻. 줄 사이는 얇은 선만, 상자 없음 */
+.ht-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ht-mix-h, .ht-mix ol > li { display: grid; grid-template-columns: minmax(0, 1.1fr) 18px minmax(0, 1.1fr) 22px minmax(0, 1.5fr); align-items: center; gap: 6px; }
+.ht-mix-h { padding: 4px 0 8px; font-size: 11.5px; font-weight: 700; color: var(--faint); border-bottom: 2px solid var(--ink); }
+.ht-mix ol { margin: 0; padding: 0; list-style: none; }
+.ht-mix ol > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ht-sig { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-width: 0; }
+.ht-sig svg { grid-row: span 2; width: 34px; height: 18px; overflow: visible; }
+.ht-sig path { fill: none; stroke: var(--sub); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ht-sig.warn path { stroke: var(--red); }
+.ht-sig b { font-size: 13px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht-sig small { font-size: 11.5px; color: var(--faint); }
+.ht-sig.warn small { color: var(--red); font-weight: 700; }
+.ht-plus, .ht-then { font-style: normal; text-align: center; font-weight: 800; color: var(--faint); }
+.ht-then { color: #c98f00; }
+.ht-say2 { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ht-say2 b { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.ht-say2 small, .ht-say2 a { font-size: 12px; color: var(--faint); text-decoration: none; }
+.ht-say2 a { color: var(--accent); font-weight: 700; }
+.ht-say2 a:hover { text-decoration: underline; }
+.ht-rules { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--faint); }
+.ht-rules b { color: var(--ink); font-weight: 800; }
+@media (max-width: 640px) {
+  .ht-mix-h { display: none; }
+  .ht-mix ol > li { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); row-gap: 8px; }
+  .ht-then { display: none; }
+  .ht-say2 { grid-column: 1 / -1; }
+}

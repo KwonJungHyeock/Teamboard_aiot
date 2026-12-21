@@ -61,7 +61,7 @@ export function KitChart({ kits, focus, onFocus, onHover, max = 6 }: {
                   <span className="kc-num"><b>{k.s7}</b> / {k.s30}회</span>
                 </span>
                 <span className="kc-idx">
-                  <b>{k.s30 ? `${k.index}%` : "–"}</b>
+                  <b>{k.s30 ? `${k.index}%` : "없음"}</b>
                   <span className="kc-gauge"><span style={{ width: `${gauge}%` }} /><i /></span>
                 </span>
               </button>

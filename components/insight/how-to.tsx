@@ -4,7 +4,7 @@
 //   글 대신 그림: 위는 한 주에 어떤 순서로 보나(남색 지도), 아래는 고른 탭의 작은 화면 도식과 번호 셋.
 import { useState } from "react";
 import Link from "next/link";
-import { Modal } from "@/components/common/ui";
+import { Modal, Seg } from "@/components/common/ui";
 
 export type HowTab = "now" | "flow" | "consult" | "platform";
 type Key = [string, string];
@@ -22,26 +22,87 @@ const TABS: { k: HowTab; x: number; name: string; when: string; q: string; keys:
 export function HowTo({ on }: { on: HowTab }) {
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<HowTab>(on);
+  const [face, setFace] = useState<"tab" | "mix">("tab");
   const T = TABS.find((t) => t.k === sel)!;
+  const close = () => setOpen(false);
   return (
     <>
-      <button type="button" className="ed-btn sm pu-help" onClick={() => { setSel(on); setOpen(true); }} aria-label="인사이트 보는 법">보는 법</button>
+      <button type="button" className="ed-btn sm pu-help" onClick={() => { setSel(on); setFace("tab"); setOpen(true); }} aria-label="인사이트 보는 법">보는 법</button>
       {open && (
-        <Modal onClose={() => setOpen(false)} label="인사이트 보는 법" width={700}>
+        <Modal onClose={close} label="인사이트 보는 법" width={700}>
           <div className="pf-key ht">
-            <h2>인사이트 보는 법</h2>
-            <Week sel={sel} onPick={setSel} />
-            <div className="ht-tab">
-              <Screen k={sel} />
-              <ol className="ht-keys">
-                {T.keys.map(([b, s], i) => <li key={b}><i>{i + 1}</i><b>{b}</b><small>{s}</small></li>)}
-              </ol>
-              {T.k !== on && <Link href={`/v3/${T.k}`} className="ht-go" onClick={() => setOpen(false)}>{T.name} 열기 →</Link>}
+            <div className="ht-top">
+              <h2>인사이트 보는 법</h2>
+              <Seg value={face} onChange={setFace} options={[{ v: "tab", label: "탭마다" }, { v: "mix", label: "같이 보면" }]} />
             </div>
+            {face === "tab" ? <>
+              <Week sel={sel} onPick={setSel} />
+              <div className="ht-tab">
+                <Screen k={sel} />
+                <ol className="ht-keys">
+                  {T.keys.map(([b, s], i) => <li key={b}><i>{i + 1}</i><b>{b}</b><small>{s}</small></li>)}
+                </ol>
+                {T.k !== on && <Link href={`/v3/${T.k}`} className="ht-go" onClick={close}>{T.name} 열기 →</Link>}
+              </div>
+            </> : <Mix on={on} onGo={close} />}
           </div>
         </Modal>
       )}
     </>
+  );
+}
+
+/* ── 같이 보면: 숫자 두 개를 겹쳐 읽는 법. 우리 플랫폼에 필요한 것만 다섯 줄.
+   레드팀 검토(2026-12-21)로 뺀 것: 가입↑+첫 수업↓(누적 비율이라 가입이 늘면 저절로 내려감),
+   수업↑+선생님 그대로(반 여럿인 선생님은 정상), 후보↑+매출 그대로(기간이 다르고 학교는 예산 뒤 구매),
+   비용↑+수업↓(1회당 비용 정의상 당연) ── */
+type Mv = "up" | "down" | "flat" | "has";
+type Sig = { name: string; mv: Mv; warn?: boolean };
+const MIX: { a: Sig; b: Sig; say: string; act: string; go: HowTab; href: string }[] = [
+  { a: { name: "가입 → 이용권", mv: "down" }, b: { name: "받고 시작 안 함", mv: "up", warn: true },
+    say: "받고도 「사용」을 안 누름", act: "무료권 시작 안 함 연락", go: "consult", href: "/v3/consult" },
+  { a: { name: "최근 7일 접속", mv: "flat" }, b: { name: "수업 연 선생님", mv: "down", warn: true },
+    say: "들르기만 하고 수업은 안 엶", act: "회원 표 7일 접속", go: "platform", href: "/v3/platform" },
+  { a: { name: "예산 시즌 학교", mv: "has" }, b: { name: "30일 수업", mv: "has" },
+    say: "쓰는 학교, 내년 예산 기회", act: "사용 요약 붙여 견적 안내", go: "consult", href: "/v3/consult" },
+  { a: { name: "14일 안 연장 금액", mv: "up" }, b: { name: "그중 한 달째 미접속", mv: "has", warn: true },
+    say: "연장보다 이탈이 먼저", act: "만료 임박 행의 마지막 접속", go: "consult", href: "/v3/consult" },
+  { a: { name: "수업 1회당 비용", mv: "up", warn: true }, b: { name: "주간 수업", mv: "flat" },
+    say: "비용 자체가 늘었음", act: "비용 구조", go: "flow", href: "/v3/flow?s=money" },
+];
+const RULES: [string, string][] = [
+  ["30명 미만", "명으로, 100명 미만은 명과 % 같이"],
+  ["기간이 다른 숫자", "겹쳐 읽지 않기"],
+  ["방학 · 시험 주간", "수업이 줄어도 보통, 11~1월은 예산 시즌"],
+];
+const NAME: Record<HowTab, string> = { now: "현황", flow: "흐름", consult: "고객", platform: "원본" };
+const PATH: Record<Mv, string> = { up: "M2 13 L11 10 L19 7 L28 2", down: "M2 2 L11 6 L19 9 L28 13", flat: "M2 8 L11 7 L19 8 L28 7", has: "M4 8 L11 13 L26 2" };
+const SAY: Record<Mv, string> = { up: "늘고", down: "줄고", flat: "그대로", has: "있음" };
+
+function Spark({ s }: { s: Sig }) {
+  return (
+    <span className={`ht-sig${s.warn ? " warn" : ""}`}>
+      <svg viewBox="0 0 30 15" aria-hidden><path d={PATH[s.mv]} /></svg>
+      <b>{s.name}</b><small>{SAY[s.mv]}</small>
+    </span>
+  );
+}
+
+function Mix({ on, onGo }: { on: HowTab; onGo: () => void }) {
+  return (
+    <div className="ht-mix">
+      <div className="ht-mix-h" aria-hidden><span>이 숫자가</span><span /><span>이 숫자와 함께</span><span /><span>이렇게 읽는다</span></div>
+      <ol>
+        {MIX.map((m) => (
+          <li key={m.say}>
+            <Spark s={m.a} /><i className="ht-plus" aria-hidden>+</i><Spark s={m.b} /><i className="ht-then" aria-hidden>=</i>
+            <span className="ht-say2"><b>{m.say}</b>
+              {m.go === on ? <small>{m.act}</small> : <Link href={m.href} onClick={onGo}>{m.act} · {NAME[m.go]} →</Link>}</span>
+          </li>
+        ))}
+      </ol>
+      <ul className="ht-rules">{RULES.map(([b, s]) => <li key={b}><b>{b}</b> {s}</li>)}</ul>
+    </div>
   );
 }
 

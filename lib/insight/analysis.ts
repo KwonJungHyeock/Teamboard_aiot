@@ -25,7 +25,7 @@ export function delta(now: number, prev: number, unit = "", better: "up" | "down
 /** 잡음 규칙(lib/insight/metric-catalog.ts) — 분모 30 미만이면 비율 대신 건수, 30~100 이면 비율과 건수를 같이 */
 export const SMALL_N = 30;
 export function share(a: number | null, b: number | null, who = "명"): { value: string; unit: string; base: string; small: boolean } {
-  if (a === null || !b) return { value: "–", unit: "", base: "", small: true };
+  if (a === null || !b) return { value: "없음", unit: "", base: "", small: true };
   if (b < SMALL_N) return { value: String(a), unit: `/ ${b}${who}`, base: `${SMALL_N}${who} 미만이라 건수로`, small: true };
   return { value: String(Math.round((a / b) * 100)), unit: "%", base: `${b}${who} 중 ${a}${who}`, small: false };
 }

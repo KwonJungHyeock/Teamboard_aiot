@@ -50,7 +50,7 @@ export function UsageSheet({ user, classes, passes, kits, onClose, onCopied }: {
           <div><dt>수업</dt><dd className="tn">{d.lessons}<small>회</small></dd></div>
           <div><dt>참여 반</dt><dd className="tn">{d.rooms}<small>개</small></dd></div>
           <div><dt>쓴 키트</dt><dd className="tn">{d.kitsUsed}<small>종</small></dd></div>
-          <div title={d.sel ? `고른 챕터 ${d.sel}개 중 ${d.done}개 끝냄` : "고른 챕터 없음"}><dt>챕터 끝냄</dt><dd className="tn">{d.rate === null ? "–" : d.rate}<small>{d.rate === null ? "" : "%"}</small></dd></div>
+          <div title={d.sel ? `고른 챕터 ${d.sel}개 중 ${d.done}개 끝냄` : "고른 챕터 없음"}><dt>챕터 끝냄</dt><dd className="tn">{d.rate === null ? "없음" : d.rate}<small>{d.rate === null ? "" : "%"}</small></dd></div>
         </dl>
         {d.cl.length > 0 ? (
           <table className="us-rooms">

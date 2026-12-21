@@ -63,7 +63,7 @@ export function AnalysisView({ stage, raw, ins, web, onGo, proof }: { stage: Sta
     in: { value: String(A.in.signups7), unit: "명", what: "7일 가입", delta: delta(A.in.signups7, A.in.signupsPrev) },
     run: { value: String(A.run.week), unit: "명", what: "이번 주 수업", delta: delta(A.run.week, A.run.weekPrev), alert: worst ? "끊김" : undefined },
     content: A.content.chSel < 30 ? { value: String(A.content.chDone), unit: `/${A.content.chSel}`, what: "챕터 완료" } : { value: String(A.content.pc), unit: "%", what: "챕터 완료" },
-    money: { value: A.money.perNow ? won(A.money.perNow) : "–", unit: "원", what: "수업 1회당", delta: A.money.perNow && A.money.perPrev ? delta(A.money.perNow, A.money.perPrev, "원", "down") : undefined },
+    money: { value: A.money.perNow ? won(A.money.perNow) : "없음", unit: A.money.perNow ? "원" : "", what: "수업 1회당", delta: A.money.perNow && A.money.perPrev ? delta(A.money.perNow, A.money.perPrev, "원", "down") : undefined },
   };
   const cd = A.in.conv !== null && A.in.convPrev !== null ? A.in.conv - A.in.convPrev : 0;
   // 가입 수가 ±1 이거나 1%p 안쪽이면 색 없이(잡음 규칙)
@@ -144,7 +144,7 @@ export function AnalysisView({ stage, raw, ins, web, onGo, proof }: { stage: Sta
           act: <span className="an-links"><Link href={`${V3_BASE}/insights`} className="ed-btn sm">비용 자세히</Link><a href="#price" className="ed-btn sm">가격 분석</a></span>,
         }} />
         <MetricCards items={[
-          { label: "수업 1회당 비용", value: A.money.perNow ? won(A.money.perNow) : "–", unit: "원", base: `이번 주 ${A.money.sessWeeks[7]}회`, delta: strip.money.delta, hero: true, how: "한 달 운영비 ÷ 30 × 7 ÷ 이번 주 수업 수", src: ["Vercel", "직접 입력", "AWS DB"] },
+          { label: "수업 1회당 비용", value: A.money.perNow ? won(A.money.perNow) : "없음", unit: A.money.perNow ? "원" : "", base: `이번 주 ${A.money.sessWeeks[7]}회`, delta: strip.money.delta, hero: true, how: "한 달 운영비 ÷ 30 × 7 ÷ 이번 주 수업 수", src: ["Vercel", "직접 입력", "AWS DB"] },
           { label: "한 달 운영비", value: won(A.money.month), unit: "원", how: "Vercel 지난달 청구(없으면 이번 달 추정) + 설정에 넣은 AWS · 고정비", src: ["Vercel", "직접 입력"] },
           { label: "최근 30일 매출", value: won(A.money.r30), unit: "원", base: `판매 ${A.money.sales30}건`, how: "최근 30일 판매 이용권 × 가격표 − 수수료", src: ["AWS DB", "직접 입력"], delta: A.money.ratio !== null ? { text: `원가율 ${Math.round(A.money.ratio * 100)}%`, tone: A.money.ratio > 1 ? "bad" : "good" } : undefined },
           { label: "학생 1시간당 비용", value: "", pending: "2차 수집" },
