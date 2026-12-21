@@ -3,7 +3,7 @@
 // 1회에 한해 드롭 후 재생성 (SPEC 5.1: 실데이터 없는 지금이 마이그레이션 최저 비용 — D-017).
 //
 // **로컬 전용. 원격 DB 에서 실행 금지** (지시 32) — 아래 requireLocalDb 가 강제한다.
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,12 @@ if (!DATABASE_URL) {
   process.exit(1);
 }
 
-const DEFAULT_PASSWORD = process.env.SEED_DEFAULT_PASSWORD || "teamboard123!";
+// 비밀번호 · 실제 이메일 · Notion id 는 저장소(공개)에 두지 않는다(2026-12-21 레드팀).
+//   비밀번호: SEED_DEFAULT_PASSWORD 가 없으면 매번 무작위로 만들어 끝에 한 번 찍는다.
+//   실제 이메일 · Notion id: scripts/seed-team.local.json(커밋 안 함, .gitignore) 에 이름별로 — 없으면 자리값 손잡이를 쓰고,
+//   이미 있는 계정의 이메일 · Notion id 는 건드리지 않는다(자리값으로 덮지 않게).
+const DEFAULT_PASSWORD = process.env.SEED_DEFAULT_PASSWORD || randomBytes(9).toString("base64url");
+const LOCAL = (() => { try { return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "seed-team.local.json"), "utf8")); } catch { return {}; } })();
 
 /*
  * ── 063 §B-1 — 시드가 **서 있는 결정**을 담는다 ──────────────────
@@ -43,39 +48,39 @@ const DEFAULT_PASSWORD = process.env.SEED_DEFAULT_PASSWORD || "teamboard123!";
  */
 const TEAM = [
   {
-    email: "kwonjunghyeock@robodyne.co.kr",
+    email: "staff-kwon",
     name: "권정혁",
     shortName: "정혁",
     role: "admin",
     adminGrant: true,
-    notionUserId: "3ba23515-d244-458a-a0f7-a92cfadf950a",
+    notionUserId: null,
     assistantName: "정혁의 에이전트",
     workAreas: ["R&D"],
     actorAreas: ["R&D", "플랫폼"], // 담당자 기본 영역 (첫 항목이 폼 기본값)
   },
   {
-    email: "meotto@robodyne.co.kr",
+    email: "staff-park-jh",
     name: "박주희",
     shortName: "주희",
     role: "member",
     adminGrant: false,
-    notionUserId: "260d872b-594c-81e4-9f78-000299e7e74b",
+    notionUserId: null,
     assistantName: "주희의 에이전트",
     workAreas: ["연구소"],
     actorAreas: ["플랫폼", "연구소"],
   },
   {
-    email: "sycho09@robodyne.co.kr",
+    email: "staff-cho",
     name: "조서연",
     shortName: "서연",
     role: "member",
     adminGrant: false,
-    notionUserId: "5453c24d-940e-4cdf-9f89-1adfe5cc18ab",
+    notionUserId: null,
     assistantName: "서연의 에이전트",
     workAreas: ["디자인"],
     actorAreas: ["디자인", "플랫폼"],
   },
-  // 기획자용 관리자 계정 (자동 로그인 링크로 접속). 비밀번호는 나중에 교체 예정.
+  // 기획자용 관리자 계정 (자동 로그인 링크로 접속). 비밀번호는 다른 계정과 같이 SEED_DEFAULT_PASSWORD.
   {
     email: "robodynesystems",
     name: "ROBODYNE 관리자",
@@ -83,7 +88,6 @@ const TEAM = [
     role: "lead",
     adminGrant: false,
     notionUserId: null,
-    password: "robodyne",
     assistantName: "관리자의 에이전트",
     workAreas: ["R&D"],
     actorAreas: ["플랫폼", "R&D"],
@@ -171,8 +175,10 @@ for (const member of TEAM) {
     await pool.query(
       // 063 §B-1 — `admin_grant` 를 같이 쓴다. 안 쓰면 시드를 다시 돌릴 때마다
       // 0035 가 켠 권한이 남아 있는지 아무도 보증하지 못한다.
-      "UPDATE account SET email = $1, role = $2, notion_user_id = $3, admin_grant = $5 WHERE actor_id = $4",
-      [member.email, member.role, member.notionUserId, humanId, member.adminGrant === true]
+      // 이메일 · Notion id 는 seed-team.local.json 에 있을 때만 바꾼다(자리값으로 실제 값을 덮지 않게).
+      `UPDATE account SET role = $1, admin_grant = $3,
+              email = COALESCE($4, email), notion_user_id = COALESCE($5, notion_user_id) WHERE actor_id = $2`,
+      [member.role, humanId, member.adminGrant === true, LOCAL[member.name]?.email ?? null, LOCAL[member.name]?.notionUserId ?? null]
     );
   } else {
     const inserted = await pool.query(
@@ -183,8 +189,8 @@ for (const member of TEAM) {
     await pool.query(
       `INSERT INTO account (actor_id, email, password_hash, role, notion_user_id, admin_grant)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [humanId, member.email, hashPassword(member.password ?? DEFAULT_PASSWORD), member.role,
-       member.notionUserId, member.adminGrant === true]
+      [humanId, LOCAL[member.name]?.email ?? member.email, hashPassword(DEFAULT_PASSWORD), member.role,
+       LOCAL[member.name]?.notionUserId ?? member.notionUserId, member.adminGrant === true]
     );
   }
 
@@ -216,7 +222,7 @@ for (const member of TEAM) {
       [humanId, member.actorAreas[i], i]
     );
   }
-  console.log(`시드: ${member.name} (${member.email}) / 역할=${member.role}` +
+  console.log(`시드: ${member.name} / 역할=${member.role}` +
     `${member.adminGrant ? " +관리자권한" : ""} / 에이전트 actor#${agentId}`);
 }
 
@@ -262,5 +268,5 @@ await pool.query(
 );
 console.log("config 시드: notion_scope, signal_thresholds, signal_decided_stale_days");
 
-console.log(`완료. 초기 비밀번호: ${DEFAULT_PASSWORD}`);
+console.log(process.env.SEED_DEFAULT_PASSWORD ? "완료. 새 계정 초기 비밀번호 = SEED_DEFAULT_PASSWORD" : `완료. 새 계정 초기 비밀번호(이번에 만든 무작위 값): ${DEFAULT_PASSWORD}`);
 await pool.end();

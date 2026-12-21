@@ -64,7 +64,7 @@ npm run dev                  # 개발 서버
 | `ANTHROPIC_MODEL` | (선택) 모델 오버라이드 |
 | `NOTION_TOKEN` | "팀 업무 타임라인" DB에 연결된 Notion 통합 토큰 (승인 기록용) |
 | `NOTION_TIMELINE_DS_ID` | 타임라인 data_source_id (기본값 내장) |
-| `SEED_DEFAULT_PASSWORD` | 시드 시 팀원 초기 비밀번호 (기본 `teamboard123!`) |
+| `SEED_DEFAULT_PASSWORD` | 시드 시 새 계정 초기 비밀번호 (없으면 무작위로 만들어 한 번 찍는다). 직원 실제 이메일 · Notion id 는 `scripts/seed-team.local.json`(커밋 안 함)에 `{"이름": {"email": "…", "notionUserId": "…"}}` |
 
 ## 도메인 요약
 

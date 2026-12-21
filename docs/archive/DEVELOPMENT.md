@@ -124,8 +124,8 @@ GET/PUT /api/settings/notion-scope 연동 범위 (PUT은 팀장 전용)
 
 메일플러그 SSO/OAuth 방식이 미확정(PRD 16장 열린 질문)이라 1차는
 **업무메일 + 비밀번호** 방식으로 구현. 확정되면 `lib/auth.ts`의 `authenticate()`
-함수만 교체하면 전환 가능. 초기 비밀번호는 시드 시 지정(기본 `teamboard123!`),
-시드 이메일은 `scripts/init-db.mjs`의 `TEAM` 배열에서 수정.
+함수만 교체하면 전환 가능. 초기 비밀번호는 시드 시 `SEED_DEFAULT_PASSWORD`(없으면 무작위),
+실제 이메일은 커밋하지 않는 `scripts/seed-team.local.json` 에 둔다.
 
 ## 10. 배포 이력 · 트러블슈팅 기록
 

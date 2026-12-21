@@ -55,3 +55,6 @@ backups/
 .v3b-out/
 .ap-out/
 .migrate-build/
+
+# 시드 실제 값(직원 이메일 · Notion id) — 저장소에 올리지 않는다
+scripts/seed-team.local.json
