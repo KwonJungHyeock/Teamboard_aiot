@@ -14,8 +14,9 @@ export interface FlowNode { key: FlowKey; label: string; value: number; unit: st
 export interface FlowEdge { from: FlowKey; to: FlowKey; rate: number; window: string; kind: "flow" | "leak" | "care" }
 export interface FlowModel { nodes: FlowNode[]; edges: FlowEdge[]; today: number }
 
-const RISK_LABEL: Record<ActKind, string> = { new: "새로 가입", unstarted: "시작 안 함", expiring: "만료 임박", idle_paid: "유료 미접속" };
-const RISK_PARENT: Record<ActKind, FlowKey> = { new: "signup", unstarted: "pass", expiring: "paid", idle_paid: "paid" };
+// 예산 시즌(budget)은 철 묶음이라 흐름 줄기에는 안 그린다 — 연락할 회원 목록에만
+const RISK_LABEL: Record<ActKind, string> = { new: "새로 가입", unstarted: "시작 안 함", expiring: "만료 임박", budget: "예산 시즌", idle_paid: "유료 미접속" };
+const RISK_PARENT: Record<ActKind, FlowKey> = { new: "signup", unstarted: "pass", expiring: "paid", budget: "paid", idle_paid: "paid" };
 
 export function flowModel(x: CalcInput, acts: Act[], cs: ContactStats | null, web7: number | null): FlowModel {
   const now = x.now;

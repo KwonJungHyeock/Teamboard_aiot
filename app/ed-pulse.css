@@ -41,3 +41,40 @@
 @media (max-width: 480px) { .pu-week { justify-content: center; } }
 /* 응대 시간 고르기 — 결과 버튼 앞 작은 칸 */
 .ed-input.min-pick { width: auto; min-width: 74px; flex: 0 0 auto; padding: 4px 8px; font-size: 12.5px; height: auto; }
+
+/* 사용 요약 한 장 (usage-sheet.tsx) — 학교에 보내는 종이. 숫자는 상자 없이, 반 표는 가로 선만 */
+.pu-act .mail .us-open { margin-left: 6px; }
+.us-sheet { display: flex; flex-direction: column; gap: 22px; padding: 30px 32px 24px; color: var(--ink); }
+.us-sheet header { display: flex; flex-direction: column; gap: 6px; }
+.us-brand { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--faint); }
+.us-sheet h2 { margin: 0; font-size: 30px; font-weight: 850; letter-spacing: -.04em; line-height: 1.1; }
+.us-when { font-size: 13px; color: var(--sub); }
+.us-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 18px 0 0; border-top: 1px solid var(--line); }
+.us-nums div { min-width: 0; }
+.us-nums dt { font-size: 12px; font-weight: 600; color: var(--sub); }
+.us-nums dd { margin: 4px 0 0; font-size: 38px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.us-nums dd small { margin-left: 2px; font-size: 14px; font-weight: 700; color: var(--sub); letter-spacing: 0; }
+.us-nums div:first-child dd { color: var(--accent); }
+.us-rooms { width: 100%; border-collapse: collapse; font-size: 13px; }
+.us-rooms th { padding: 0 0 8px; font-size: 11.5px; font-weight: 600; color: var(--faint); text-align: left; }
+.us-rooms td { padding: 9px 0; border-top: 1px solid var(--line); }
+.us-rooms :is(th, td) { padding-right: 16px; vertical-align: top; }
+.us-rooms :is(th, td):nth-last-child(2) { width: 48px; text-align: right; }
+.us-rooms :is(th, td):last-child { width: 132px; padding-right: 0; }
+.us-rooms td:last-child { white-space: nowrap; color: var(--sub); }
+.us-rooms td:last-child b { color: var(--ink); }
+.us-rooms td:nth-child(2):not(:nth-last-child(2)) { color: var(--sub); }
+.us-rooms td:last-child > i { display: inline-block; width: 64px; height: 4px; margin-left: 10px; vertical-align: 2px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.us-rooms td:last-child > i > i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.us-none { margin: 0; font-size: 13px; color: var(--sub); }
+.us-sheet footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--faint); }
+.us-sheet footer b { color: var(--ink); }
+.us-act { display: flex; justify-content: flex-end; gap: 8px; }
+@media print {
+  @page { margin: 16mm; }
+  body:has(.us-sheet) > :not(.ed-modal) { display: none !important; }
+  body:has(.us-sheet) { background: #fff !important; }
+  body:has(.us-sheet) .ed-modal { position: static !important; transform: none !important; width: auto !important; max-height: none !important; box-shadow: none !important; background: #fff !important; }
+  .us-sheet { --ink: #121725; --sub: #586174; --faint: #8b93a3; --line: #e3e6ec; --accent: #1d5d8c; padding: 0; }
+  .us-act { display: none; }
+}

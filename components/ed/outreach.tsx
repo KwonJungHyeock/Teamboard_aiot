@@ -14,6 +14,7 @@ import { flowModel } from "@/lib/platform-flow";
 import type { WebView } from "@/lib/vercel-web";
 import { Num } from "./charts";
 import { OpsStrip } from "./ops-strip";
+import { UsageSheet } from "./usage-sheet";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -35,6 +36,7 @@ export function Outreach() {
   const [party, setParty] = useState(0);
   const [toast, show] = useToast();
   const [web7, setWeb7] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<number | null>(null); // 사용 요약을 연 회원
   const load = useCallback(async (fresh = true) => {
     try {
       const o = { fresh };
@@ -144,7 +146,8 @@ export function Outreach() {
             (Object.keys(ACT_LABEL) as ActKind[]).filter((k) => P.acts.some((a) => a.kind === k)).map((k) => (
               <div key={k} id={`act-${k}`} className="pu-group">
                 <h3 title={`${ACT_LABEL[k].why} · ${ACT_LABEL[k].say}`}>{ACT_LABEL[k].title} <small>{P.acts.filter((a) => a.kind === k).length}명</small></h3>
-                {P.acts.filter((a) => a.kind === k).map((a) => <ActRow key={`${a.kind}${a.pid}`} a={a} canAct={canAct} before={P.todayContacts} onDone={onLogged} onErr={show} />)}
+                {P.acts.filter((a) => a.kind === k).map((a) => <ActRow key={`${a.kind}${a.pid}`} a={a} canAct={canAct} before={P.todayContacts} onDone={onLogged} onErr={show}
+                         lessons={raw.users.find((u) => u.id === a.pid)?.sAll ?? 0} onSheet={() => setSheet(a.pid)} />)}
               </div>
             ))
           )}
@@ -167,13 +170,14 @@ export function Outreach() {
         </section>
       </div>
       {party > 0 && <Confetti key={party} />}
+      {sheet !== null && (() => { const u = raw.users.find((x) => x.id === sheet); return u ? <UsageSheet user={u} classes={raw.classes} passes={raw.passes} kits={raw.kits} onClose={() => setSheet(null)} onCopied={show} /> : null; })()}
       {goalOpen && <GoalModal settings={ins.settings} onClose={() => setGoalOpen(false)} onSaved={(s) => { setIns({ ...ins, settings: s }); show("목표를 저장했습니다"); }} />}
       {toast}
     </div>
   );
 }
 
-function ActRow({ a, canAct, before, onDone, onErr }: { a: Act; canAct: boolean; before: number; onDone: (wasBelow: boolean, now: number) => void; onErr: (t: string) => void }) {
+function ActRow({ a, canAct, before, onDone, onErr, lessons, onSheet }: { a: Act; canAct: boolean; before: number; onDone: (wasBelow: boolean, now: number) => void; onErr: (t: string) => void; lessons: number; onSheet: () => void }) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
@@ -195,7 +199,9 @@ function ActRow({ a, canAct, before, onDone, onErr }: { a: Act; canAct: boolean;
       <span className="mail">{email ? <a href={`mailto:${email}`}>{email}</a>
         : a.email ? <>{a.email}{canAct && <button type="button" className="ed-btn sm gh" onClick={() => void open()}>연락처 보기</button>}</>
         : <button type="button" className="ed-btn sm gh" title="이름 · 이메일은 업무관리에 남기지 않습니다. 번호를 복사해 플랫폼 관리 화면에서 찾으세요."
-            onClick={() => { void navigator.clipboard?.writeText(String(a.pid)).then(() => onErr(`#${a.pid} 복사함 — 플랫폼 관리 화면에서 찾으세요`), () => onErr(`플랫폼 관리 화면에서 #${a.pid} 로 찾으세요`)); }}>#{a.pid} 복사</button>}</span>
+            onClick={() => { void navigator.clipboard?.writeText(String(a.pid)).then(() => onErr(`#${a.pid} 복사함 — 플랫폼 관리 화면에서 찾으세요`), () => onErr(`플랫폼 관리 화면에서 #${a.pid} 로 찾으세요`)); }}>#{a.pid} 복사</button>}
+        {/* 수업을 한 번이라도 연 회원만 — 학교에 보낼 한 장 */}
+        {lessons > 0 && <button type="button" className="ed-btn sm gh us-open" data-l={lessons} onClick={onSheet} title={`수업 ${lessons}회 · 참여 반 · 끝낸 챕터 한 장 — 학교에 보내기`}>사용 요약</button>}</span>
       <span className="res">
         {done ? <em className="cx-chip good">{RESULTS.find((r) => r.v === done)?.label} ✓</em>
           : canAct ? <>
