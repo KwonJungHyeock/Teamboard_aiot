@@ -55,7 +55,11 @@ export async function contactStats() {
     `SELECT a.display_name AS who, count(*)::int AS n FROM pf_contact c JOIN actor a ON a.id = c.actor_id
       WHERE c.result <> 'opened' AND c.created_at > date_trunc('week', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul'
       GROUP BY 1 ORDER BY 2 DESC LIMIT 10`);
-  return { days, last, week };
+  // 예산 시즌 연락만 따로 — 다른 종류 연락이 마지막이어도 시즌 결과를 잃지 않게(시즌 92일 > 위 60일)
+  const budget = await query<{ pid: number; result: string; at: string }>(
+    `SELECT DISTINCT ON (pid) pid, result, created_at::text AS at FROM pf_contact
+      WHERE kind = 'budget' AND result <> 'opened' AND created_at > now() - interval '120 days' ORDER BY pid, created_at DESC`);
+  return { days, last, week, budget };
 }
 
 /**
