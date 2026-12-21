@@ -450,6 +450,21 @@
 .ed-app.sk.slim .tsk-who button:hover { background: var(--sk-fill); color: var(--sk-ink); }
 .ed-app.sk.slim .ed-comp { box-shadow: 0 1px 2px rgba(7, 24, 39, .06), 0 12px 28px -18px rgba(7, 24, 39, .35), inset 0 0 0 1px var(--sk-hair); }
 .ed-app.sk.slim .gol-head .gol-new { background: var(--sk-pick); color: var(--sk-pick-ink); box-shadow: 0 8px 18px -10px rgba(7, 24, 39, .6); }
+
+/* 인사이트 흐름 줄기(비행 궤적, flow-spine.tsx) — 얇은 띠를 그림 아래까지 늘리고, 그 위 머리 글자 · 단추를 띠 색으로 (2026-12-21 대표 「비행 궤적」) */
+.ed-app.sk.slim:has(.fs-sky)::after { height: var(--fs-sky, 460px); box-shadow: none; }
+.ed-app.sk.slim:has(.fs-sky) .ed-sub { background: rgba(0, 0, 0, .2); box-shadow: var(--sk-ring); }
+.ed-app.sk.slim:has(.fs-sky) .ed-sub a { color: var(--sk-on); }
+.ed-app.sk.slim:has(.fs-sky) .ed-sub a:hover { color: #fff; }
+.ed-app.sk.slim:has(.fs-sky) .ed-sub a.on { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
+.ed-app.sk.slim:has(.fs-sky) :is(.pf-head, .cs-top, .an-page) > .ed-h1 { color: #fff; }
+.ed-app.sk.slim:has(.fs-sky) .pf-head :is(.pf-when, .pf-hide) { color: var(--sk-dim); }
+.ed-app.sk.slim:has(.fs-sky) .pf-head .pf-old { color: var(--sk-y); }
+.ed-app.sk.slim:has(.fs-sky) :is(.pf-head, .cs-top) .ed-btn:not(.pri) { background: var(--sk-glass); box-shadow: var(--sk-ring); border-color: transparent; color: var(--sk-on); }
+.ed-app.sk.slim:has(.fs-sky) :is(.pf-head, .cs-top) .ed-btn:not(.pri):hover { background: rgba(255, 255, 255, .12); color: #fff; }
+.ed-app.sk.slim:has(.fs-sky) .cs-top .ed-seg { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk.slim:has(.fs-sky) .cs-top .ed-seg button { color: var(--sk-on); }
+.ed-app.sk.slim:has(.fs-sky) .cs-top .ed-seg button.on { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
 .ed-app.sk.slim .gol-yr button { color: color-mix(in oklch, var(--sk-ink) 60%, transparent); }
 .ed-app.sk.slim .gol-yr button:hover:not(:disabled) { background: var(--sk-btn); color: var(--sk-ink); }
 .ed-app.sk.slim .gol-yr b { color: var(--sk-ink); }

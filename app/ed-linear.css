@@ -228,84 +228,53 @@ a.lw.link:hover { border-top-color: var(--ink2); text-decoration: none; }
 @media (max-width: 640px) { .ed-page.lin .in-kpi { padding: 4px 0; } }
 
 
-/* ── 흐름 줄기 (components/ed/flow-spine.tsx) — 네 탭 맨 위 같은 그림. 점 무늬 무대 위의 구슬과 빛 띠.
-   색은 파랑(흐름) · 초록(유료) · 빨강(연락)만. 무대는 바탕 무늬일 뿐 상자가 아니다(테두리 · 그림자 없음, 가장자리는 흐리게 사라짐) ── */
-.fs { position: relative; margin: 0 0 4px; padding: 10px 0 4px; min-width: 0; isolation: isolate; }
-.fs::before { content: ""; position: absolute; inset: -8px -24px; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(60% 70% at 50% 38%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
-    radial-gradient(color-mix(in srgb, var(--ink2, var(--ink)) 11%, transparent) 1px, transparent 1.4px) 0 0 / 20px 20px;
-  -webkit-mask-image: radial-gradient(70% 75% at 50% 45%, #000 45%, transparent 100%); mask-image: radial-gradient(70% 75% at 50% 45%, #000 45%, transparent 100%); }
-.fs-wait { aspect-ratio: 1200 / 186; }
-.fs + .kp-nums { margin-top: 6px; }
+/* ── 흐름 줄기 (components/ed/flow-spine.tsx) — 비행 궤적. 머리 남색 띠 위에 그린다(띠 늘리기는 ed-skin.css 의 :has(.fs-sky)).
+   색은 노랑(궤적 · 넘어간 수 · 유료) · 흰 글씨 · 빨강(연락할 묶음)만. 띠가 남색이라 밝은 · 어두운 모드 모두 같은 색 ── */
+.fs { position: relative; margin: 4px 0 26px; padding: 0; min-width: 0; }
+.fs-wait { aspect-ratio: 1200 / 300; } .fs-wait.lk { aspect-ratio: 1200 / 380; }
+.fs + .kp-nums { margin-top: 0; }
 .fs-scroll { overflow-x: auto; scrollbar-width: none; }
 .fs-svg { display: block; width: 100%; min-width: 760px; height: auto; overflow: visible; }
-.fs-svg text { paint-order: stroke; stroke: var(--lw-bg, #fff); stroke-width: 4px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
-
-/* 구슬 빛깔 */
-.fs-gr.on .g0 { stop-color: color-mix(in srgb, #fff 55%, var(--accent)); } .fs-gr.on .g1 { stop-color: var(--accent); } .fs-gr.on .g2 { stop-color: color-mix(in srgb, #000 28%, var(--accent)); }
-.fs-gr.off .g0 { stop-color: #fff; } .fs-gr.off .g1 { stop-color: color-mix(in srgb, var(--accent) 16%, #fff); } .fs-gr.off .g2 { stop-color: color-mix(in srgb, var(--accent) 34%, #fff); }
-.fs-gr.paid .g0 { stop-color: color-mix(in srgb, #fff 55%, var(--green)); } .fs-gr.paid .g1 { stop-color: var(--green); } .fs-gr.paid .g2 { stop-color: color-mix(in srgb, #000 28%, var(--green)); }
-.fs-gr.paidoff .g0 { stop-color: #fff; } .fs-gr.paidoff .g1 { stop-color: color-mix(in srgb, var(--green) 16%, #fff); } .fs-gr.paidoff .g2 { stop-color: color-mix(in srgb, var(--green) 36%, #fff); }
-.fs-gr.red .g0 { stop-color: color-mix(in srgb, #fff 55%, var(--red)); } .fs-gr.red .g1 { stop-color: var(--red); } .fs-gr.red .g2 { stop-color: color-mix(in srgb, #000 25%, var(--red)); }
-@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .fs-gr.off .g0, :root:where(:not([data-theme="light"])) .fs-gr.paidoff .g0 { stop-color: color-mix(in srgb, #fff 18%, var(--lw-bg)); }
-  :root:where(:not([data-theme="light"])) .fs-gr.off .g1 { stop-color: color-mix(in srgb, var(--accent) 22%, var(--lw-bg)); } :root:where(:not([data-theme="light"])) .fs-gr.off .g2 { stop-color: color-mix(in srgb, var(--accent) 12%, var(--lw-bg)); } }
-:root[data-theme="dark"] .fs-gr.off .g0, :root[data-theme="dark"] .fs-gr.paidoff .g0 { stop-color: color-mix(in srgb, #fff 18%, var(--lw-bg)); }
-:root[data-theme="dark"] .fs-gr.off .g1 { stop-color: color-mix(in srgb, var(--accent) 22%, var(--lw-bg)); } :root[data-theme="dark"] .fs-gr.off .g2 { stop-color: color-mix(in srgb, var(--accent) 12%, var(--lw-bg)); }
-
-/* 띠 */
-.fs-gb .r0 { stop-color: var(--accent); stop-opacity: .3; } .fs-gb .r1 { stop-color: var(--accent); stop-opacity: .15; }
-.fs-rib { transition: opacity .3s; opacity: .45; }
-.fs-band.on .fs-rib { opacity: 1; filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--accent) 22%, transparent)); }
-.fs-rib-hi { fill: none; stroke: #fff; stroke-opacity: .55; stroke-width: 1.5; stroke-linecap: round; }
-.fs-dot { fill: #fff; stroke: var(--accent); stroke-width: 1.4; opacity: .55; }
-.fs-band.on .fs-dot { opacity: 1; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 70%, transparent)); }
-.fs-rate { text-anchor: middle; font-size: 14px; font-weight: 800; fill: color-mix(in srgb, var(--accent) 55%, var(--lw-head, #6e6e7a)); }
-.fs-band.on .fs-rate { fill: var(--accent); }
-
-/* 구슬 */
-.fs-node { cursor: pointer; outline: none; }
+.fs-svg text { font-variant-numeric: tabular-nums; }
+.fs-svg a { outline: none; cursor: pointer; }
+.fs-glow { fill: #ffc72c; opacity: .3; }
+.fs-core { fill: none; stroke: #ffe08a; stroke-width: 1.2; stroke-opacity: .9; }
+.fs-glint { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 6px #ffd451); }
+.fs-plane { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .3)); }
 .fs-hit { fill: transparent; }
-.fs-floor { fill: color-mix(in srgb, var(--ink2, var(--ink)) 16%, transparent); filter: blur(3px); }
-.fs-c { stroke: color-mix(in srgb, var(--accent) 22%, transparent); stroke-width: 1; transition: transform .35s cubic-bezier(.22, 1, .36, 1); transform-box: fill-box; transform-origin: center; }
-.fs-node.on .fs-c { stroke: none; filter: drop-shadow(0 8px 12px color-mix(in srgb, var(--accent) 38%, transparent)); }
-.fs-node.paid.on .fs-c { filter: drop-shadow(0 8px 12px color-mix(in srgb, var(--green) 38%, transparent)); }
-.fs-halo { fill: none; stroke: var(--accent); stroke-opacity: .16; stroke-width: 6; }
-.fs-node.paid .fs-halo { stroke: var(--green); }
-.fs-spec { fill: #fff; opacity: .5; pointer-events: none; filter: blur(1.2px); }
-.fs-node:not(.on) .fs-spec { opacity: .8; }
-.fs-node:hover .fs-c, .fs-node:focus-visible .fs-c { transform: scale(1.06); }
-.fs-node:focus-visible .fs-c { stroke: var(--ink2, var(--ink)); stroke-width: 2; }
-.fs-v { text-anchor: middle; font-size: 25px; font-weight: 700; letter-spacing: -.02em; fill: var(--lw-head, #6e6e7a); }
-.fs-node.on .fs-v { fill: var(--ink2, var(--ink)); }
-.fs-v .u { font-size: 13px; font-weight: 500; fill: var(--lw-head, #6e6e7a); }
-.fs-l { text-anchor: middle; font-size: 14px; font-weight: 600; fill: var(--lw-head, #6e6e7a); }
-.fs-node.on .fs-l { fill: var(--ink2, var(--ink)); font-weight: 700; }
-.fs-s { text-anchor: middle; font-size: 12px; fill: var(--lw-head, #6e6e7a); }
-
-/* 연락 갈래 */
-.fs-leak { cursor: pointer; outline: none; }
-.fs-lk { fill: none; stroke: color-mix(in srgb, var(--ink2, var(--ink)) 14%, transparent); stroke-width: 1.2; stroke-dasharray: 3 5; }
-.fs-leak.hot .fs-lk { stroke-width: 2; stroke-dasharray: none; stroke-linecap: round; }
-.fs-svg linearGradient .l0 { stop-color: var(--red); stop-opacity: .15; } .fs-svg linearGradient .l1 { stop-color: var(--red); stop-opacity: .75; }
-.fs-ldot { fill: #fff; stroke: var(--red); stroke-width: 1.2; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--red) 70%, transparent)); }
-.fs-pin { fill: color-mix(in srgb, var(--ink2, var(--ink)) 22%, var(--lw-bg, #fff)); }
-.fs-leak.hot .fs-pin { filter: drop-shadow(0 4px 6px color-mix(in srgb, var(--red) 45%, transparent)); }
-.fs-leak:not(.hot) .fs-floor { display: none; }
-.fs-ring { fill: none; stroke: var(--red); stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.fs-ln { text-anchor: middle; font-size: 13px; font-weight: 500; fill: var(--lw-head, #6e6e7a); }
-.fs-ln .v { font-size: 18px; font-weight: 800; }
-.fs-ln .u { font-size: 12px; }
-.fs-leak.hot .fs-ln { fill: var(--ink2, var(--ink)); }
-.fs-leak.hot .fs-ln .v { fill: var(--red); }
-.fs-today { text-anchor: middle; font-size: 12px; font-weight: 700; fill: var(--green); }
-.fs-leak:hover .fs-ln, .fs-leak:focus-visible .fs-ln { text-decoration: underline; }
+.fs-tick { stroke: rgba(255, 255, 255, .55); stroke-width: 1.2; }
+.fs-v { text-anchor: middle; font-size: 34px; font-weight: 800; letter-spacing: -1px; fill: rgba(255, 255, 255, .5); }
+.fs-v .u { font-size: 14px; font-weight: 500; letter-spacing: 0; fill: rgba(220, 232, 242, .5); }
+.fs-l { text-anchor: middle; font-size: 14px; font-weight: 700; fill: rgba(240, 245, 250, .55); }
+.fs-s { text-anchor: middle; font-size: 12px; fill: rgba(220, 232, 242, .4); }
+.fs-st.on .fs-v { fill: #fff; } .fs-st.on .fs-l { fill: rgba(240, 245, 250, .92); } .fs-st.on .fs-s { fill: rgba(220, 232, 242, .55); }
+.fs-st:not(.on) .fs-tick { stroke-opacity: .5; }
+.fs-st:hover .fs-l, .fs-st:focus-visible .fs-l, .fs-st:hover .fs-gl, .fs-st:focus-visible .fs-gl { text-decoration: underline; fill: #fff; }
+.fs-st:focus-visible .fs-hit { stroke: rgba(255, 255, 255, .6); stroke-width: 1.5; rx: 10px; }
+.fs-gv { text-anchor: start; font-size: 54px; font-weight: 800; letter-spacing: -2px; fill: rgba(255, 199, 44, .55); }
+.fs-gv .u { font-size: 16px; font-weight: 600; letter-spacing: 0; fill: rgba(255, 199, 44, .75); }
+.fs-st.goal.on .fs-gv { fill: #ffc72c; }
+.fs-gl { text-anchor: start; font-size: 14px; font-weight: 700; fill: #fff; }
+.fs-gs { text-anchor: start; font-size: 12px; fill: rgba(220, 232, 242, .5); }
+.fs-rate { text-anchor: middle; font-size: 13px; font-weight: 700; fill: rgba(255, 199, 44, .5); }
+.fs-rate.on { fill: rgba(255, 199, 44, .9); }
+.fs-dl { fill: none; stroke: rgba(255, 255, 255, .2); stroke-width: 1; stroke-dasharray: 2 5; stroke-linecap: round; }
+.fs-drop.hot .fs-dl { stroke: rgba(255, 122, 102, .8); stroke-width: 1.6; }
+.fs-dp { fill: rgba(255, 255, 255, .3); } .fs-drop.hot .fs-dp { fill: #ff7a66; }
+.fs-dn { font-size: 13px; fill: rgba(220, 232, 242, .45); } .fs-dn.r, .fs-today.r { text-anchor: end; }
+.fs-dn .v { font-size: 16px; font-weight: 800; fill: rgba(220, 232, 242, .6); }
+.fs-drop.hot .fs-dn { fill: #ffb3a6; } .fs-drop.hot .fs-dn .v { fill: #ff8f7d; }
+.fs-drop:hover .fs-dn, .fs-drop:focus-visible .fs-dn { text-decoration: underline; }
+.fs-today { font-size: 12px; font-weight: 700; fill: #8fdcb0; }
+.fs-ring { fill: none; stroke: #ff7a66; stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
   .fs:not(.still) .fs-ring { animation: fs-pulse 2.4s ease-out 3 backwards; }
-  .fs-node { animation: fs-grow .7s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .fs.fly :is(.fs-st, .fs-rate) { animation: fs-in .45s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .fs.fly .fs-drop { animation: fs-in .6s ease-out backwards; }
+  .fs.fly .fs-ring { animation-delay: 2s; }
 }
 @keyframes fs-pulse { from { transform: scale(.6); opacity: .55; } to { transform: scale(1.7); opacity: 0; } }
-@keyframes fs-grow { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fs-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* 숫자 탭 줄(핵심 지표 다섯 · 분석 네 구간) — 같은 모양. 분석은 네 칸 */
 .kp-nums.an-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; }

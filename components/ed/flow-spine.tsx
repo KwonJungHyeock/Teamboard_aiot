@@ -1,12 +1,13 @@
 "use client";
 
-// 흐름 줄기 — 인사이트 네 탭(핵심 지표 · 분석 · 전체 데이터 · 고객 응대) 맨 위에 같은 그림 하나.
-//   방문 → 가입 → 이용권 → 수업 → 유료 를 한 줄의 띠로 잇는다. 동그라미 크기 = 그 단계 사람 수,
-//   띠 위 숫자 = 최근 실제로 넘어간 사람, 띠를 따라 흐르는 점 = 그 양. 아래로 갈라지는 빨간 선 = 오늘 연락할 묶음.
-//   지금 보는 탭 · 지표가 다루는 단계만 진하게(active). 구슬 질감 · 바닥 그림자 · 빛 반사로 깊이를 주되, 상자 · 색 띠는 쓰지 않는다.
+// 흐름 줄기 — 인사이트 탭(핵심 지표 · 분석 · 전체 데이터 · 고객 응대 · 비용) 맨 위에 같은 그림 하나. 2026-12-21 대표: 「비행 궤적」.
+//   머리 남색 띠가 이 그림 아래까지 내려오고, 그 위로 노란 궤적 하나가 방문 → 가입 → 이용권 → 수업 → 유료 로 떠오른다.
+//   궤적 굵기 = 그 단계 사람 수(점점 가늘어짐), 끝 = 종이비행기와 유료 숫자. 궤적 위 노란 숫자 = 최근 실제로 넘어간 사람.
+//   아래로 떨어지는 점선 = 오늘 연락할 묶음. 지금 보는 탭 · 지표가 다루는 단계만 흰 글씨(active), 나머지는 흐리게.
+//   움직임: 세션에 처음 볼 때 비행기가 궤적을 그리며 날아가고(지나간 단계 숫자가 차례로 뜸), 그 뒤엔 궤적을 따라 빛 한 줄기만 가끔.
 //   숫자 기준은 lib/platform-flow.ts(compute() 와 같다, 내부 계정 뺌).
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { compute, type CalcInput, type CostData, type Settings } from "@/lib/platform-calc";
 import { computePulse, type ContactStats } from "@/lib/platform-pulse";
 import { flowModel, type FlowKey, type FlowModel } from "@/lib/platform-flow";
@@ -14,45 +15,112 @@ import type { PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/pl
 import type { WebView } from "@/lib/vercel-web";
 import { pfGet } from "./pf-cache";
 
-const W = 1200, CY = 96, RMIN = 9, RMAX = 38, XL = 100, XR = 1100, YL = 262;
+const W = 1200, X0 = 40, X1 = W - 110, YT = 52, YLK = 338, FLY = 1.8, SEEN = "fs-fly";
+type Pt = { x: number; y: number };
+
+/** 궤적 중심선 — 처음엔 낮고 평평하게, 가운데서 솟고, 끝에서 비스듬히 올라간다(시안 A 모양). 굽은 선 두 토막 */
+function trail(y0: number) {
+  const d = y0 - YT, X = (f: number) => X0 + f * (X1 - X0), Y = (k: number) => y0 - k * d;
+  const segs: Pt[][] = [
+    [{ x: X(0), y: y0 }, { x: X(.22), y: y0 }, { x: X(.34), y: Y(.3727) }, { x: X(.5), y: Y(.5455) }],
+    [{ x: X(.5), y: Y(.5455) }, { x: X(.66), y: Y(.7182) }, { x: X(.8), y: Y(.8818) }, { x: X(1), y: YT }],
+  ];
+  const at = (s: Pt[], t: number): Pt => {
+    const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+    return { x: a * s[0].x + b * s[1].x + c * s[2].x + e * s[3].x, y: a * s[0].y + b * s[1].y + c * s[2].y + e * s[3].y };
+  };
+  const pts: Pt[] = [segs[0][0]];
+  segs.forEach((s) => { for (let k = 1; k <= 120; k++) pts.push(at(s, k / 120)); });
+  const len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const L = len[len.length - 1];
+  /** 길이 s 지점의 좌표와 기울기(라디안) */
+  const point = (s: number) => {
+    const v = Math.max(0, Math.min(L, s));
+    let i = 1; while (i < len.length - 1 && len[i] < v) i++;
+    const f = (v - len[i - 1]) / Math.max(1e-6, len[i] - len[i - 1]), a = pts[i - 1], b = pts[i];
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ang: Math.atan2(b.y - a.y, b.x - a.x) };
+  };
+  const f1 = (n: number) => n.toFixed(1);
+  const d0 = `M${f1(segs[0][0].x)} ${f1(y0)} ` + segs.map((s) => `C${s.slice(1).map((q) => `${f1(q.x)} ${f1(q.y)}`).join(" ")}`).join(" ");
+  return { L, point, d: d0 };
+}
+
+// 인트로와 같은 종이비행기(코가 232,8)
+function Plane() {
+  return (
+    <g className="fs-pl" transform="rotate(25.5) scale(.3) translate(-232 -8)">
+      <path d="M232 8L8 74L98 88Z" fill="#ffc72c" /><path d="M98 88L86 146L124 96Z" fill="#c98a05" />
+      <path d="M232 8L86 146L124 96Z" fill="#f0ac10" /><path d="M232 8L124 96L196 104Q204 104 206 96Z" fill="#ffd451" />
+    </g>
+  );
+}
 
 export function FlowSpine({ model, active = [], leaks = false, onNode, label = "회원 흐름" }: {
   model: FlowModel;
   /** 진하게 보일 단계 — 비우면 모두 진하게 */
   active?: FlowKey[];
-  /** 오늘 연락할 묶음(빨간 갈래)을 그릴지 */
+  /** 오늘 연락할 묶음(떨어지는 점선)을 그릴지 */
   leaks?: boolean;
-  /** 노드를 눌렀을 때 화면 안에서 처리했으면 true */
+  /** 단계를 눌렀을 때 화면 안에서 처리했으면 true */
   onNode?: (k: FlowKey) => boolean;
   label?: string;
 }) {
   const router = useRouter();
   const uid = `fs${useId().replace(/:/g, "")}`;
+  const fig = useRef<HTMLElement>(null);
   const [still, setStill] = useState(true);
+  // 세션에 처음 볼 때만 날아간다(움직임 줄이기 켠 사람은 늘 멈춘 그림)
+  const [fly] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try { return !sessionStorage.getItem(SEEN) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
+  });
   useEffect(() => {
+    try { sessionStorage.setItem(SEEN, "1"); } catch { /* 저장 못 함 */ }
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const upd = () => setStill(mq.matches); upd(); mq.addEventListener("change", upd);
     return () => mq.removeEventListener("change", upd);
   }, []);
+  useSky(fig);
 
-  const L = useMemo(() => {
+  const H = leaks ? 380 : 300, Y0 = leaks ? 272 : 214;
+  const G = useMemo(() => {
     const st = model.nodes.filter((n) => n.kind === "stage");
     const max = Math.max(1, ...st.map((n) => n.value));
-    const gap = st.length > 1 ? (XR - XL) / (st.length - 1) : 0;
-    const pos = new Map(st.map((n, i) => [n.key, { x: XL + gap * i, r: RMIN + (RMAX - RMIN) * Math.sqrt(n.value / max) }]));
-    const flows = model.edges.filter((e) => e.kind === "flow" && pos.has(e.from) && pos.has(e.to));
-    const maxRate = Math.max(1, ...flows.map((e) => e.rate));
-    const risks = model.nodes.filter((n) => n.kind === "risk");
-    const first = pos.get(st[0]?.key === "web" ? st[1]?.key : st[0]?.key)?.x ?? XL;
-    const slot = (i: number) => first + ((XR - first) / Math.max(1, risks.length - 1)) * i;
-    const care = new Map(model.edges.filter((e) => e.kind === "care").map((e) => [e.to, e.rate]));
-    const leak = risks.map((n, i) => {
-      const parent = model.edges.find((e) => e.kind === "leak" && e.to === n.key)?.from;
-      const p = parent ? pos.get(parent) : undefined;
-      return { n, x: slot(i), p, today: care.get(n.key) ?? 0 };
+    const T = trail(Y0), n = st.length;
+    const arc = st.map((_, i) => (n > 1 ? (i / (n - 1)) * T.L : 0));
+    const wOf = (i: number) => 5 + 30 * Math.sqrt(st[i].value / max);
+    const wAt = (s: number) => {
+      for (let i = 0; i < n - 1; i++) if (s <= arc[i + 1]) { const f = (s - arc[i]) / Math.max(1e-6, arc[i + 1] - arc[i]); return wOf(i) + (wOf(i + 1) - wOf(i)) * f; }
+      return wOf(n - 1);
+    };
+    // 굵기가 줄어드는 궤적 몸통
+    const up: string[] = [], dn: string[] = [];
+    for (let k = 0; k <= 160; k++) {
+      const s = (k / 160) * T.L, q = T.point(s), w = wAt(s) / 2, sx = Math.sin(q.ang) * w, cy = Math.cos(q.ang) * w;
+      up.push(`${(q.x + sx).toFixed(1)},${(q.y - cy).toFixed(1)}`); dn.unshift(`${(q.x - sx).toFixed(1)},${(q.y + cy).toFixed(1)}`);
+    }
+    const body = `M${up.join(" L")} L${dn.join(" L")} Z`;
+    const stages = st.map((node, i) => ({ node, ...T.point(arc[i]), w: wOf(i) / 2, f: n > 1 ? i / (n - 1) : 0 }));
+    const flows = model.edges.filter((e) => e.kind === "flow");
+    const rates = st.slice(0, -1).map((a, i) => {
+      const e = flows.find((x) => x.from === a.key && x.to === st[i + 1].key), s = (arc[i] + arc[i + 1]) / 2, q = T.point(s);
+      return { e, a: a.key, b: st[i + 1].key, x: q.x, y: q.y - wAt(s) / 2 - 10, f: s / T.L };
     });
-    return { st, pos, flows, maxRate, leak };
-  }, [model]);
+    // 연락할 묶음 — 부모 단계 뒤 구간 가운데서 떨어진다. 같은 단계 묶음은 옆으로 벌린다
+    const care = new Map(model.edges.filter((e) => e.kind === "care").map((e) => [e.to, e.rate]));
+    const seen = new Map<number, number>();
+    const drops = model.nodes.filter((x) => x.kind === "risk").map((node) => {
+      const parent = model.edges.find((e) => e.kind === "leak" && e.to === node.key)?.from;
+      let i = st.findIndex((x) => x.key === parent); if (i < 0) i = n - 1;
+      const k = seen.get(i) ?? 0; seen.set(i, k + 1);
+      const s0 = i < n - 1 ? (arc[i] + arc[i + 1]) / 2 - k * 60 : arc[i] - 40 - k * 70;
+      const q = T.point(s0), xe = q.x + 14 - (i === n - 1 ? k * 150 : 0), y0 = q.y + wAt(s0) / 2 + 2;
+      return { node, x0: q.x, y0, xe, d: `M${q.x.toFixed(1)},${y0.toFixed(1)} C${q.x.toFixed(1)},${(q.y + 80).toFixed(1)} ${xe.toFixed(1)},${YLK - 60} ${xe.toFixed(1)},${YLK - 6}`, today: care.get(node.key) ?? 0, right: xe + 150 > W };
+    });
+    const end = T.point(T.L), tip = { x: end.x + Math.cos(end.ang) * 34, y: end.y + Math.sin(end.ang) * 34, deg: (end.ang * 180) / Math.PI };
+    return { T, body, stages, rates, drops, tip, ext: `${T.d} L${tip.x.toFixed(1)} ${tip.y.toFixed(1)}` };
+  }, [model, Y0]);
 
   const on = (k: FlowKey) => !active.length || active.includes(k);
   const go = (e: MouseEvent, k: FlowKey, href: string) => {
@@ -61,98 +129,116 @@ export function FlowSpine({ model, active = [], leaks = false, onNode, label = "
     if (onNode?.(k)) return;
     router.push(href);
   };
-  const H = leaks ? 326 : 186;
-  const say = L.st.map((n) => `${n.label} ${n.value.toLocaleString()}${n.unit}`).join(" → ");
-  const hot = L.leak.filter((l) => l.n.value > 0);
+  const st = G.stages.map((s) => s.node);
+  const say = st.map((n) => `${n.label} ${n.value.toLocaleString()}${n.unit}`).join(" → ");
+  const hot = G.drops.filter((l) => l.node.value > 0);
+  const delay = (f: number) => (fly ? { animationDelay: `${(f * FLY).toFixed(2)}s` } : undefined);
+  const goal = G.stages[G.stages.length - 1];
 
   return (
-    <figure className={`fs${still ? " still" : ""}`} aria-label={`${label} — ${say}${leaks ? `. 연락할 회원 ${hot.map((l) => `${l.n.label} ${l.n.value}명`).join(", ") || "없음"}` : ""}`}>
+    <figure ref={fig} className={`fs fs-sky${still ? " still" : ""}${fly ? " fly" : ""}`}
+            aria-label={`${label} — ${say}${leaks ? `. 연락할 회원 ${hot.map((l) => `${l.node.label} ${l.node.value}명`).join(", ") || "없음"}` : ""}`}>
       <div className="fs-scroll">
         <svg viewBox={`0 0 ${W} ${H}`} className="fs-svg" role="presentation">
           <defs>
-            {/* 구슬 질감: 왼쪽 위가 밝고 오른쪽 아래가 짙은 빛 */}
-            {(["on", "off", "paid", "paidoff", "red"] as const).map((t) => (
-              <radialGradient key={t} id={`${uid}-${t}`} cx="34%" cy="28%" r="78%" className={`fs-gr ${t}`}>
-                <stop offset="0" className="g0" /><stop offset=".55" className="g1" /><stop offset="1" className="g2" />
-              </radialGradient>
-            ))}
-            {/* 띠: 앞 단계에서 뒤 단계로 옅어지는 빛 */}
-            {L.flows.map((e, i) => {
-              const a = L.pos.get(e.from)!, b = L.pos.get(e.to)!;
-              return (
-                <linearGradient key={i} id={`${uid}-r${i}`} gradientUnits="userSpaceOnUse" x1={a.x} x2={b.x} y1="0" y2="0" className="fs-gb">
-                  <stop offset="0" className="r0" /><stop offset="1" className="r1" />
-                </linearGradient>
-              );
-            })}
-            <linearGradient id={`${uid}-lk`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={CY + RMAX + 58} y2={YL}><stop offset="0" className="l0" /><stop offset="1" className="l1" /></linearGradient>
+            <linearGradient id={`${uid}-y`} x1="0" x2="1">
+              <stop offset="0" stopColor="#ffc72c" stopOpacity=".18" /><stop offset=".7" stopColor="#ffc72c" stopOpacity=".5" /><stop offset="1" stopColor="#ffd451" stopOpacity=".95" />
+            </linearGradient>
+            <filter id={`${uid}-g`} x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="10" /></filter>
+            {fly && (
+              <mask id={`${uid}-m`} maskUnits="userSpaceOnUse" x="-60" y="-60" width={W + 120} height={H + 120}>
+                <path d={G.ext} fill="none" stroke="#fff" strokeWidth="96" pathLength={1} strokeDasharray="1 1" strokeDashoffset="1">
+                  <animate attributeName="stroke-dashoffset" from="1" to="0" dur={`${FLY}s`} fill="freeze" />
+                </path>
+              </mask>
+            )}
           </defs>
 
-          {/* 단계 사이 띠 — 두께는 양쪽 구슬 크기를 잇고, 위 가장자리에 빛 한 줄 */}
-          {L.flows.map((e, i) => {
-            const a = L.pos.get(e.from)!, b = L.pos.get(e.to)!;
-            const ha = a.r * 0.62, hb = b.r * 0.62, mx = (a.x + b.x) / 2;
-            const d = `M${a.x},${CY - ha} C${mx},${CY - ha} ${mx},${CY - hb} ${b.x},${CY - hb} L${b.x},${CY + hb} C${mx},${CY + hb} ${mx},${CY + ha} ${a.x},${CY + ha} Z`;
-            const top = `M${a.x},${CY - ha + 1.5} C${mx},${CY - ha + 1.5} ${mx},${CY - hb + 1.5} ${b.x},${CY - hb + 1.5}`;
-            const mid = `M${a.x + a.r},${CY} L${b.x - b.r},${CY}`;
-            const k = e.rate > 0 ? Math.max(1, Math.round((e.rate / L.maxRate) * 7)) : 0;
-            const dur = 3.6;
+          {/* 연락할 묶음 — 궤적에서 떨어지는 점선, 끝에 점과 숫자 */}
+          {leaks && G.drops.map(({ node, d, xe, today, right }) => {
+            const hit = node.value > 0, tx = right ? xe - 10 : xe + 10;
             return (
-              <g key={`${e.from}-${e.to}`} className={`fs-band${on(e.from) && on(e.to) ? " on" : ""}`}>
-                <path d={d} className="fs-rib" style={{ fill: `url(#${uid}-r${i})` }} />
-                <path d={top} className="fs-rib-hi" />
-                {!still && Array.from({ length: k }, (_, j) => (
-                  <circle key={j} r={3} className="fs-dot">
-                    <animateMotion dur={`${dur}s`} begin={`${-(dur / k) * j}s`} repeatCount="indefinite" path={mid} />
-                  </circle>
-                ))}
-                <text x={mx} y={CY - Math.max(ha, hb) - 10} className="fs-rate"><title>{e.window}</title>{e.rate > 0 ? `+${e.rate.toLocaleString()}` : "0"}</text>
-              </g>
-            );
-          })}
-
-          {/* 연락할 묶음 — 단계 아래에서 갈라져 내려오는 선, 끝에 빨간 구슬 */}
-          {leaks && L.leak.map(({ n, x, p, today }) => {
-            // 단계 이름 · 설명 아래에서 갈라져 나온다(글자를 가로지르지 않게)
-            const y0 = CY + RMAX + 58, x0 = p?.x ?? x;
-            const d = x0 === x ? `M${x0},${y0} L${x},${YL - 10}` : `M${x0},${y0} C${x0},${y0 + 40} ${x},${YL - 50} ${x},${YL - 10}`;
-            const hit = n.value > 0;
-            return (
-              <a key={n.key} href={n.href} className={`fs-leak${hit ? " hot" : ""}`} onClick={(e) => go(e, n.key, n.href)}>
-                <title>{`${n.label} ${n.value}명 — 눌러서 연락${today ? ` · 오늘 ${today}건 연락함` : ""}`}</title>
-                <path d={d} className="fs-lk" style={hit ? { stroke: `url(#${uid}-lk)` } : undefined} />
-                {hit && !still && <circle r={2.4} className="fs-ldot"><animateMotion dur="2.4s" repeatCount="indefinite" path={d} /></circle>}
-                {hit && <circle cx={x} cy={YL} r={13} className="fs-ring" />}
-                <ellipse cx={x} cy={YL + 10} rx={6} ry={2} className="fs-floor" />
-                <circle cx={x} cy={YL} r={hit ? 7.5 : 5.5} className="fs-pin" style={hit ? { fill: `url(#${uid}-red)` } : undefined} />
-                <text x={x} y={YL + 30} className="fs-ln"><tspan className="v">{n.value}</tspan><tspan className="u">명 </tspan>{n.label}</text>
-                {today > 0 && <text x={x} y={YL + 49} className="fs-today">오늘 {today}건 연락</text>}
+              <a key={node.key} href={node.href} className={`fs-drop${hit ? " hot" : ""}`} onClick={(e) => go(e, node.key, node.href)} style={delay(1)}>
+                <title>{`${node.label} ${node.value}명 — 눌러서 연락${today ? ` · 오늘 ${today}건 연락함` : ""}`}</title>
+                <path d={d} className="fs-dl" />
+                {hit && <circle cx={xe} cy={YLK} r={11} className="fs-ring" />}
+                <circle cx={xe} cy={YLK} r={hit ? 4 : 3} className="fs-dp" />
+                <text x={tx} y={YLK + 5} className={`fs-dn${right ? " r" : ""}`}><tspan className="v">{node.value}</tspan>명 {node.label}</text>
+                {today > 0 && <text x={tx} y={YLK + 25} className={`fs-today${right ? " r" : ""}`}>오늘 {today}건 연락</text>}
               </a>
             );
           })}
 
-          {/* 단계 구슬 — 숫자는 위, 이름은 아래. 바닥 그림자 · 빛 반사로 깊이 */}
-          {L.st.map((n, i) => {
-            const p = L.pos.get(n.key)!, act = on(n.key), paid = n.key === "paid";
-            const g = `${uid}-${paid ? (act ? "paid" : "paidoff") : act ? "on" : "off"}`;
-            return (
-              <a key={n.key} href={n.href} className={`fs-node${act ? " on" : ""}${paid ? " paid" : ""}`} onClick={(e) => go(e, n.key, n.href)} style={{ animationDelay: `${i * 70}ms` }}>
-                <title>{`${n.label} ${n.value.toLocaleString()}${n.unit} · ${n.sub}`}</title>
-                <circle cx={p.x} cy={CY} r={RMAX + 6} className="fs-hit" />
-                <ellipse cx={p.x} cy={CY + p.r + 5} rx={p.r * 0.7} ry={Math.max(2, p.r * 0.1)} className="fs-floor" />
-                {act && <circle cx={p.x} cy={CY} r={p.r + 6} className="fs-halo" />}
-                <circle cx={p.x} cy={CY} r={p.r} className="fs-c" style={{ fill: `url(#${g})` }} />
-                <ellipse cx={p.x - p.r * 0.3} cy={CY - p.r * 0.42} rx={p.r * 0.42} ry={p.r * 0.22} className="fs-spec" />
-                <text x={p.x} y={CY - RMAX - 14} className="fs-v">{n.value.toLocaleString()}<tspan className="u">{n.unit}</tspan></text>
-                <text x={p.x} y={CY + RMAX + 31} className="fs-l">{n.label}</text>
-                <text x={p.x} y={CY + RMAX + 49} className="fs-s">{n.sub}</text>
-              </a>
-            );
-          })}
+          {/* 궤적 — 번짐 · 몸통 · 가운데 빛줄 */}
+          <g mask={fly ? `url(#${uid}-m)` : undefined}>
+            <path d={G.body} className="fs-glow" filter={`url(#${uid}-g)`} />
+            <path d={G.body} style={{ fill: `url(#${uid}-y)` }} />
+            <path d={G.T.d} className="fs-core" />
+          </g>
+          {!still && (
+            <path d={G.T.d} className="fs-glint" pathLength={1} strokeDasharray="0.05 1.05" strokeDashoffset="0.05">
+              <animate attributeName="stroke-dashoffset" values="0.05;-1;-1" keyTimes="0;.4;1" dur="7s" begin={fly ? `${FLY + .4}s` : "1.2s"} repeatCount="indefinite" />
+            </path>
+          )}
+
+          {/* 넘어간 사람 */}
+          {G.rates.map((r) => (
+            <text key={`${r.a}-${r.b}`} x={r.x} y={r.y} className={`fs-rate${on(r.a) && on(r.b) ? " on" : ""}`} style={delay(r.f)}>
+              <title>{r.e?.window ?? ""}</title>{r.e && r.e.rate > 0 ? `+${r.e.rate.toLocaleString()}` : "0"}
+            </text>
+          ))}
+
+          {/* 단계 — 숫자는 위, 이름은 아래, 궤적을 가로지르는 눈금 하나 */}
+          {G.stages.slice(0, -1).map(({ node, x, y, w, f }) => (
+            <a key={node.key} href={node.href} className={`fs-st${on(node.key) ? " on" : ""}`} onClick={(e) => go(e, node.key, node.href)} style={delay(f)}>
+              <title>{`${node.label} ${node.value.toLocaleString()}${node.unit} · ${node.sub}`}</title>
+              <rect x={x - 56} y={y - w - 52} width={112} height={w * 2 + 104} className="fs-hit" />
+              <line x1={x} x2={x} y1={y - w - 6} y2={y + w + 6} className="fs-tick" />
+              <text x={x} y={y - w - 18} className="fs-v">{node.value.toLocaleString()}<tspan className="u">{node.unit}</tspan></text>
+              <text x={x} y={y + w + 28} className="fs-l">{node.label}</text>
+              <text x={x} y={y + w + 46} className="fs-s">{node.sub}</text>
+            </a>
+          ))}
+
+          {/* 끝 — 종이비행기와 유료 숫자 */}
+          {goal && (
+            <a href={goal.node.href} className={`fs-st goal${on(goal.node.key) ? " on" : ""}`} onClick={(e) => go(e, goal.node.key, goal.node.href)} style={delay(1)}>
+              <title>{`${goal.node.label} ${goal.node.value.toLocaleString()}${goal.node.unit} · ${goal.node.sub}`}</title>
+              <rect x={goal.x - 14} y={goal.y + 14} width={110} height={108} className="fs-hit" />
+              <text x={goal.x - 12} y={goal.y + 70} className="fs-gv">{goal.node.value.toLocaleString()}<tspan className="u">{goal.node.unit}</tspan></text>
+              <text x={goal.x - 10} y={goal.y + 94} className="fs-gl">{goal.node.label}</text>
+              <text x={goal.x - 10} y={goal.y + 112} className="fs-gs">{goal.node.sub}</text>
+            </a>
+          )}
+          {fly ? (
+            <g className="fs-plane">
+              <animateMotion path={G.ext} dur={`${FLY}s`} rotate="auto" fill="freeze" />
+              <Plane />
+            </g>
+          ) : (
+            <g className="fs-plane" transform={`translate(${G.tip.x.toFixed(1)} ${G.tip.y.toFixed(1)}) rotate(${G.tip.deg.toFixed(1)})`}><Plane /></g>
+          )}
         </svg>
       </div>
     </figure>
   );
+}
+
+/** 머리 남색 띠를 흐름 그림 아래까지 늘린다 — .ed-app 에 --fs-sky(px)를 적고, CSS 는 :has(.fs-sky) 일 때만 그 값을 쓴다 */
+function useSky(fig: RefObject<HTMLElement>) {
+  useLayoutEffect(() => {
+    const el = fig.current, app = el?.closest<HTMLElement>(".ed-app");
+    if (!el || !app) return;
+    const put = () => {
+      const r = el.getBoundingClientRect(), a = app.getBoundingClientRect();
+      app.style.setProperty("--fs-sky", `${Math.round(r.bottom - a.top + app.scrollTop + 22)}px`);
+    };
+    put();
+    const ro = new ResizeObserver(put);
+    ro.observe(el); if (el.parentElement) ro.observe(el.parentElement);
+    window.addEventListener("resize", put);
+    return () => { ro.disconnect(); window.removeEventListener("resize", put); app.style.removeProperty("--fs-sky"); };
+  }, [fig]);
 }
 
 // 스스로 숫자를 불러 그리는 판 — 분석 · 전체 데이터 · 상담 기록처럼 연락 계산이 없는 화면용
@@ -189,5 +275,5 @@ export function useFlowModel(): FlowModel | null {
 
 export function FlowSpineLive(p: Omit<Parameters<typeof FlowSpine>[0], "model">) {
   const m = useFlowModel();
-  return m ? <FlowSpine model={m} {...p} /> : <div className="fs fs-wait" aria-hidden="true" />;
+  return m ? <FlowSpine model={m} {...p} /> : <div className={`fs fs-sky fs-wait${p.leaks ? " lk" : ""}`} aria-hidden="true" />;
 }
