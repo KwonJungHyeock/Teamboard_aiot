@@ -34,7 +34,7 @@ let pass = 0, fail = 0;
 const chk = (id, c, n) => { if (c) { pass++; console.log(`OK   ${id.padEnd(30)} ${n}`); }
   else { fail++; console.log(`FAIL ${id.padEnd(30)} ${n}`); } };
 
-const files = execFileSync("git", ["ls-files", "app", "components"], { encoding: "utf-8" })
+const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "app", "components"], { encoding: "utf-8" })
   .split("\n").filter(Boolean);
 
 /* ── ① 막는 (경로, 메서드) 를 모은다 ───────────────────────────── */
@@ -103,6 +103,16 @@ for (const f of files) {
   if (!gated) continue;
   for (const m of src.matchAll(/from\s+["']@\/components\/([\w/]+)["']/g))
     for (const ext of [".tsx", ".ts"]) pageGate.set(`components/${m[1]}${ext}`, f);
+}
+// 두 단계 — 막힌 page 가 그리는 컴포넌트가 다시 그리는 것(설정 → 오류 기록, 2026-12-21).
+for (const [comp, page] of [...pageGate]) {
+  if (!files.includes(comp)) continue;
+  const src = readFileSync(comp, "utf-8");
+  const dir = comp.slice(0, comp.lastIndexOf("/"));
+  for (const m of src.matchAll(/from\s+["'](\.\/[\w-]+|@\/components\/[\w/-]+)["']/g)) {
+    const base = m[1].startsWith("./") ? `${dir}/${m[1].slice(2)}` : `components/${m[1].slice("@/components/".length)}`;
+    for (const ext of [".tsx", ".ts"]) if (!pageGate.has(base + ext)) pageGate.set(base + ext, page);
+  }
 }
 
 const FETCH = /fetch\(\s*([`"'])([^`"']*)\1\s*(?:,\s*\{([\s\S]{0,220}?)\})?/g;

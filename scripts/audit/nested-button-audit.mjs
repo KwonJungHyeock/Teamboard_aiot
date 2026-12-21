@@ -26,7 +26,7 @@ let pass = 0, fail = 0;
 const chk = (id, c, n) => { if (c) { pass++; console.log(`OK   ${id.padEnd(26)} ${n}`); }
   else { fail++; console.log(`FAIL ${id.padEnd(26)} ${n}`); } };
 
-const files = execFileSync("git", ["ls-files", "app", "components"], { encoding: "utf-8" })
+const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "app", "components"], { encoding: "utf-8" })
   .split("\n").filter((f) => f.endsWith(".tsx"));
 
 /** 주석과 글자열을 **자리를 지키며** 지운다 — 줄 번호가 안 어긋나게 공백으로. */
