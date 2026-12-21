@@ -11,7 +11,7 @@ const DAY = 86_400_000, HOUR = 3_600_000;
 /** 「지금 수업 중」 — 시작하고 이만큼 안이면서 종료가 없는 수업(metric-catalog in_class) */
 const OPEN_CUT = 3 * HOUR;
 
-/** 10분 묶음 — 플랫폼 쪽 수집기가 보낸다(받는 길은 2단계). 이름 · 이메일은 보내지 않는다 */
+/** 10분 묶음 — 플랫폼 쪽 수집기가 보낸다(받기 · 꺼내기: live.ts, 주소: /api/ed/platform/now). 이름 · 이메일은 보내지 않는다 */
 export interface LiveBundle {
   takenAt: string;
   signups: { id: number; createdAt: string; accountType: string; school: string }[];
@@ -67,24 +67,31 @@ export function nowView(x: CalcInput & { takenAt: string; openSessions?: number 
 
   if (live) {
     const day = seoulDate(live.takenAt), t = Date.parse(live.takenAt);
-    const signups = live.signups.filter((s) => seoulDate(s.createdAt) === day)
+    // 내부 계정(직원 · 테스트) 빼기 — 새벽 묶음에서 이미 내부로 본 번호 + 직접 표시 번호 + 테스트 학교 규칙.
+    //   10분 묶음에는 이메일 · 이름이 없어서, 오늘 새로 가입한 직원 계정은 다음 새벽 묶음 전까지 고객으로 보일 수 있다.
+    const staff = new Set([...x.internal.ids, ...x.users.filter((u) => isInternal(u, x.internal)).map((u) => u.id)]);
+    const mine = (id: number, school = "") => !staff.has(id) && !isInternal(
+      { id, school, name: "", email: "", accountType: "" } as PfUser, x.internal);
+    const signups = live.signups.filter((s) => seoulDate(s.createdAt) === day && mine(s.id, s.school))
       .map((s) => ({ id: s.id, type: s.accountType || "—", school: s.school, at: s.createdAt }));
-    const open = live.sessions.filter((s) => !s.endedAt && t - Date.parse(s.startedAt) <= OPEN_CUT);
-    const sales = live.payments.filter((p) => !p.refunded && seoulDate(p.paidAt) === day);
-    // 새벽 묶음 뒤에 들어온 결제만 이번 달 매출에 더한다(그 앞은 새벽 묶음의 이용권으로 이미 셌다)
+    const sessions = live.sessions.filter((s) => mine(s.teacherId));
+    const open = sessions.filter((s) => !s.endedAt && t - Date.parse(s.startedAt) <= OPEN_CUT);
+    const sales = live.payments.filter((p) => !p.refunded && seoulDate(p.paidAt) === day && mine(p.userId));
+    // 새벽 묶음 뒤에 들어온 결제만 이번 달 매출에 더한다(그 앞은 새벽 묶음의 이용권으로 이미 셌다). 수수료는 같은 비율로 뺀다
     const after = sales.filter((p) => Date.parse(p.paidAt) > Date.parse(x.takenAt) && seoulDate(p.paidAt).slice(0, 7) === seoulDate(x.takenAt).slice(0, 7));
+    const afterNet = after.reduce((a, p) => a + p.amount, 0) * (1 - C.revenue.feeRate);
     return {
       mode: "live", day, at: live.takenAt, signups,
       visitors: visit(day), visitorsPrev: visit(prevDay(day)),
       open: open.length,
       paid: { n: sales.length, won: sales.reduce((a, p) => a + p.amount, 0), est: false },
       classes: open.map((s, i) => ({ key: `${s.classId ?? "x"}-${i}`, name: s.className, teacher: s.teacherId, at: s.startedAt })),
-      ...money, revenueMonth: money.revenueMonth + after.reduce((a, p) => a + p.amount, 0),
+      ...money, revenueMonth: money.revenueMonth + afterNet,
       visits7: week(day), dim: C.revenue.dim,
-      cum: C.revenue.cumulative.map((c, i, a) => (i === a.length - 1 ? c + after.reduce((x2, p) => x2 + p.amount, 0) : c)),
+      cum: C.revenue.cumulative.map((c, i, a) => (i === a.length - 1 ? c + afterNet : c)),
       events: [
         ...signups.map((s) => ({ at: s.at, kind: "signup" as const })),
-        ...live.sessions.filter((s) => seoulDate(s.startedAt) === day).map((s) => ({ at: s.startedAt, kind: "class" as const })),
+        ...sessions.filter((s) => seoulDate(s.startedAt) === day).map((s) => ({ at: s.startedAt, kind: "class" as const })),
         ...sales.map((p) => ({ at: p.paidAt, kind: "sale" as const })),
       ],
     };

@@ -124,6 +124,13 @@ test("오류 기록 창구는 로그인 없이 막힌다", async ({ request }) =
   expect(r.status()).toBe(401);
 });
 
+test("현황 10분 묶음 받는 곳은 수집 키 없이 막힌다", async ({ request }) => {
+  const body = { takenAt: new Date().toISOString(), signups: [], sessions: [], payments: [] };
+  expect((await request.post("/api/ed/platform/now", { data: body })).status()).toBe(401);
+  const wrong = await request.post("/api/ed/platform/now", { data: body, headers: { authorization: "Bearer pfk_e2e_wrong_key_0000000000" } });
+  expect(wrong.status()).toBe(401);
+});
+
 /*
  * 없는 주소 — 2026-10 옛 화면 철거 뒤로 길이 셋이다(middleware.ts · app/v3/layout.tsx).
  *   · /v3 밖의 모르는 주소 → 홈(옛 북마크용)
