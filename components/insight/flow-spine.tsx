@@ -113,7 +113,7 @@ export function FlowSpine({ model, active = [], onNode, hrefOf, label = "최근 
 
   return (
     <figure ref={fig} className={`fs fs-sky${still ? " still" : ""}${fly ? " fly" : ""}`}
-            aria-label={`${label} — ${say}`}>
+            aria-label={`${label}, ${say}`}>
       <div className="fs-scroll">
         <svg viewBox={`0 0 ${W} ${H}`} className="fs-svg" role="presentation">
           <defs>
@@ -130,7 +130,7 @@ export function FlowSpine({ model, active = [], onNode, hrefOf, label = "최근 
             )}
           </defs>
 
-          {/* 궤적 — 번짐 · 몸통 · 가운데 빛줄 */}
+          {/* 궤적, 번짐 · 몸통 · 가운데 빛줄 */}
           <g mask={fly ? `url(#${uid}-m)` : undefined}>
             <path d={G.body} className="fs-glow" filter={`url(#${uid}-g)`} />
             <path d={G.body} style={{ fill: `url(#${uid}-y)` }} />
@@ -149,7 +149,7 @@ export function FlowSpine({ model, active = [], onNode, hrefOf, label = "최근 
             </text>
           ))}
 
-          {/* 단계 — 숫자는 위, 이름은 아래, 궤적을 가로지르는 눈금 하나 */}
+          {/* 단계, 숫자는 위, 이름은 아래, 궤적을 가로지르는 눈금 하나 */}
           {G.stages.slice(0, -1).map(({ node, x, y, w, f }) => (
             <a key={node.key} href={hrefOf(node.key)} className={`fs-st${on(node.key) ? " on" : ""}`} onClick={(e) => go(e, node.key)} style={delay(f)}>
               <title>{`${node.label} ${node.value.toLocaleString()}${node.unit} · ${node.sub}`}</title>
@@ -161,7 +161,7 @@ export function FlowSpine({ model, active = [], onNode, hrefOf, label = "최근 
             </a>
           ))}
 
-          {/* 끝 — 종이비행기와 유료 숫자 */}
+          {/* 끝, 종이비행기와 유료 숫자 */}
           {goal && (
             <a href={hrefOf(goal.node.key)} className={`fs-st goal${on(goal.node.key) ? " on" : ""}`} onClick={(e) => go(e, goal.node.key)} style={delay(1)}>
               <title>{`${goal.node.label} ${goal.node.value.toLocaleString()}${goal.node.unit} · ${goal.node.sub}`}</title>

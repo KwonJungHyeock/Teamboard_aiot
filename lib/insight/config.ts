@@ -50,7 +50,7 @@ export async function getPlatformOpen(): Promise<PlatformOpen> {
   // 깨진 채로 화면에 `NaN` 이 뜨는 것보다 로그가 남는 편이 낫다.
   if (raw !== null) {
     if (Number.isFinite(Date.parse(raw))) return { openAt: raw, source: "config" };
-    console.error(`[platform-config] ${OPEN_AT_KEY} 값을 날짜로 못 읽는다: ${JSON.stringify(raw)} — 기본값을 쓴다`);
+    console.error(`[platform-config] ${OPEN_AT_KEY} 값을 날짜로 못 읽는다: ${JSON.stringify(raw)}, 기본값을 쓴다`);
   }
   return { openAt: DEFAULT_OPEN_AT, source: "default" };
 }

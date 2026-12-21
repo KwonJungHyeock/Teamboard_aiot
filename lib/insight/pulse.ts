@@ -16,7 +16,7 @@ export interface ContactStats {
 export type ActKind = "expiring" | "budget" | "unstarted" | "idle_paid" | "new";
 export const ACT_LABEL: Record<ActKind, { title: string; why: string; say: string }> = {
   expiring: { title: "만료 임박", why: "이용권이 2주 안에 끝나요", say: "연장 · 다음 이용권 안내" },
-  budget: { title: "예산 시즌", why: "새 학년(3월) 전에 이용권이 끝나요 — 학교가 내년 예산을 정하는 때(11월~1월)", say: "다음 학년도 예산 반영 · 학교 견적 안내" },
+  budget: { title: "예산 시즌", why: "새 학년(3월) 전에 이용권이 끝나요, 학교가 내년 예산을 정하는 때(11월~1월)", say: "다음 학년도 예산 반영 · 학교 견적 안내" },
   unstarted: { title: "무료권 시작 안 함", why: "무료권을 받고 아직 「사용」을 안 눌렀어요", say: "시작 방법 · 첫 수업 도움" },
   idle_paid: { title: "유료인데 한 달째 미접속", why: "돈을 냈는데 안 쓰고 있어요 (이탈 위험)", say: "안부 · 사용 도움" },
   new: { title: "새로 가입", why: "최근 3일 안에 가입했어요", say: "환영 · 무료권 안내" },
@@ -121,10 +121,10 @@ export function computePulse(x: CalcInput, C: Calc, cs: ContactStats | null) {
   const profit = C.revenue.r30 - C.cost.month;
   lines.push({ tone: profit >= 0 ? "good" : "bad", text: C.revenue.r30 > 0
     ? `최근 30일 매출 ${won(C.revenue.r30)} · 한 달 비용 ${won(C.cost.month)} → ${profit >= 0 ? `${won(profit)} 남음` : `${won(-profit)} 모자람`}`
-    : `한 달 운영비 ${won(C.cost.month)}을 쓰는데 최근 30일 확인된 판매가 없어요 — 유료 전환이 가장 급해요` });
+    : `한 달 운영비 ${won(C.cost.month)}을 쓰는데 최근 30일 확인된 판매가 없어요, 유료 전환이 가장 급해요` });
   const top = acts.length ? Object.entries(acts.reduce<Record<string, number>>((m, a) => ({ ...m, [a.kind]: (m[a.kind] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1])[0] : null;
   lines.push({ tone: acts.length ? "mid" : "good", text: acts.length
-    ? `오늘 연락할 회원 ${acts.length}명 — 가장 많은 건 「${ACT_LABEL[top![0] as ActKind].title}」 ${top![1]}명`
+    ? `오늘 연락할 회원 ${acts.length}명, 가장 많은 건 「${ACT_LABEL[top![0] as ActKind].title}」 ${top![1]}명`
     : "오늘 따로 연락할 회원은 없어요" });
 
   // ── 배지 (자동, 저장 없음) ──

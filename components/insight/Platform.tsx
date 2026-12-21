@@ -44,8 +44,8 @@ const TABS: Tab[] = ["people", "passes", "classes", "days", "web", "cost", "term
 
 const DAY = 86_400_000;
 const kst = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
-const md = (iso: string | null) => (iso ? `${kst(iso).slice(5, 7)}.${kst(iso).slice(8, 10)}` : "—");
-const ymd = (iso: string | null) => (iso ? kst(iso).slice(0, 10).replace(/-/g, ".") : "—");
+const md = (iso: string | null) => (iso ? `${kst(iso).slice(5, 7)}.${kst(iso).slice(8, 10)}` : "없음");
+const ymd = (iso: string | null) => (iso ? kst(iso).slice(0, 10).replace(/-/g, ".") : "없음");
 const mdhm = (iso: string) => `${md(iso)} ${kst(iso).slice(11, 16)}`;
 const ago = (iso: string | null, now: number) => {
   if (!iso) return "없음";
@@ -138,7 +138,7 @@ export default function Platform() {
         { v: "web", label: "방문" }, { v: "cost", label: "비용" }, { v: "terms", label: "용어" },
       ]} />
       {v.baseFrom && v.cfg === v.internal && (
-        <p className="pf-base" role="note">내부 계정 기준을 {mdhm(v.baseFrom)}에 바꿨습니다 — 지난 수집과의 비교는 다음 수집부터.</p>
+        <p className="pf-base" role="note">내부 계정 기준을 {mdhm(v.baseFrom)}에 바꿨습니다, 지난 수집과의 비교는 다음 수집부터.</p>
       )}
       {tab === "people" && <People key={`p${init}`} v={v} now={now} init={init} onOpen={setOpen} />}
       {tab === "passes" && <Passes key={`s${init}`} v={v} now={now} init={init} onOpen={setOpen} />}
@@ -230,7 +230,7 @@ function KitUse({ v, now }: { v: View; now: number }) {
       </div>
       {q && (
         <p className="pf-note" title={`종료를 안 누른 수업이 많아(3시간 넘는 수업 ${n(q.longSessions)}회) 하루 수업 시간은 한 수업 3시간까지만 셉니다`}>
-          수업 시간 중간값 {q.medianMinutes ?? "—"}분
+          수업 시간 중간값 {q.medianMinutes === null ? "없음" : `${q.medianMinutes}분`}
           {v.latest!.extra.inquiries && ` · 플랫폼 문의 ${v.latest!.extra.inquiries.total}건(답변 대기 ${v.latest!.extra.inquiries.open}건)`}
         </p>
       )}
@@ -300,7 +300,7 @@ function People({ v, now, init, onOpen }: { v: View; now: number; init: string; 
           return (
             <button key={u.id} type="button" className="pf-tr ppl row" onClick={() => onOpen(u.id)}>
               <span className="who"><b>{pfLabel(u)}</b><small>{typeLabel(u.accountType)}{levelLabel(u.schoolLevel) && ` · ${levelLabel(u.schoolLevel)}`}{cs && <em className="pf-cs">상담 {cs.length}</em>}{isInternal(u, v.internal) && <em className="pf-int">내부</em>}</small></span>
-              <span className="sc">{u.school || "—"}</span>
+              <span className="sc">{u.school || "없음"}</span>
               <span className="dt">{ymd(u.createdAt)}</span>
               <span className="dt">{ago(u.lastLoginAt, now)}</span>
               <span>{worst ? <><StateChip s={worst.s} />{live.length > 0 && <small>{live.length}개{live.some((x) => isPaid(x.p)) ? " · 유료" : ""}</small>}</> : <small className="none">없음</small>}</span>
@@ -364,7 +364,7 @@ function Passes({ v, now, init, onOpen }: { v: View; now: number; init: string; 
           <button key={x.p.id} type="button" className="pf-tr pas2 row" onClick={() => onOpen(x.p.userId)}>
             <span className="who"><b>{pfLabel(x.u)}</b><small>{x.u!.school || typeLabel(x.u!.accountType)}</small></span>
             <span className="nm" title={kitLabel(kitName, x.p.kitId)}>{x.p.kitId ? shortKit(kitLabel(kitName, x.p.kitId)) : "키트 고르기 전"}</span>
-            <span><small>{x.p.plan || "—"} · {sourceLabel(x.p.source)}</small></span>
+            <span><small>{x.p.plan || "없음"} · {sourceLabel(x.p.source)}</small></span>
             <span className="dt">{ymd(x.p.grantedAt)}</span>
             <span className={`dt${x.s === "soon" ? " warn" : ""}`}>{x.s === "before" || x.s === "missed" ? `시작 ${dday(x.p.activateBy, now)}` : x.p.expiresAt ? `${ymd(x.p.expiresAt)}${x.s === "soon" ? ` · ${dday(x.p.expiresAt, now)}` : ""}` : "기한 없음"}</span>
             <span><StateChip s={x.s} /></span>
@@ -423,7 +423,7 @@ function Cost({ v, now }: { v: View; now: number }) {
         {C.mix.rows.map((r) => (
           <div key={r.key} className="pf-tr mix"><span className="nm">{MIX_LABEL[r.key]}</span><span>{n(r.n)}건 · {n(r.buyers)}명</span><span>{won(r.gross)}</span><span>{won(r.fee)}</span><span>{won(r.net)}</span>
             <span title={r.key === "kit" && !C.mix.kitCostSet ? "설정 › 키트 1개 원가를 넣으면 계산됩니다" : r.key === "kit" ? "남는 돈 − 키트 원가 × 판매 수" : "이용권은 서버 · 콘텐츠 원가를 아래 운영비로 따로 봅니다"}>
-              {r.margin === null ? (r.key === "kit" ? "원가 미입력" : "—") : won(r.margin)}</span></div>
+              {r.margin === null ? (r.key === "kit" ? "원가 미입력" : "없음") : won(r.margin)}</span></div>
         ))}
         <div className="pf-tr mix sum"><span>합계</span><span /><span>{won(C.mix.gross)}</span><span /><span>{won(C.mix.net)}</span><span /></div>
       </div>
@@ -484,10 +484,10 @@ function Classes({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number
           return (
             <button key={c.id} type="button" className="pf-tr cls row" onClick={() => onOpen(c.teacherId)}>
               <span className="who"><b>{c.name || "(이름 없음)"}</b><small>{c.school}{c.capacity ? ` · 정원 ${c.capacity}` : ""}</small></span>
-              <span>{u?.name ?? "—"}</span>
-              <span className="nm">{kitName.get(c.kitId) ?? "—"}</span>
+              <span>{u?.name ?? "없음"}</span>
+              <span className="nm">{kitName.get(c.kitId) ?? "없음"}</span>
               <span className="num">{c.s14} · {c.sAll}</span>
-              <span className="num">{c.chSel ? `${c.chDone}/${c.chSel}` : "—"}</span>
+              <span className="num">{c.chSel ? `${c.chDone}/${c.chSel}` : "없음"}</span>
               <span className="dt">{ago(c.lastActivityAt ?? c.lastSessionAt, now)}</span>
               <span className="scr"><TierChip t={t} score={t === "archived" ? undefined : s} />{prev !== undefined && prev !== s && t !== "archived" && <em className={`pf-d ${s > prev ? "good" : "bad"}`}>{s > prev ? "▲" : "▼"}{Math.abs(s - prev)}</em>}</span>
             </button>
@@ -496,7 +496,7 @@ function Classes({ v, now, onOpen }: { v: View; now: number; onOpen: (id: number
       </div>
       <p className="pf-note">
         클래스 활성지수 = 최근성 40 + 최근 14일 수업 40 + 진도 20(고른 챕터 중 끝낸 비율).
-        {loose > 0 && ` 최근 14일 수업 중 ${n(loose)}회는 클래스 없이 열려 여기 안 잡힙니다 — 「회원」 탭의 활성지수는 이것까지 셉니다.`}
+        {loose > 0 && ` 최근 14일 수업 중 ${n(loose)}회는 클래스 없이 열려 여기 안 잡힙니다, 「회원」 탭의 활성지수는 이것까지 셉니다.`}
       </p>
       <KitUse v={v} now={now} />
     </>
@@ -531,11 +531,11 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
           {u.email ? <><dt>이메일</dt><dd>{u.email}</dd></> : <><dt>연락</dt><dd title="이름 · 이메일은 업무관리에 남기지 않습니다(국외 보관 줄이기). 플랫폼 관리 화면에서 회원 번호로 찾으세요.">플랫폼에서 #{u.id}</dd></>}
           <dt>가입</dt><dd>{ymd(u.createdAt)} ({ago(u.createdAt, now)})</dd>
           <dt>마지막 접속</dt><dd>{u.lastLoginAt ? `${ymd(u.lastLoginAt)} (${ago(u.lastLoginAt, now)})` : "없음"} · 30일 {u.logins30}번</dd>
-          <dt>로그인</dt><dd>{u.loginMethods.map((m) => LOGIN_METHODS[m] ?? m).join(" · ") || "—"}</dd>
+          <dt>로그인</dt><dd>{u.loginMethods.map((m) => LOGIN_METHODS[m] ?? m).join(" · ") || "없음"}</dd>
           <dt>수업</dt><dd>7일 {u.s7} · 14일 {u.s14} · 30일 {u.s30} · 전체 {u.sAll}회{u.lastSessionAt && ` (마지막 ${ago(u.lastSessionAt, now)})`}</dd>
           <dt>마케팅 동의</dt><dd>{u.marketing ? "동의" : "안 함"}</dd>
           {u.suspendedAt && <><dt>정지</dt><dd>{ymd(u.suspendedAt)}</dd></>}
-          {internal && <><dt>구분</dt><dd>내부 계정 ({reason}) — 회원 숫자에서 뺍니다</dd></>}
+          {internal && <><dt>구분</dt><dd>내부 계정 ({reason}), 회원 숫자에서 뺍니다</dd></>}
         </dl>
         {v.me.admin && !locked && (
           <button type="button" className="ed-btn sm pf-mark" onClick={() => void mark()}>{internal ? "회원으로 되돌리기" : "내부 계정으로 표시 (우리 팀 · 테스트)"}</button>
@@ -543,7 +543,7 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
         <h3>이용권 <small>{ps.length}</small></h3>
         {ps.length === 0 ? <div className="ed-empty">없습니다</div> : ps.map(({ p, s }) => (
           <div key={p.id} className="pf-dr-row">
-            <span><b>{kitLabel(kitName, p.kitId)}</b><small>{p.plan || "—"} · {sourceLabel(p.source)} · 받은 날 {md(p.grantedAt)}</small></span>
+            <span><b>{kitLabel(kitName, p.kitId)}</b><small>{p.plan || "없음"} · {sourceLabel(p.source)} · 받은 날 {md(p.grantedAt)}</small></span>
             <span className="r"><StateChip s={s} /><small>{s === "before" ? `기한 ${dday(p.activateBy, now)}` : p.expiresAt ? `~${ymd(p.expiresAt)}` : "기한 없음"}</small></span>
           </div>
         ))}
@@ -588,7 +588,7 @@ export function KeyModal({ v, onClose, onMade }: { v: Pick<View, "key">; onClose
         {v.key && !key && <p className="st">지금 키: <code>{v.key.prefix}…</code> · 만든 날 {ymd(v.key.createdAt)} · 마지막 수신 {v.key.lastUsedAt ? mdhm(v.key.lastUsedAt) : "아직 없음"}</p>}
         {key ? (
           <>
-            <label className="ed-field"><span>새 키 — 수집기 설정(TB_KEY)에 넣으세요</span>
+            <label className="ed-field"><span>새 키, 수집기 설정(TB_KEY)에 넣으세요</span>
               <input className="ed-input" readOnly value={key} onFocus={(e) => e.currentTarget.select()} /></label>
             <label className="ed-field"><span>보낼 주소(TB_URL)</span>
               <input className="ed-input" readOnly value={`${origin}/api/ed/platform/ingest`} onFocus={(e) => e.currentTarget.select()} /></label>
@@ -717,7 +717,7 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
           <textarea className="ed-input" value={q} onChange={(e) => setQ(e.target.value)} disabled={busy}
             rows={Math.min(8, Math.max(2, q.split("\n").length))}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); addFromText(); } }}
-            placeholder={"이메일 · 회원 번호를 붙여 넣으세요 — 여러 개 한 번에 (한 줄에 하나 또는 쉼표로)\n학교를 적으면 맞는 회원을 찾아 줍니다"} aria-label="제외할 계정" />
+            placeholder={"이메일 · 회원 번호를 붙여 넣으세요, 여러 개 한 번에 (한 줄에 하나 또는 쉼표로)\n학교를 적으면 맞는 회원을 찾아 줍니다"} aria-label="제외할 계정" />
           <div className="pf-int-addbar">
             <small>
               {parsed.bulk
@@ -760,7 +760,7 @@ export function InternalModal({ v, onClose, onSaved }: { v: Pick<View, "internal
               const e = r.e;
               return (
                 <div key={r.k} className="pf-dr-row">
-                  <span><b title={e}>{e}</b><small title={us.map((u) => who(u)).join(", ")}>{us.length ? us.map((u) => who(u)).join(", ") : "아직 가입 안 함 — 가입하면 바로 빠짐"}</small></span>
+                  <span><b title={e}>{e}</b><small title={us.map((u) => who(u)).join(", ")}>{us.length ? us.map((u) => who(u)).join(", ") : "아직 가입 안 함, 가입하면 바로 빠짐"}</small></span>
                   <button type="button" className="ed-btn sm" disabled={busy} onClick={() => removeEmail(e)} aria-label={`${e} 삭제`}>삭제</button>
                 </div>
               );
@@ -900,7 +900,7 @@ function Web({ admin }: { admin: boolean }) {
         {on.length === 0 && <div className="ed-empty pf-none">분석이 켜진 프로젝트가 없습니다</div>}
       </div>
       {off.length > 0 && (
-        <p className="pf-note">분석이 꺼져 있는 프로젝트 {off.length}개: {off.map((p) => p.name).join(" · ")} — Vercel 에서 그 프로젝트의 Analytics 를 켜고 코드에 Web Analytics 를 넣으면 다음 날부터 쌓입니다.{off.some((p) => p.error) && " (일부는 가져오는 중 오류)"}</p>
+        <p className="pf-note">분석이 꺼져 있는 프로젝트 {off.length}개: {off.map((p) => p.name).join(" · ")}, Vercel 에서 그 프로젝트의 Analytics 를 켜고 코드에 Web Analytics 를 넣으면 다음 날부터 쌓입니다.{off.some((p) => p.error) && " (일부는 가져오는 중 오류)"}</p>
       )}
       {cur && (
         <div className="pf-grid">

@@ -38,12 +38,12 @@ export function StageStrip({ current, values, onGo }: {
   onGo: (k: StageKey) => void;
 }) {
   return (
-    <nav className="kp-nums an-tabs" aria-label="분석 네 구간 — 유입에서 비용·매출까지">
+    <nav className="kp-nums an-tabs" aria-label="분석 네 구간, 유입에서 비용·매출까지">
       {STAGES.map((s) => {
         const v = values[s.key], on = current === s.key;
         return (
           <button key={s.key} type="button" className={`kp-num${on ? " on" : ""}`} aria-current={on ? "page" : undefined} onClick={() => onGo(s.key)}
-            title={s.q} aria-label={`${s.no} ${s.label} — ${v.what} ${v.value}${v.unit}${v.alert ? `, ${v.alert}` : ""}`}>
+            title={s.q} aria-label={`${s.no} ${s.label}, ${v.what} ${v.value}${v.unit}${v.alert ? `, ${v.alert}` : ""}`}>
             <b className="tn">{v.value}<small>{v.unit}</small><DeltaTag d={v.delta} /></b>
             <span>{s.no} {s.label}</span>
             <small>{v.what}{v.alert && <em className="an-alert"> · {v.alert}</em>}</small>
@@ -110,7 +110,7 @@ export function StepFunnel({ steps, worst, selected, onSelect }: {
               <span className="nm"><i>{s.no}</i>{s.label}</span>
               <span className="tr">{pend ? <span className="hatch">{s.pending}</span>
                 : <span className="br" style={{ width: `${first ? Math.max(1.5, (s.n! / first) * 100) : 0}%` }} />}</span>
-              <span className="nu">{pend ? "—" : <><strong>{s.n!.toLocaleString()}</strong><small>{first ? `${Math.round((s.n! / first) * 100)}%` : ""}</small></>}</span>
+              <span className="nu">{pend ? "수집 전" : <><strong>{s.n!.toLocaleString()}</strong><small>{first ? `${Math.round((s.n! / first) * 100)}%` : ""}</small></>}</span>
             </div>
           </li>
         );
@@ -130,9 +130,9 @@ export function Breakdown({ cols, rows, worst }: {
         <tbody>
           {rows.map((r) => (
             <tr key={r.label} className={r.base < SMALL_N ? "few" : undefined}>
-              <th title={r.base < SMALL_N ? `${SMALL_N}명 미만 — 비율 대신 사람 수` : undefined}>{r.label}</th><td className="n">{r.base}명</td>
+              <th title={r.base < SMALL_N ? `${SMALL_N}명 미만, 비율 대신 사람 수` : undefined}>{r.label}</th><td className="n">{r.base}명</td>
               {r.vals.map((v, i) => {
-                if (v === null) return <td key={i} className="na">—</td>;
+                if (v === null) return <td key={i} className="na">없음</td>;
                 // 잡음 규칙(lib/insight/metric-catalog.ts): 30명 미만 달은 사람 수로 적고 색은 옅게 — 모양만 보이게
                 const pc = r.base ? v / r.base : 0, lv = r.base < 5 ? -1 : Math.min(4, Math.floor(pc * 5));
                 const few = r.base < SMALL_N;
@@ -156,7 +156,7 @@ export function PeopleList({ title, people, now, max = 8, onContact }: { title: 
       <ul>
         {people.slice(0, max).map((p) => (
           <li key={p.id}>
-            <span className="who"><b>{p.name || `회원 #${p.id}`}</b><small>{p.school || p.email || "—"}</small></span>
+            <span className="who"><b>{p.name || `회원 #${p.id}`}</b><small>{p.school || p.email || "없음"}</small></span>
             <span className="d" title="가입">가입 {ago(p.signedAt)}</span>
             <span className="d" title="마지막 접속">접속 {ago(p.lastLoginAt)}</span>
             {onContact && <button type="button" className="ed-btn sm" onClick={() => onContact(p)}>연락</button>}

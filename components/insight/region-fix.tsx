@@ -28,7 +28,7 @@ export function RegionFix({ unknown, regions, onClose, onSaved, onErr }: {
   return (
     <Modal onClose={onClose} label="학교 지역" width={520}>
       <div className="rf">
-        <h2 title="학교 이름으로 시도를 못 읽은 곳만 — 고르면 바로 저장">학교 지역 <small>모름 {unknown.length}곳</small></h2>
+        <h2 title="학교 이름으로 시도를 못 읽은 곳만, 고르면 바로 저장">학교 지역 <small>모름 {unknown.length}곳</small></h2>
         {unknown.length === 0 ? <p className="rf-empty">모르는 학교 없음</p> : (
           <ul className="rf-list">
             {unknown.map((u) => (

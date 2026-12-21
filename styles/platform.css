@@ -435,21 +435,71 @@
 .pf-tr.accr { grid-template-columns: 96px minmax(70px, 1fr) minmax(120px, 1.6fr) 48px minmax(90px, 1fr); font-size: 13px; }
 .pf-tr.accr .ip { color: var(--sub); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
 
-/* 「보는 법」 (components/insight/how-to.tsx) — 네 탭 지도 + 지금 탭 세 줄. 상자 없이 번호 · 얇은 선으로 */
-.ht { gap: 16px; }
-.ht-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
-.ht-map button { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 8px; width: 100%; padding: 10px 6px 12px; border: 0; border-bottom: 2px solid var(--line); background: none; font: inherit; text-align: left; cursor: pointer; color: var(--sub); }
-.ht-map button i { grid-row: span 2; font-style: normal; font-size: 22px; font-weight: 800; color: var(--faint); font-variant-numeric: tabular-nums; }
-.ht-map button b { font-size: 14.5px; font-weight: 800; }
-.ht-map button small { font-size: 12px; color: var(--faint); }
-.ht-map button:hover b { color: var(--ink); }
-.ht-map button.on { border-bottom-color: var(--ink); color: var(--ink); }
-.ht-map button.on i { color: var(--accent); }
-.ht-tab h3 { margin: 4px 0 8px; font-size: 16px; font-weight: 800; color: var(--ink); }
-.ht-tab h3 small { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--faint); }
-.ht-tab ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.55; color: var(--sub); }
-.ht-go { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
+/* 「보는 법」 (components/insight/how-to.tsx): 위 남색 한 주 지도 + 아래 고른 탭의 작은 화면 도식 · 번호 셋.
+   남색 · 노랑은 현황 머리와 같은 색. 도식 선은 화면 선 색(--line)으로 */
+.ht { gap: 14px; }
+.ht-sky { display: block; width: 100%; height: auto; border-radius: 12px; background: #0e2a40; }
+.ht-trail { fill: none; stroke: rgba(255, 255, 255, .5); stroke-width: 2; }
+.ht-trail.dash { stroke-dasharray: 3 5; stroke: rgba(255, 255, 255, .3); }
+.ht-chev { fill: none; stroke: rgba(255, 255, 255, .6); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ht-chev.y, .ht-loop { stroke: #ffc72c; }
+.ht-loop { fill: none; stroke-width: 1.6; stroke-dasharray: 2 4; stroke-linecap: round; }
+.ht-say { font-size: 11px; text-anchor: middle; fill: rgba(220, 232, 242, .55); }
+.ht-say.y { fill: rgba(255, 199, 44, .85); font-weight: 700; }
+.ht-node { cursor: pointer; outline: none; }
+.ht-hit { fill: transparent; }
+.ht-node:hover .ht-hit { fill: rgba(255, 255, 255, .06); }
+.ht-node:focus-visible .ht-dot { stroke: #ffc72c; stroke-width: 3; }
+.ht-dot { fill: #0e2a40; stroke: rgba(255, 255, 255, .85); stroke-width: 1.6; }
+.ht-n { font-size: 14px; font-weight: 800; text-anchor: middle; fill: #fff; }
+.ht-name { font-size: 15px; font-weight: 800; text-anchor: middle; fill: rgba(255, 255, 255, .8); }
+.ht-when { font-size: 11px; text-anchor: middle; fill: rgba(220, 232, 242, .5); }
+.ht-node.on .ht-dot { fill: #ffc72c; stroke: #ffe08a; }
+.ht-node.on .ht-n { fill: #0e2a40; }
+.ht-node.on .ht-name { fill: #fff; }
+.ht-node.on .ht-when { fill: rgba(255, 199, 44, .8); }
+.ht-glow { fill: none; stroke: #ffc72c; stroke-width: 8; stroke-opacity: .18; }
+
+.ht-screen { display: block; width: 100%; height: auto; margin: 4px 0 2px; overflow: visible; }
+.ht-screen text { font-size: 11px; text-anchor: middle; fill: var(--sub); }
+.ht-screen text[text-anchor="start"] { text-anchor: start; }
+.ht-screen text[text-anchor="end"] { text-anchor: end; }
+.ht-screen .hs-h { font-weight: 700; fill: var(--ink); }
+.ht-screen .hs-h.off { font-weight: 600; fill: var(--faint); }
+.ht-screen .hs-c.red { fill: var(--red); font-weight: 700; }
+.ht-screen .hs-c.gold { fill: #c98f00; font-weight: 800; font-size: 13px; }
+.ht-screen .hs-c.acc { fill: var(--accent); font-weight: 700; }
+.ht-screen .hs-c.inv { fill: #fff; font-weight: 700; }
+.ht-screen .hs-wl { fill: rgba(232, 240, 247, .75); }
+.hs-navy { fill: #0e2a40; }
+.hs-trail { stroke: #ffc72c; stroke-width: 2; }
+.hs-node { fill: #0e2a40; stroke: #fff; stroke-width: 1.6; }
+.hs-node.ink { fill: var(--surface); stroke: var(--ink); }
+.hs-gold { fill: #ffc72c; }
+.hs-wbar { fill: rgba(255, 255, 255, .3); }
+.hs-cum { fill: none; stroke: #ffc72c; stroke-width: 2; stroke-linejoin: round; }
+.hs-tag { fill: rgba(255, 255, 255, .12); }
+.hs-ln { stroke: var(--line); stroke-width: 1; }
+.hs-ink2 { stroke: var(--ink); stroke-width: 2; }
+.hs-bar { fill: var(--line); }
+.hs-dot { fill: var(--line); }
+.hs-head { fill: var(--line); opacity: .55; }
+.hs-spine { stroke: var(--ink); stroke-linecap: round; opacity: .8; }
+.hs-leak { stroke: var(--red); stroke-linecap: round; stroke-dasharray: 3 4; }
+.hs-red { fill: var(--red); fill-opacity: .1; }
+.hs-pill { fill: none; stroke: var(--line); stroke-width: 1; }
+.hs-pill.on { fill: #0e2a40; stroke: #0e2a40; }
+.hs-track { fill: var(--line); opacity: .7; }
+.hs-link { fill: none; stroke: #ffc72c; stroke-width: 1.6; stroke-dasharray: 2 3; }
+.hs-out { opacity: .45; }
+.hs-strike { stroke: var(--faint); stroke-width: 1; }
+.hs-m circle { fill: #ffc72c; stroke: #0e2a40; stroke-width: 1.5; }
+.ht-screen .hs-m text { fill: #0e2a40; font-weight: 800; font-size: 12px; }
+.ht-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 6px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px solid var(--line); }
+.ht-keys li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; min-width: 0; }
+.ht-keys i { grid-row: span 2; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #ffc72c; color: #0e2a40; box-shadow: inset 0 0 0 1.5px #0e2a40; font-style: normal; font-size: 11.5px; font-weight: 800; }
+.ht-keys b { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.ht-keys small { font-size: 12px; line-height: 1.45; color: var(--faint); }
+.ht-go { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
 .ht-go:hover { text-decoration: underline; }
-.pf-key p.ht-week { padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--faint); }
-.ht-week b { color: var(--ink); }
-@media (max-width: 640px) { .ht-map { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .ht-keys { grid-template-columns: 1fr; gap: 8px; } }

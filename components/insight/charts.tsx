@@ -8,7 +8,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Source } from "@/lib/insight/glossary";
 
 export type Tone = "good" | "mid" | "bad" | "none";
-export const TONE_LABEL: Record<Tone, string> = { good: "좋음", mid: "주의", bad: "나쁨", none: "—" };
+export const TONE_LABEL: Record<Tone, string> = { good: "좋음", mid: "주의", bad: "나쁨", none: "기준 없음" };
 
 // ── 숫자 바뀜 (2026-12-21 대표: 모션 B) ──────────────────────────────
 // 0에서 세어 올리지 않는다. 숫자는 가만히 두고, 바뀌었으면 옆에 「▲ 6%p」 꼬리표가 한 번 떠서 남는다.
@@ -140,7 +140,7 @@ export function Chart({ labels, series, kind = "line", height = 180, fmt = (v) =
               <stop offset="1" className={`cx-s${s.color ?? k + 1}`} stopOpacity="0" />
             </linearGradient>
           ))}
-          {/* 막대 질감 — 위는 진하고 아래로 옅게 */}
+          {/* 막대 질감, 위는 진하고 아래로 옅게 */}
           <linearGradient id={`${id}b`} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" className={`cx-s${series[0]?.color ?? 1}`} stopOpacity="1" />
             <stop offset="1" className={`cx-s${series[0]?.color ?? 1}`} stopOpacity=".5" />

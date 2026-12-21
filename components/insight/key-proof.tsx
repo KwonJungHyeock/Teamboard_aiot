@@ -35,7 +35,7 @@ const DAY = 86_400_000;
 const n = (v: number) => Math.round(v).toLocaleString("ko-KR");
 const kstIso = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
 const kst = (iso: string) => { const s = kstIso(iso); return `${s.slice(5, 7)}.${s.slice(8, 10)} ${s.slice(11, 16)}`; };
-const md = (iso: string | null) => (iso ? `${kstIso(iso).slice(5, 7)}.${kstIso(iso).slice(8, 10)}` : "—");
+const md = (iso: string | null) => (iso ? `${kstIso(iso).slice(5, 7)}.${kstIso(iso).slice(8, 10)}` : "없음");
 const ago = (iso: string | null, now: number) => {
   if (!iso) return "없음";
   const d = Math.floor((now - Date.parse(iso)) / DAY);
@@ -67,7 +67,7 @@ export function KeyProof({ raw, ins, C, keys, sel, onPick }: { raw: KeyRaw; ins:
     const vs = (mine: number, theirs: number | undefined, what: string, unit: string) => theirs === undefined
       ? { ok: true, text: `명단 ${n(mine)}${unit}` }
       : { ok: mine === theirs, text: `명단 ${n(mine)}${unit} · ${what} ${n(theirs)}${unit}` };
-    const who = (u: PfUser | undefined) => <span className="who"><b>{pfLabel(u)}</b><small>{u?.school || "—"}</small></span>;
+    const who = (u: PfUser | undefined) => <span className="who"><b>{pfLabel(u)}</b><small>{u?.school || "없음"}</small></span>;
 
     const a7 = people.filter((u) => u.lastLoginAt && now - Date.parse(u.lastLoginAt) <= 7 * DAY)
       .sort((a, b) => Date.parse(b.lastLoginAt!) - Date.parse(a.lastLoginAt!));
@@ -83,7 +83,7 @@ export function KeyProof({ raw, ins, C, keys, sel, onPick }: { raw: KeyRaw; ins:
         how: M.ns_teachers.how, howTip: `수업 수: ${M.ns_sessions.how}`, src: M.ns_teachers.src, out,
         check: vs(s7n, raw.activityOk ? daily.slice(-7).reduce((a, d) => a + d.sessions, 0) : undefined, "날짜별 합", "회"),
         trend: { title: "주별 수업", labels: weeks.map((w) => `${w.slice(5, 7)}.${w.slice(8, 10)}${w === thisWk ? `~${DOW}` : ""}`), values: weeks.map((w) => wk.get(w) ?? 0), kind: "bar",
-                 note: `이번 주 ${n(wtd)} · 지난주 ${n(lwtd)}`, tip: `이번 주(월~${DOW}) ${n(wtd)}회 · 지난주 ${DOW}요일까지 ${n(lwtd)}회 — 같은 길이끼리 견줌${dailyNote ? ` · ${dailyNote}` : ""}` },
+                 note: `이번 주 ${n(wtd)} · 지난주 ${n(lwtd)}`, tip: `이번 주(월~${DOW}) ${n(wtd)}회 · 지난주 ${DOW}요일까지 ${n(lwtd)}회, 같은 길이끼리 견줌${dailyNote ? ` · ${dailyNote}` : ""}` },
         cols: ["회원", "7일 수업", "마지막 수업"], rows: s7.map((u) => ({ k: u.id, uid: u.id, cells: [who(u), `${n(u.s7)}회`, ago(u.lastSessionAt, now)] })),
         more: `${ALL}?tab=people&f=s7`, moreLabel: "회원 표",
       },
@@ -131,7 +131,7 @@ export function KeyProof({ raw, ins, C, keys, sel, onPick }: { raw: KeyRaw; ins:
         <div className="ed-seg" role="tablist" aria-label="근거를 볼 숫자">
           {mine.map((e) => (
             <button key={e.key} type="button" role="tab" aria-selected={e.key === E?.key} className={e.key === E?.key ? "on" : ""}
-                    onClick={() => onPick(e.key === E?.key ? null : e.key)} title={`${e.sub} — ${e.how}`}>
+                    onClick={() => onPick(e.key === E?.key ? null : e.key)} title={`${e.sub}, ${e.how}`}>
               {e.label} <b className={e.warn ? "warn" : ""}>{e.fmt(e.value)}{e.unit}</b>
             </button>
           ))}
@@ -155,7 +155,7 @@ export function KeyProof({ raw, ins, C, keys, sel, onPick }: { raw: KeyRaw; ins:
             <Chart kind={E.trend.kind} labels={E.trend.labels} height={200} ariaLabel={`${E.trend.title} 추이`}
                    series={[{ name: E.trend.title, values: E.trend.values, area: E.trend.kind === "line" }]} fmt={(v) => n(v)} />
           </div>
-        ) : <div className="kp-chart none"><p>날짜별 기록이 없는 숫자예요 — 명단이 근거입니다.</p></div>}
+        ) : <div className="kp-chart none"><p>날짜별 기록이 없는 숫자예요, 명단이 근거입니다.</p></div>}
       </section>
 
       <section className="kp-list" aria-label={`${E.label} 명단`}>

@@ -34,7 +34,7 @@ export function RegionMap({ regions, focus, hover, onFocus, onHover, unknown, kn
     const on = focus === r;
     return {
       role: "listitem", tabIndex: 0,
-      "aria-label": `${r} — 7일 수업 ${by.get(r)?.s7 ?? 0}회, 학교 ${by.get(r)?.schools ?? 0}곳, 회원 ${by.get(r)?.members ?? 0}명`,
+      "aria-label": `${r}, 7일 수업 ${by.get(r)?.s7 ?? 0}회, 학교 ${by.get(r)?.schools ?? 0}곳, 회원 ${by.get(r)?.members ?? 0}명`,
       onClick: () => onFocus(on ? null : r),
       onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onFocus(on ? null : r); } },
       onMouseEnter: () => onHover(r), onMouseLeave: () => onHover(null), onFocus: () => onHover(r), onBlur: () => onHover(null),
@@ -82,7 +82,7 @@ export function RegionMap({ regions, focus, hover, onFocus, onHover, unknown, kn
             </g>
           )}
 
-          {/* 빛 기둥 — 바닥 원판 + 위로 옅어지는 기둥. 이번 주 수업이 열린 곳은 물결 */}
+          {/* 빛 기둥, 바닥 원판 + 위로 옅어지는 기둥. 이번 주 수업이 열린 곳은 물결 */}
           <g className="rm-marks" pointerEvents="none">
             {order.map((r) => {
               const s = by.get(r); const v = s?.[metric] ?? 0; if (!v) return null;
@@ -100,7 +100,7 @@ export function RegionMap({ regions, focus, hover, onFocus, onHover, unknown, kn
             })}
           </g>
 
-          {/* 이름 · 숫자 — 맨 위 층 */}
+          {/* 이름 · 숫자, 맨 위 층 */}
           <g className="rm-labels" aria-hidden="true">
             {order.map((r) => {
               const s = by.get(r); const v = s?.[metric] ?? 0;

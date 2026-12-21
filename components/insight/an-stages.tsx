@@ -109,7 +109,7 @@ export function AnalysisView({ stage, raw, ins, web, onGo, proof }: { stage: Sta
         <MetricCards items={[
           { label: "챕터 끝낸 비율", value: chap.value, unit: chap.unit, base: chap.small ? chap.base : `고른 ${A.content.chSel}개 중 ${A.content.chDone}개`, hero: true, how: "열린 클래스에서 끝낸 챕터 ÷ 고른 챕터", src: "AWS DB" },
           { label: "이번 주 쓰인 제품", value: String(A.content.used7), unit: `/ ${A.content.kitsAll}`, how: "최근 7일 수업이 1회 이상인 제품 ÷ 공개 제품", src: "AWS DB" },
-          ...(A.content.hot ? [{ label: "가장 활발", value: String(A.content.hot.index), unit: `% · ${shortKit(A.content.hot.name)}`, how: "이번 주 수업 ÷ 평소(30일 주 평균) — 30일 5회 넘는 제품만", src: "계산" as const }] : []),
+          ...(A.content.hot ? [{ label: "가장 활발", value: String(A.content.hot.index), unit: `% · ${shortKit(A.content.hot.name)}`, how: "이번 주 수업 ÷ 평소(30일 주 평균), 30일 5회 넘는 제품만", src: "계산" as const }] : []),
           { label: "많이 멈추는 챕터", value: "", pending: "2차 수집" },
         ]} />
         <div className="lw-grid">

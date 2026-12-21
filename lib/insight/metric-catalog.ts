@@ -91,7 +91,7 @@ export const METRICS: Metric[] = [
   {
     key: "today_visit", name: "오늘 방문", unit: "명",
     how: "플랫폼 화면을 연 방문자 (Vercel 이 하루 단위로 센 값)", window: "오늘 · 지금은 어제 하루", src: ["Vercel"],
-    out: "사람 단위가 아니라 방문자 단위 — 가입 · 수업 흐름에 넣지 않는다",
+    out: "사람 단위가 아니라 방문자 단위, 가입 · 수업 흐름에 넣지 않는다",
     owner: "데이터 담당", avail: "now", v: 1, since: "2026-12-21",
   },
   {
@@ -118,7 +118,7 @@ export const METRIC: Record<MetricKey, Metric> = Object.fromEntries(METRICS.map(
 
 /** 정의를 바꾼 기록 — 새 줄은 위에 */
 export const HISTORY: { on: string; what: string }[] = [
-  { on: "2026-12-21", what: "v1.1 현황(오늘) 숫자 다섯 추가 — 오늘 가입 · 오늘 방문 · 지금 수업 중 · 이번 달 매출(추정) · 유료 전환 후보" },
+  { on: "2026-12-21", what: "v1.1 현황(오늘) 숫자 다섯 추가, 오늘 가입 · 오늘 방문 · 지금 수업 중 · 이번 달 매출(추정) · 유료 전환 후보" },
   { on: "2026-12-17", what: "v1 처음 정함 · 북극성 v1 = 수업 연 선생님 + 주간 수업" },
 ];
 

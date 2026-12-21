@@ -163,7 +163,7 @@ function Num({ i, label, value, unit, tip, money, fmt = n }: { i: number; label:
     <g className={`nw-st${money ? " money" : ""}`}>
       <title>{tip}</title>
       <text x={x} y={y - 84} className="nw-l">{label}</text>
-      <text key={bump} x={x} y={y - 32} className={`nw-v${bump ? " up" : ""}`}>{value === null ? "—" : fmt(value)}<tspan className="u" dx={5}>{unit}</tspan></text>
+      <text key={bump} x={x} y={y - 32} className={`nw-v${bump ? " up" : ""}`}>{value === null ? <tspan className="u">없음</tspan> : <>{fmt(value)}<tspan className="u" dx={5}>{unit}</tspan></>}</text>
     </g>
   );
 }
@@ -212,7 +212,7 @@ function Stages({ v, word, live, still }: { v: NowView; word: string; live: bool
         <linearGradient id="nw-tr" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#ffc72c" stopOpacity=".25" /><stop offset="1" stopColor="#ffc72c" /></linearGradient>
         <linearGradient id="nw-ar" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ffc72c" stopOpacity=".28" /><stop offset="1" stopColor="#ffc72c" stopOpacity="0" /></linearGradient>
       </defs>
-      {/* 구간 사이 가는 선 — 그림 칸에만 */}
+      {/* 구간 사이 가는 선, 그림 칸에만 */}
       {[1, 2, 3].map((k) => <line key={k} x1={k * CW} x2={k * CW} y1={GY0 - 8} y2={H - 2} className="nw-sep" />)}
       {/* 줄기 */}
       <path d={path} className="nw-glow" />
@@ -223,7 +223,7 @@ function Stages({ v, word, live, still }: { v: NowView; word: string; live: bool
         <circle cx={p.x} cy={p.y} r={4} className={`nw-node${i === 3 ? " money" : ""}`} />
       </g>)}
 
-      <Num i={0} label={`${word} 방문`} value={v.visitors} unit="명" tip={`${M.today_visit.how} — ${M.today_visit.out}`} />
+      <Num i={0} label={`${word} 방문`} value={v.visitors} unit="명" tip={`${M.today_visit.how}, ${M.today_visit.out}`} />
       <Num i={1} label={`${word} 가입`} value={v.signups.length} unit="명" tip={M.today_signup.how} />
       <Num i={2} label={live ? "지금 수업 중" : "받을 때 열려 있던 수업"} value={v.open} unit="반" tip={M.in_class.how} />
       <Num i={3} label="이번 달 매출 · 추정" value={v.revenueMonth} unit="원" money fmt={won} tip={`${M.revenue_month.how} · ${M.revenue_month.out}`} />
@@ -231,23 +231,23 @@ function Stages({ v, word, live, still }: { v: NowView; word: string; live: bool
       {/* ① 7일 방문 */}
       {v.visits7.map((d, k) => {
         const h = d.v === null ? 0 : Math.max(2, (d.v / vmax) * (GY1 - GY0));
-        return <rect key={d.d} x={PAD + k * (bw + 8)} y={GY1 - h} width={bw} height={h} rx={3} className={`nw-bar${k === 6 ? " on" : ""}`}><title>{`${md(d.d)} ${d.v ?? "—"}명`}</title></rect>;
+        return <rect key={d.d} x={PAD + k * (bw + 8)} y={GY1 - h} width={bw} height={h} rx={3} className={`nw-bar${k === 6 ? " on" : ""}`}><title>{`${md(d.d)} ${d.v === null ? "기록 없음" : `${d.v}명`}`}</title></rect>;
       })}
       <line x1={PAD} x2={PAD + GW} y1={GY1 + 0.5} y2={GY1 + 0.5} className="nw-base" />
       <text x={PAD} y={H - 6} className="nw-hr">7일</text>
       {v.visitorsPrev !== null && <text x={PAD + GW} y={H - 6} className="nw-hr" textAnchor="end">전날 {n(v.visitorsPrev)}</text>}
 
-      {/* ② 가입 — 0–24시 */}
+      {/* ② 가입, 0–24시 */}
       {strip(1)}
       {v.events.filter((e) => e.kind === "signup").map((e) => dot(1, e, 262, "signup"))}
 
-      {/* ③ 수업 — 열린 수업은 시작부터 지금까지 띠, 나머지는 시작 점 */}
+      {/* ③ 수업, 열린 수업은 시작부터 지금까지 띠, 나머지는 시작 점 */}
       {strip(2)}
       {live && v.classes.map((c) => <rect key={c.key} x={hourX(2, c.at)} y={258} width={Math.max(4, hourX(2, v.at) - hourX(2, c.at))} height={8} rx={4} className="nw-open"><title>{`${c.name} · ${hm(c.at)}부터`}</title></rect>)}
       {v.events.filter((e) => e.kind === "class").map((e) => dot(2, e, 262, "class"))}
       {!live && <text x={2 * CW + PAD + GW} y={GY0 + 4} className="nw-hr" textAnchor="end">{word} 수업한 반 {v.classes.length}</text>}
 
-      {/* ④ 매출 — 이번 달 곡선 · 목표 · 그날 결제 */}
+      {/* ④ 매출, 이번 달 곡선 · 목표 · 그날 결제 */}
       {v.target && <><line x1={mx(0)} x2={mx(v.dim - 1)} y1={my(v.target)} y2={my(v.target)} className="nw-goal" /><text x={mx(v.dim - 1)} y={my(v.target) - 5} className="nw-hr goal" textAnchor="end">목표 {won(v.target)}</text></>}
       {last >= 0 && <><path d={`${line} L${mx(last).toFixed(1)} ${GY1} L${mx(0).toFixed(1)} ${GY1} Z`} fill="url(#nw-ar)" />
         <path d={line} className="nw-cum" /><circle cx={mx(last)} cy={my(v.cum[last])} r={4} className="nw-node money" /></>}

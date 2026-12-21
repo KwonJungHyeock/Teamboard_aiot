@@ -51,7 +51,7 @@ export function KitChart({ kits, focus, onFocus, onHover, max = 6 }: {
           return (
             <li key={k.id}>
               <button type="button" className={`kc-row ${t.cls}${on ? " on" : ""}${dim ? " dim" : ""}`} aria-pressed={on}
-                aria-label={`${k.name} — 이번 주 ${k.s7}회, 30일 ${k.s30}회, 평소의 ${k.index}% (${t.label}), 교사 ${k.teachers}명`}
+                aria-label={`${k.name}, 이번 주 ${k.s7}회, 30일 ${k.s30}회, 평소의 ${k.index}% (${t.label}), 교사 ${k.teachers}명`}
                 onClick={() => onFocus(on ? null : k.id)}
                 onMouseEnter={() => onHover(k.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(k.id)} onBlur={() => onHover(null)}>
                 <span className="kc-name" title={k.name}><b>{shortKit(k.name)}</b><small>교사 {k.teachers}{k.holders ? ` · 이용권 ${k.holders}` : ""}</small></span>

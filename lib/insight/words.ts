@@ -196,7 +196,7 @@ export function personalRuleHit(u: PfUser, cfg: PfInternal): string | null {
 }
 
 /** 화면에 부르는 이름 — 이름을 남기지 않으니 회원 번호로 (옛 자료에 이름이 있으면 그대로) */
-export const pfLabel = (u: Pick<PfUser, "id" | "name"> | null | undefined) => (u ? u.name || `회원 #${u.id}` : "—");
+export const pfLabel = (u: Pick<PfUser, "id" | "name"> | null | undefined) => (u ? u.name || `회원 #${u.id}` : "없음");
 
 /**
  * 고객만의 날짜별 숫자 — 내부 계정(직원 · 테스트)을 뺀다.

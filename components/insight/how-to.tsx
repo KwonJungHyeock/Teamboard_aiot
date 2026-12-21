@@ -1,33 +1,22 @@
 "use client";
 
-// 「보는 법」 — 인사이트 네 탭(현황 · 흐름 · 고객 · 원본) 머리에 같은 단추 하나. 누르면 네 탭 지도와 지금 탭을 읽는 법.
-//   글은 줄이고(탭마다 세 줄), 자세한 용어는 옆 「? 용어 · 출처」에 둔다. 2026-12-21 대표 요청.
+// 「보는 법」: 인사이트 네 탭(현황 · 흐름 · 고객 · 원본) 머리에 같은 단추 하나. 2026-12-21 대표 요청.
+//   글 대신 그림: 위는 한 주에 어떤 순서로 보나(남색 지도), 아래는 고른 탭의 작은 화면 도식과 번호 셋.
 import { useState } from "react";
 import Link from "next/link";
 import { Modal } from "@/components/common/ui";
 
 export type HowTab = "now" | "flow" | "consult" | "platform";
-const TABS: { k: HowTab; n: number; name: string; q: string; when: string; lines: string[] }[] = [
-  { k: "now", n: 1, name: "현황", q: "오늘 무슨 일이 있나", when: "매일 아침", lines: [
-    "위 노란 궤적: 방문 → 가입 → 수업 → 매출. 숫자 바로 아래 그림이 그 숫자의 하루 모양",
-    "「어제 하루」로 보이면 새벽 묶음 기준 · 「N분 전 받음」이면 10분마다 새로 받는 오늘",
-    "아래 세 칸: 오늘 가입한 사람 · 수업 중인 반 · 매출로 이어질 사람(누르면 고객 탭)",
-  ] },
-  { k: "flow", n: 2, name: "흐름", q: "어디서 새나", when: "매주 월요일", lines: [
-    "줄기: 최근 4주 가입한 선생님이 어디까지 왔나 — 가장 가늘어지는 곳이 새는 곳",
-    "구간 탭(유입 · 수업 · 콘텐츠 · 비용·매출)에서 빨간 「가장 많이 멈춤」부터 본다",
-    "맨 아래 근거 · 명단: 계산식 · 검산 ✓ · 사람 목록 — 숫자를 믿어도 되는지 여기서",
-  ] },
-  { k: "consult", n: 3, name: "고객", q: "오늘 누구에게 연락하나", when: "매일", lines: [
-    "연락할 회원: 새로 가입 · 시작 안 함 · 만료 임박 · 유료 미접속 순서로 묶여 있다",
-    "연락하면 바로 기록 — 오늘 팀 미션 숫자가 같이 올라간다",
-    "상담 기록: 들어온 문의와 담당 · 진행 상태",
-  ] },
-  { k: "platform", n: 4, name: "원본", q: "숫자의 근거 표", when: "궁금할 때", lines: [
-    "회원 · 이용권 · 클래스 · 날짜별 · 방문 · 비용 표 — 다른 탭 숫자의 원래 줄",
-    "내부 계정(직원 · 테스트)은 여기서 정하고, 모든 숫자에서 빠진다",
-    "비용 탭 아래 「비용 · 매출 자세히」: 가격표 · 고정비를 넣는 곳(관리자)",
-  ] },
+type Key = [string, string];
+const TABS: { k: HowTab; x: number; name: string; when: string; q: string; keys: [Key, Key, Key] }[] = [
+  { k: "flow", x: 80, name: "흐름", when: "매주 월", q: "어디서 새나", keys: [
+    ["가장 가는 곳", "4주 가입한 선생님이 멈춘 곳"], ["빨간 표시", "구간 탭에서 여기부터"], ["근거 · 명단", "계산식 · 검산 ✓ · 사람"]] },
+  { k: "now", x: 250, name: "현황", when: "매일 아침", q: "오늘 무슨 일", keys: [
+    ["노란 궤적", "방문 → 가입 → 수업 → 매출"], ["받은 시각", "「어제 하루」 새벽, 「N분 전」 오늘"], ["아래 세 칸", "누르면 고객 탭"]] },
+  { k: "consult", x: 420, name: "고객", when: "매일", q: "누구에게 연락", keys: [
+    ["위에서부터", "묶인 순서대로 연락"], ["연락 = 기록", "오늘 팀 미션이 같이 오름"], ["상담 기록", "문의 · 담당 · 진행 상태"]] },
+  { k: "platform", x: 576, name: "원본", when: "궁금할 때", q: "숫자의 근거", keys: [
+    ["표 여섯", "다른 탭 숫자의 원래 줄"], ["내부 계정", "직원 · 테스트는 모든 숫자에서 빠짐"], ["비용 · 매출 자세히", "가격표 · 고정비(관리자)"]] },
 ];
 
 export function HowTo({ on }: { on: HowTab }) {
@@ -38,27 +27,151 @@ export function HowTo({ on }: { on: HowTab }) {
     <>
       <button type="button" className="ed-btn sm pu-help" onClick={() => { setSel(on); setOpen(true); }} aria-label="인사이트 보는 법">보는 법</button>
       {open && (
-        <Modal onClose={() => setOpen(false)} label="인사이트 보는 법" width={680}>
+        <Modal onClose={() => setOpen(false)} label="인사이트 보는 법" width={700}>
           <div className="pf-key ht">
             <h2>인사이트 보는 법</h2>
-            <ol className="ht-map" aria-label="네 탭">
-              {TABS.map((t) => (
-                <li key={t.k}>
-                  <button type="button" className={t.k === sel ? "on" : ""} aria-pressed={t.k === sel} onClick={() => setSel(t.k)}>
-                    <i>{t.n}</i><b>{t.name}</b><small>{t.q}</small>
-                  </button>
-                </li>
-              ))}
-            </ol>
+            <Week sel={sel} onPick={setSel} />
             <div className="ht-tab">
-              <h3>{T.name} <small>{T.when}</small></h3>
-              <ul>{T.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+              <Screen k={sel} />
+              <ol className="ht-keys">
+                {T.keys.map(([b, s], i) => <li key={b}><i>{i + 1}</i><b>{b}</b><small>{s}</small></li>)}
+              </ol>
               {T.k !== on && <Link href={`/v3/${T.k}`} className="ht-go" onClick={() => setOpen(false)}>{T.name} 열기 →</Link>}
             </div>
-            <p className="ht-week">한 주: <b>월</b> 흐름에서 새는 곳 → <b>매일</b> 현황 · 고객 연락 → 숫자가 이상하면 원본</p>
           </div>
         </Modal>
       )}
     </>
+  );
+}
+
+/** 한 주 지도: 월 흐름 → 매일 현황 → 고객(매일 반복) ┈ 이상하면 원본. 마디를 누르면 아래 도식이 바뀐다 */
+function Week({ sel, onPick }: { sel: HowTab; onPick: (k: HowTab) => void }) {
+  const Y = 70;
+  return (
+    <svg className="ht-sky" viewBox="0 0 640 150" role="group" aria-label="한 주에 보는 순서">
+      <path className="ht-trail" d={`M80 ${Y} H420`} />
+      <path className="ht-trail dash" d={`M420 ${Y} H576`} />
+      {[165, 335, 498].map((x) => <path key={x} className="ht-chev" d={`M${x - 4} ${Y - 5} l6 5 l-6 5`} />)}
+      <path className="ht-loop" d={`M408 ${Y - 20} C384 26, 286 26, 262 ${Y - 20}`} />
+      <path className="ht-chev y" d={`M262 ${Y - 30} l0 10 l9 -3`} />
+      <text className="ht-say y" x={335} y={17}>매일 반복</text>
+      <text className="ht-say" x={498} y={Y - 12}>숫자가 이상하면</text>
+      {TABS.map((t, i) => {
+        const on = t.k === sel;
+        return (
+          <g key={t.k} className={`ht-node${on ? " on" : ""}`} role="button" tabIndex={0} aria-pressed={on} aria-label={`${t.name}, ${t.when}, ${t.q}`}
+            onClick={() => onPick(t.k)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(t.k); } }}>
+            <rect x={t.x - 62} y={Y - 30} width={124} height={108} rx={10} className="ht-hit" />
+            {on && <circle cx={t.x} cy={Y} r={27} className="ht-glow" />}
+            <circle cx={t.x} cy={Y} r={18} className="ht-dot" />
+            <text x={t.x} y={Y + 5} className="ht-n">{i + 1}</text>
+            <text x={t.x} y={Y + 44} className="ht-name">{t.name}</text>
+            <text x={t.x} y={Y + 64} className="ht-when">{t.when} · {t.q}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const Mk = ({ n, x, y }: { n: number; x: number; y: number }) => (
+  <g className="hs-m"><circle cx={x} cy={y} r={11} /><text x={x} y={y + 4}>{n}</text></g>
+);
+const Bar = ({ x, y, w }: { x: number; y: number; w: number }) => <rect x={x} y={y} width={w} height={7} rx={3.5} className="hs-bar" />;
+
+/** 고른 탭의 작은 화면 도식. 실제 화면의 자리만 그리고, 번호 1 · 2 · 3 이 아래 설명과 짝 */
+function Screen({ k }: { k: HowTab }) {
+  return (
+    <svg className="ht-screen" viewBox="-12 -6 664 222" role="img" aria-label={`${TABS.find((t) => t.k === k)!.name} 화면 도식`}>
+      {k === "now" && <>
+        <rect x={0} y={0} width={640} height={120} rx={10} className="hs-navy" />
+        <line x1={60} y1={64} x2={580} y2={64} className="hs-trail" />
+        {["방문", "가입", "수업", "매출"].map((s, i) => {
+          const x = 60 + i * 173.3;
+          return <g key={s}>
+            <text x={x} y={46} className="hs-wl">{s}</text>
+            <circle cx={x} cy={64} r={6} className={i === 3 ? "hs-gold" : "hs-node"} />
+            {i < 3
+              ? [10, 16, 8, 20, 13].map((h, j) => <rect key={j} x={x - 22 + j * 10} y={106 - h} width={6} height={h} rx={2} className="hs-wbar" />)
+              : <path d={`M${x - 26} 104 L${x - 10} 100 L${x + 4} 92 L${x + 22} 84`} className="hs-cum" />}
+          </g>;
+        })}
+        <rect x={496} y={10} width={132} height={20} rx={10} className="hs-tag" />
+        <text x={562} y={24} className="hs-wl">10분 전 받음</text>
+        {["오늘 가입", "수업 중", "전환 후보"].map((s, c) => <g key={s}>
+          <text x={c * 220} y={148} className="hs-h" textAnchor="start">{s}</text>
+          <line x1={c * 220} y1={156} x2={c * 220 + 196} y2={156} className="hs-ln" />
+          {[150, 120, 90].map((w, r) => <Bar key={r} x={c * 220} y={166 + r * 14} w={w} />)}
+        </g>)}
+        <Mk n={1} x={146} y={30} /><Mk n={2} x={480} y={20} /><Mk n={3} x={84} y={144} />
+      </>}
+
+      {k === "flow" && <>
+        {[[70, 240, 14], [240, 410, 9], [410, 580, 2.5]].map(([a, b, w], i) => (
+          <line key={i} x1={a} y1={44} x2={b} y2={44} strokeWidth={w} className={i === 2 ? "hs-leak" : "hs-spine"} />
+        ))}
+        {["가입", "통과", "수업", "결제"].map((s, i) => <g key={s}>
+          <circle cx={70 + i * 170} cy={44} r={7} className="hs-node ink" />
+          <text x={70 + i * 170} y={74} className="hs-c">{s}</text>
+        </g>)}
+        <text x={495} y={30} className="hs-c red">새는 곳</text>
+        {["유입", "수업", "콘텐츠", "비용·매출"].map((s, i) => (
+          <text key={s} x={20 + i * 90} y={110} className={`hs-h${i === 1 ? "" : " off"}`} textAnchor="start">{s}</text>
+        ))}
+        <line x1={110} y1={118} x2={138} y2={118} className="hs-ink2" />
+        <line x1={0} y1={119} x2={640} y2={119} className="hs-ln" />
+        <rect x={20} y={130} width={96} height={20} rx={10} className="hs-red" />
+        <text x={68} y={144} className="hs-c red">가장 많이 멈춤</text>
+        <Bar x={130} y={137} w={220} />
+        <text x={20} y={176} className="hs-h" textAnchor="start">근거 · 명단 ✓</text>
+        {[0, 1].map((r) => <g key={r}><circle cx={126} cy={172 + r * 18} r={5} className="hs-dot" /><Bar x={138} y={168 + r * 18} w={160 - r * 40} /></g>)}
+        <Mk n={1} x={495} y={66} /><Mk n={2} x={366} y={140} /><Mk n={3} x={330} y={172} />
+      </>}
+
+      {k === "consult" && <>
+        {["새로 가입", "시작 안 함", "만료 임박", "유료 미접속"].map((s, g) => {
+          const y = 30 + g * 46;
+          return <g key={s}>
+            <text x={28} y={y + 4} className="hs-h" textAnchor="start">{s}</text>
+            <circle cx={130} cy={y} r={5} className="hs-dot" /><Bar x={142} y={y - 3.5} w={150 - g * 20} />
+            <rect x={330} y={y - 10} width={64} height={20} rx={10} className={g === 0 ? "hs-pill on" : "hs-pill"} />
+            <text x={362} y={y + 4} className={g === 0 ? "hs-c inv" : "hs-c"}>연락</text>
+            {g < 3 && <line x1={28} y1={y + 23} x2={400} y2={y + 23} className="hs-ln" />}
+          </g>;
+        })}
+        <path d="M398 26 C420 26, 430 40, 456 40" className="hs-link" />
+        <text x={460} y={24} className="hs-h" textAnchor="start">오늘 팀 미션</text>
+        <rect x={460} y={34} width={170} height={10} rx={5} className="hs-track" />
+        <rect x={460} y={34} width={110} height={10} rx={5} className="hs-gold" />
+        <text x={630} y={64} className="hs-c gold" textAnchor="end">+1</text>
+        <line x1={460} y1={84} x2={630} y2={84} className="hs-ln" />
+        <text x={460} y={108} className="hs-h" textAnchor="start">상담 기록</text>
+        {[0, 1, 2, 3].map((r) => <g key={r}><circle cx={466} cy={128 + r * 18} r={4} className={r === 0 ? "hs-gold" : "hs-dot"} /><Bar x={478} y={124.5 + r * 18} w={130 - r * 18} /></g>)}
+        <Mk n={1} x={12} y={30} /><Mk n={2} x={430} y={62} /><Mk n={3} x={548} y={104} />
+      </>}
+
+      {k === "platform" && <>
+        {["회원", "이용권", "클래스", "날짜별", "방문", "비용"].map((s, i) => (
+          <text key={s} x={20 + i * 74} y={22} className={`hs-h${i === 0 ? "" : " off"}`} textAnchor="start">{s}</text>
+        ))}
+        <line x1={20} y1={31} x2={46} y2={31} className="hs-ink2" />
+        <line x1={0} y1={32} x2={640} y2={32} className="hs-ln" />
+        <rect x={0} y={42} width={640} height={20} rx={4} className="hs-head" />
+        {[0, 1, 2, 3, 4].map((r) => {
+          const y = 76 + r * 20, inner = r === 2;
+          return <g key={r} className={inner ? "hs-out" : undefined}>
+            <circle cx={18} cy={y} r={5} className="hs-dot" />
+            <Bar x={32} y={y - 3.5} w={120} /><Bar x={200} y={y - 3.5} w={80} /><Bar x={330} y={y - 3.5} w={60} />
+            {inner && <><line x1={10} y1={y} x2={400} y2={y} className="hs-strike" />
+              <rect x={420} y={y - 9} width={44} height={18} rx={9} className="hs-pill" /><text x={442} y={y + 4} className="hs-c">내부</text></>}
+          </g>;
+        })}
+        <line x1={0} y1={172} x2={640} y2={172} className="hs-ln" />
+        <text x={20} y={196} className="hs-c acc" textAnchor="start">비용 · 매출 자세히 ▾</text>
+        <text x={168} y={196} className="hs-c" textAnchor="start">가격표 · 고정비</text>
+        <Mk n={1} x={470} y={18} /><Mk n={2} x={482} y={116} /><Mk n={3} x={270} y={192} />
+      </>}
+    </svg>
   );
 }

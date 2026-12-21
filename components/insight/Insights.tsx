@@ -98,8 +98,8 @@ export default function Insights() {
                  sub={`${wonS(R.month)} / 목표 ${wonS(R.target ?? 0)} · 이대로면 ${wonS(R.pace)}`}
                  tone={toneOf(R.pace / Math.max(1, R.target ?? 1), 1, 0.8)} marks={[{ at: R.day / R.dim, label: "오늘" }]} />
         )}
-        <Gauge label="원가율" value={C.gauges.costRatio === null ? null : C.gauges.costRatio / 1.5} display={C.gauges.costRatio === null ? "—" : pct(C.gauges.costRatio)}
-               sub={C.gauges.costRatio === null ? (needPrices ? "매출 0 — 가격 입력 필요" : "최근 30일 판매 없음") : "한 달 비용 ÷ 최근 30일 매출"}
+        <Gauge label="원가율" value={C.gauges.costRatio === null ? null : C.gauges.costRatio / 1.5} display={C.gauges.costRatio === null ? "없음" : pct(C.gauges.costRatio)}
+               sub={C.gauges.costRatio === null ? (needPrices ? "매출 0, 가격 입력 필요" : "최근 30일 판매 없음") : "한 달 비용 ÷ 최근 30일 매출"}
                tone={toneOf(C.gauges.costRatio, C.targets.costRatio[0], C.targets.costRatio[1])} marks={[{ at: C.targets.costRatio[0] / 1.5, label: "목표" }]} />
         <Gauge label="7일 활성 비율" value={C.gauges.activeRate} display={pct(C.gauges.activeRate)} sub={`7일 접속 ${C.active7}명 ÷ 회원 ${C.people}명`}
                tone={toneOf(C.gauges.activeRate, C.targets.activeRate[0], C.targets.activeRate[1])} marks={[{ at: C.targets.activeRate[0], label: "목표" }]} />
@@ -111,9 +111,9 @@ export default function Insights() {
 
       <div className="in-kpis">
         <Kpi label="한 달 서버 · 운영비" v={won(K.month)} how={`${K.basis} × 환율 ${ins.settings.fx.toLocaleString()} + 고정비 ${won(K.fixedKRW)}`} />
-        <Kpi label="그중 고정비" v={won(K.fixedAll)} how="회원이 늘어도 그대로 — 요금제 · 좌석 · 서버 기본료" />
+        <Kpi label="그중 고정비" v={won(K.fixedAll)} how="회원이 늘어도 그대로, 요금제 · 좌석 · 서버 기본료" />
         <Kpi label="활성 계정당 월 비용" v={won(K.perActive)} how={`한 달 비용 ÷ 30일 안에 들어온 ${C.active30}명`} />
-        <Kpi label="수업 1회당 비용" v={C.sessions30 ? won(K.perSession) : "—"} how={`한 달 비용 ÷ 최근 30일 수업 ${C.sessions30.toLocaleString()}회`} />
+        <Kpi label="수업 1회당 비용" v={C.sessions30 ? won(K.perSession) : "없음"} how={`한 달 비용 ÷ 최근 30일 수업 ${C.sessions30.toLocaleString()}회`} />
         <Kpi label="최근 30일 매출 (추정)" v={won(R.r30)} how={`판매 이용권 ${R.sales30}건 × 가격표${R.estimated ? ` (학생 수 추정 ${R.estimated}건)` : ""}${R.feeRate ? ` − 수수료 ${(R.feeRate * 100).toFixed(1)}%` : ""}`} />
         <Kpi label="다음 30일 예상 매출" v={`${wonS(R.forecastLow)} ~ ${wonS(R.forecastHigh)}`} how={`신규 ${won(R.fNew)} + 갱신 ${won(R.fRenew)}`} tone={R.forecast >= K.month ? "good" : "bad"} />
       </div>
@@ -198,7 +198,7 @@ export default function Insights() {
           <p className="pf-note">월 반복 매출로 환산하면 {won(R.mrr)}.</p>
         </section>
         <section className="pf-card">
-          <h2>예상 매출 — 어떻게 셌나</h2>
+          <h2>예상 매출, 어떻게 셌나</h2>
           <div className="in-steps">
             <Step k="하루 평균 가입" v={`${R.signupsPerDay.toFixed(1)}명`} note="최근 4주" />
             <Step k="가입 → 구매" v={pct(R.conv)} note="최근 90일" />
@@ -229,7 +229,7 @@ export default function Insights() {
       </div>
       <p className="pf-note">내부 계정(설정 › 고객 데이터에서 정한 우리 팀 · 테스트)은 모든 계산에서 뺍니다. 돈은 원 기준이고 Vercel 은 설정 환율로 바꿉니다.</p>
       {setOpen && raw && <SettingsModal ins={ins} raw={raw} web={web} onClose={() => setSetOpen(false)} onRefresh={() => void load(true)} busy={busy}
-        onSaved={(s, reload) => { setIns({ ...ins, settings: s }); show("저장했습니다 — 다시 계산했습니다"); if (reload) void load(); }} />}
+        onSaved={(s, reload) => { setIns({ ...ins, settings: s }); show("저장했습니다, 다시 계산했습니다"); if (reload) void load(); }} />}
       {toast}
     </div>
   );
@@ -329,7 +329,7 @@ function SettingsModal({ ins, raw, web, onClose, onSaved, onRefresh, busy }: { i
               </div><em>%</em></div>
           </>
         )}
-        <label className="in-row"><span>키트 1개 원가 <small>부품 · 조립 · 배송 — 키트 마진에 씀</small></span>
+        <label className="in-row"><span>키트 1개 원가 <small>부품 · 조립 · 배송, 키트 마진에 씀</small></span>
           <input className="ed-input" type="number" min={0} inputMode="numeric" value={s.kitCost ?? ""} placeholder="모름"
                  onChange={(e) => setS({ ...s, kitCost: e.target.value === "" ? null : Number(e.target.value) || 0 })} /><em>원</em></label>
         <h3>플랜 이름별 가격 <small>가격표에 없는 플랜만 (판매가 · 원)</small></h3>

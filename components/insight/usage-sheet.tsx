@@ -44,7 +44,7 @@ export function UsageSheet({ user, classes, passes, kits, onClose, onCopied }: {
         <header>
           <span className="us-brand">EDUINO · 사용 요약</span>
           <h2>{school}</h2>
-          <span className="us-when tn">{dot(d.since)} — {dot(new Date().toISOString())}{d.kitsUsed === 1 && <> · {d.kitName.get(d.cl[0].kitId) ?? "키트"}</>}</span>
+          <span className="us-when tn">{dot(d.since)} ~ {dot(new Date().toISOString())}{d.kitsUsed === 1 && <> · {d.kitName.get(d.cl[0].kitId) ?? "키트"}</>}</span>
         </header>
         <dl className="us-nums">
           <div><dt>수업</dt><dd className="tn">{d.lessons}<small>회</small></dd></div>
@@ -58,9 +58,9 @@ export function UsageSheet({ user, classes, passes, kits, onClose, onCopied }: {
             <tbody>
               {d.cl.map((c) => (
                 <tr key={c.id}>
-                  <td>{c.name || "이름 없는 반"}</td>{d.kitsUsed > 1 && <td>{d.kitName.get(c.kitId) ?? "—"}</td>}
+                  <td>{c.name || "이름 없는 반"}</td>{d.kitsUsed > 1 && <td>{d.kitName.get(c.kitId) ?? "없음"}</td>}
                   <td className="tn">{c.sAll}</td>
-                  <td className="tn">{c.chSel ? <><b>{c.chDone}</b>/{c.chSel}<i aria-hidden><i style={{ width: `${(c.chDone / c.chSel) * 100}%` }} /></i></> : "—"}</td>
+                  <td className="tn">{c.chSel ? <><b>{c.chDone}</b>/{c.chSel}<i aria-hidden><i style={{ width: `${(c.chDone / c.chSel) * 100}%` }} /></i></> : "없음"}</td>
                 </tr>
               ))}
             </tbody>
@@ -73,7 +73,7 @@ export function UsageSheet({ user, classes, passes, kits, onClose, onCopied }: {
           <span>학생 이름 · 개인 정보는 담지 않았습니다.</span>
         </footer>
         <div className="us-act">
-          <button type="button" className="ed-btn sm" onClick={() => void navigator.clipboard?.writeText(text).then(() => onCopied("글로 복사했습니다 — 메일에 붙이세요"), () => onCopied("복사하지 못했습니다"))}>글로 복사</button>
+          <button type="button" className="ed-btn sm" onClick={() => void navigator.clipboard?.writeText(text).then(() => onCopied("글로 복사했습니다, 메일에 붙이세요"), () => onCopied("복사하지 못했습니다"))}>글로 복사</button>
           <button type="button" className="ed-btn sm pri" onClick={() => window.print()}>인쇄 · PDF</button>
         </div>
       </article>

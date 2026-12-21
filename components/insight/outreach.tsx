@@ -67,7 +67,7 @@ export function Outreach() {
     const l = [...(cs?.last ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
     if (!l) return null;
     const res = RESULTS.find((r) => r.v === l.result)?.label ?? "연락";
-    return { who: l.who, what: `${ACT_LABEL[l.kind as ActKind]?.title ?? ""} 회원 — ${res}`, at: l.at };
+    return { who: l.who, what: `${ACT_LABEL[l.kind as ActKind]?.title ?? ""} 회원, ${res}`, at: l.at };
   }, [cs]);
 
   if (err) return <div className="ed-err">{err}</div>;
@@ -181,14 +181,14 @@ function ActRow({ a, canAct, before, onDone, onErr, lessons, onSheet }: { a: Act
   };
   return (
     <div className={`pu-act${done ? " done" : ""}`}>
-      <span className="who"><b>{a.name || "(이름 없음)"}</b><small>{a.sub || "—"}</small></span>
+      <span className="who"><b>{a.name || "(이름 없음)"}</b><small>{a.sub || "없음"}</small></span>
       <span className="due">{a.due}{a.last && <small>마지막 연락 {a.last.who} · {a.last.at.slice(5, 10).replace("-", ".")}</small>}</span>
       <span className="mail">{email ? <a href={`mailto:${email}`}>{email}</a>
         : a.email ? <>{a.email}{canAct && <button type="button" className="ed-btn sm gh" onClick={() => void open()}>연락처 보기</button>}</>
         : <button type="button" className="ed-btn sm gh" title="이름 · 이메일은 업무관리에 남기지 않습니다. 번호를 복사해 플랫폼 관리 화면에서 찾으세요."
-            onClick={() => { void navigator.clipboard?.writeText(String(a.pid)).then(() => onErr(`#${a.pid} 복사함 — 플랫폼 관리 화면에서 찾으세요`), () => onErr(`플랫폼 관리 화면에서 #${a.pid} 로 찾으세요`)); }}>#{a.pid} 복사</button>}
-        {/* 수업을 한 번이라도 연 회원만 — 학교에 보낼 한 장 */}
-        {lessons > 0 && <button type="button" className="ed-btn sm gh us-open" data-l={lessons} onClick={onSheet} title={`수업 ${lessons}회 · 참여 반 · 끝낸 챕터 한 장 — 학교에 보내기`}>사용 요약</button>}</span>
+            onClick={() => { void navigator.clipboard?.writeText(String(a.pid)).then(() => onErr(`#${a.pid} 복사함, 플랫폼 관리 화면에서 찾으세요`), () => onErr(`플랫폼 관리 화면에서 #${a.pid} 로 찾으세요`)); }}>#{a.pid} 복사</button>}
+        {/* 수업을 한 번이라도 연 회원만, 학교에 보낼 한 장 */}
+        {lessons > 0 && <button type="button" className="ed-btn sm gh us-open" data-l={lessons} onClick={onSheet} title={`수업 ${lessons}회 · 참여 반 · 끝낸 챕터 한 장, 학교에 보내기`}>사용 요약</button>}</span>
       <span className="res">
         {done ? <em className="cx-chip good">{RESULTS.find((r) => r.v === done)?.label} ✓</em>
           : canAct ? <>
@@ -203,7 +203,7 @@ function ActRow({ a, canAct, before, onDone, onErr, lessons, onSheet }: { a: Act
 /** 응대에 쓴 분 — 고르지 않아도 된다(원가 · 응대 시간 집계용) */
 export function MinutePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <select className="ed-input sm min-pick" value={value} onChange={(e) => onChange(e.target.value)} aria-label="걸린 시간(분)" title="응대에 쓴 시간 — 고객 1명에게 드는 사람 시간을 셉니다">
+    <select className="ed-input sm min-pick" value={value} onChange={(e) => onChange(e.target.value)} aria-label="걸린 시간(분)" title="응대에 쓴 시간, 고객 1명에게 드는 사람 시간을 셉니다">
       <option value="">시간</option>
       {[2, 5, 10, 20, 30, 60].map((m) => <option key={m} value={m}>{m}분</option>)}
     </select>

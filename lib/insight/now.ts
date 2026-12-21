@@ -42,7 +42,7 @@ export interface NowView {
   cum: number[]; dim: number;
 }
 
-const typeOf = (u: Pick<PfUser, "accountType">) => u.accountType || "—";
+const typeOf = (u: Pick<PfUser, "accountType">) => u.accountType || "없음";
 
 export function nowView(x: CalcInput & { takenAt: string; openSessions?: number },
   web: { d: string; visitors: number }[] | null, live: LiveBundle | null): NowView {
@@ -73,7 +73,7 @@ export function nowView(x: CalcInput & { takenAt: string; openSessions?: number 
     const mine = (id: number, school = "") => !staff.has(id) && !isInternal(
       { id, school, name: "", email: "", accountType: "" } as PfUser, x.internal);
     const signups = live.signups.filter((s) => seoulDate(s.createdAt) === day && mine(s.id, s.school))
-      .map((s) => ({ id: s.id, type: s.accountType || "—", school: s.school, at: s.createdAt }));
+      .map((s) => ({ id: s.id, type: s.accountType || "없음", school: s.school, at: s.createdAt }));
     const sessions = live.sessions.filter((s) => mine(s.teacherId));
     const open = sessions.filter((s) => !s.endedAt && t - Date.parse(s.startedAt) <= OPEN_CUT);
     const sales = live.payments.filter((p) => !p.refunded && seoulDate(p.paidAt) === day && mine(p.userId));

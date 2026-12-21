@@ -140,7 +140,7 @@ export default function Consults() {
                 <span className="b"><span className="t">{c.body || c.request}</span>{c.body && c.request && <small>요청 · {c.request}</small>}</span>
                 <span className={`o${c.ownerName ? "" : " none"}`}>{c.ownerName ?? "담당 없음"}</span>
                 <span className={`s ${c.status}`}>{consultStatusLabel(c.status)}{c.notes > 0 && <small>기록 {c.notes}</small>}</span>
-                <span className={`n${late ? " late" : ""}`}>{c.nextOn ? md(c.nextOn) : "—"}</span>
+                <span className={`n${late ? " late" : ""}`}>{c.nextOn ? md(c.nextOn) : "없음"}</span>
               </button>
             );
           })}

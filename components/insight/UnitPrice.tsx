@@ -84,11 +84,11 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
 
       <div className="in-gauges">
         {[1, 6, 12].map((m) => { const r = one(m); const ratio = r && r.net > 0 ? M.total / r.net : null; return (
-          <Gauge key={m} label={`${m}개월권 · 1명 원가율`} value={ratio === null ? null : Math.min(1, ratio / 1.5)} display={ratio === null ? "—" : pct(ratio)}
+          <Gauge key={m} label={`${m}개월권 · 1명 원가율`} value={ratio === null ? null : Math.min(1, ratio / 1.5)} display={ratio === null ? "없음" : pct(ratio)}
                  sub={r ? `회원 1명 비용 ${won(M.total)} ÷ 월 환산 ${won(r.net)}` : "가격표에 없음"}
                  tone={toneOf(ratio, T.costRatio[0], T.costRatio[1])} marks={[{ at: T.costRatio[0] / 1.5, label: "목표" }]} />
         ); })}
-        <Gauge label="고정비 비중" value={M.total ? M.fixed / M.total : null} display={M.total ? pct(M.fixed / M.total) : "—"}
+        <Gauge label="고정비 비중" value={M.total ? M.fixed / M.total : null} display={M.total ? pct(M.fixed / M.total) : "없음"}
                sub="높을수록 회원이 늘면 1명당 비용이 빨리 내려감" tone="none" />
       </div>
 
@@ -98,7 +98,7 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
         <div className="in-kpi"><span><Term term="1명당 수업" plain="최근 30일 수업 수 ÷ 활성 회원" src="AWS DB" /></span><b><Num v={`${M.sessions.toFixed(1)}회`} /></b><small>수업 1회당 {won(M.perSession)}</small></div>
         <div className="in-kpi"><span><Term term="수업한 교사 1명당 시간" plain="최근 30일 수업 시간(한 수업 3시간까지) ÷ 수업을 연 회원" src="AWS DB" /></span><b><Num v={`${Math.round(M.lessonMinPerTeacher)}분`} /></b><small>30일</small></div>
         <div className="in-kpi"><span><Term term="1명당 콘텐츠 원가" plain="키트별 원가(연결된 프로젝트 비용 + 수업 수 비율로 나눈 공통비) 합 ÷ 활성 회원" src="계산" /></span><b><Num v={won(M.contentCost)} /></b><small>콘텐츠 원가 기준</small></div>
-        <div className="in-kpi"><span><Term term="나가는 데이터 1명당" plain="서버가 밖으로 보낸 양(EC2) ÷ 활성 회원 — 수집 2차에서 들어옵니다" src="수집 2차" /></span><b>—</b><small>수집 2차 후 표시</small></div>
+        <div className="in-kpi"><span><Term term="나가는 데이터 1명당" plain="서버가 밖으로 보낸 양(EC2) ÷ 활성 회원, 수집 2차에서 들어옵니다" src="수집 2차" /></span><b>수집 전</b></div>
       </div>
 
       <div className="pf-grid">
@@ -114,7 +114,7 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
             <div className="pf-tr hd seg"><span>유형</span><span>회원</span><span>활성</span><span>1명당 수업</span><span>월 비용</span><span>활성 1명당</span></div>
             {U.segments.map((g) => (
               <div key={g.type} className="pf-tr seg"><span className="nm">{g.label}</span><span className="num">{g.members}</span><span className="num" title={g.members < 30 ? `${g.members}명 중 ${g.active}명 · 30명 미만이라 건수로` : undefined}>{g.members < 30 ? `${g.active}명` : pct(g.activeRate)}</span>
-                <span className="num">{g.sessionsPerActive.toFixed(1)}</span><span className="num">{wonS(g.cost)}</span><span className="num"><b>{g.active ? won(g.perActive) : "—"}</b></span></div>
+                <span className="num">{g.sessionsPerActive.toFixed(1)}</span><span className="num">{wonS(g.cost)}</span><span className="num"><b>{g.active ? won(g.perActive) : "없음"}</b></span></div>
             ))}
           </div>
         </section>
@@ -126,7 +126,7 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
               <span>상품</span><span>판매가</span><span>월 환산</span><span>학생 1명 · 월</span>
               <span><Term term="공헌이익" plain="월 환산 가격(수수료 뺀) − 회원 1명 변동비. 이 이용권 하나가 고정비를 메우는 몫" src="계산" /></span>
               <span><Term term="마진" plain="(월 환산 − 회원 1명 전체 비용) ÷ 월 환산" src="계산" /></span>
-              <span><Term term="손익분기" plain="고정비 ÷ 공헌이익 — 이 이용권만 판다면 몇 건이 있어야 비용을 메우나" src="계산" /></span>
+              <span><Term term="손익분기" plain="고정비 ÷ 공헌이익, 이 이용권만 판다면 몇 건이 있어야 비용을 메우나" src="계산" /></span>
               <span><Term term="최소 가격" plain="목표 마진을 지키는 가장 낮은 판매가 (회원 1명이 이용권 1건이라고 볼 때)" src="계산" /></span>
             </div>
             {pr.map((r) => { const tone = toneOf(r.margin, U.targetMargin, 0); return (
@@ -134,7 +134,7 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
                 <span className="nm">{r.name}</span><span className="num">{won(r.price)}</span><span className="num">{won(r.monthly)}</span><span className="num">{won(r.perStudent)}</span>
                 <span className="num">{won(r.contribution)}</span>
                 <span className="num"><em className={`cx-chip ${tone}`}>{pct(r.margin)}</em></span>
-                <span className="num">{r.breakEven === null ? "—" : `${r.breakEven.toLocaleString()}건`}</span>
+                <span className="num">{r.breakEven === null ? "없음" : `${r.breakEven.toLocaleString()}건`}</span>
                 <span className={`num${r.price < r.minPrice ? " low" : ""}`}>{won(r.minPrice)}</span>
               </div>
             ); })}

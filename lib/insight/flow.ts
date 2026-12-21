@@ -25,7 +25,7 @@ export function flowModel(x: CalcInput): FlowModel {
   const holders = new Set(passes.map((p) => p.userId));
   const classed = fresh.filter((u) => holders.has(u.id) && u.sAll > 0);
   const paid = new Set(passes.filter((p) => isPaid(p) || isSale(p, x.settings)).map((p) => p.userId));
-  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "없음");
 
   const v = { signup: fresh.length, pass: holders.size, class: classed.length, paid: paid.size };
   const nodes: FlowNode[] = [

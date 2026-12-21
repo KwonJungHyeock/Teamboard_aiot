@@ -262,7 +262,7 @@ export function compute(x: CalcInput) {
       if (m >= 1 && v >= m + 2 * Math.max(s, 1) && v >= 3) anomalies.push({ level: v >= m * 3 ? "high" : "mid", kind: "usage", title: `${md(d.d)} ${label} ${v}${unit}`, detail: `평소(4주 평균 ${m.toFixed(1)}${unit})의 ${(v / m).toFixed(1)}배` });
     }
     const r = mean(recent.map((d) => d[key]));
-    if (m >= 3 && r <= m * 0.5) anomalies.push({ level: "mid", kind: "usage", title: `최근 7일 ${label}가 줄었습니다`, detail: `하루 평균 ${r.toFixed(1)}${unit} — 4주 평균 ${m.toFixed(1)}${unit}의 ${Math.round((r / m) * 100)}%` });
+    if (m >= 3 && r <= m * 0.5) anomalies.push({ level: "mid", kind: "usage", title: `최근 7일 ${label}가 줄었습니다`, detail: `하루 평균 ${r.toFixed(1)}${unit}, 4주 평균 ${m.toFixed(1)}${unit}의 ${Math.round((r / m) * 100)}%` });
   };
   metric("active", "접속자", "명"); metric("sessions", "수업", "회"); metric("signups", "가입", "명");
   if (c?.mtd?.byDay) {
@@ -275,16 +275,16 @@ export function compute(x: CalcInput) {
   const s7s = people.map((u) => u.s7).filter((v) => v > 0).sort((a, b) => a - b);
   const p95 = s7s.length ? s7s[Math.floor(s7s.length * 0.95)] : 0;
   for (const u of people) {
-    if (u.s7 >= Math.max(10, p95) && u.s7 > 0) anomalies.push({ level: "info", kind: "account", title: `${pfLabel(u)} — 7일 수업 ${u.s7}회`, detail: "수업이 몰린 계정 (단체 수업 · 테스트 여부 확인)" });
+    if (u.s7 >= Math.max(10, p95) && u.s7 > 0) anomalies.push({ level: "info", kind: "account", title: `${pfLabel(u)}, 7일 수업 ${u.s7}회`, detail: "수업이 몰린 계정 (단체 수업 · 테스트 여부 확인)" });
   }
   const paidIdle = people.filter((u) => paidUsers.has(u.id) && !seen(u, 30));
-  if (paidIdle.length) anomalies.push({ level: "mid", kind: "account", title: `유료인데 30일 넘게 안 들어온 회원 ${paidIdle.length}명`, detail: paidIdle.slice(0, 5).map(pfLabel).join(" · ") + (paidIdle.length > 5 ? " …" : "") + " — 이탈 위험" });
+  if (paidIdle.length) anomalies.push({ level: "mid", kind: "account", title: `유료인데 30일 넘게 안 들어온 회원 ${paidIdle.length}명`, detail: paidIdle.slice(0, 5).map(pfLabel).join(" · ") + (paidIdle.length > 5 ? " …" : "") + ", 이탈 위험" });
   const dropped = people.filter((u) => x.prevUserScore[u.id] !== undefined && x.prevUserScore[u.id] - userScore(u, now) >= 20);
   if (dropped.length) anomalies.push({ level: "mid", kind: "account", title: `활성지수가 지난주보다 20점 넘게 떨어진 회원 ${dropped.length}명`, detail: dropped.slice(0, 5).map(pfLabel).join(" · ") });
   const soonStart = passes.filter((q) => q.s === "before" && q.p.activateBy && Date.parse(q.p.activateBy) - now <= 3 * DAY);
   if (soonStart.length) anomalies.push({ level: "info", kind: "account", title: `3일 안에 시작 기한이 끝나는 무료권 ${soonStart.length}개`, detail: "시작 안내 연락 대상" });
-  if (x.quality && x.quality.longSessions > 0) anomalies.push({ level: "info", kind: "data", title: `종료를 안 누른 수업 ${x.quality.longSessions}회`, detail: `수업 시간 계산은 3시간까지만 셉니다 (중간값 ${x.quality.medianMinutes ?? "—"}분)` });
-  if (unpriced.length) anomalies.push({ level: "info", kind: "data", title: "가격이 안 정해진 판매 플랜이 있습니다", detail: `${unpriced.map((p) => p || "키트 구매(플랜 없음)").join(" · ")} — 설정에서 가격을 넣어야 매출이 계산됩니다` });
+  if (x.quality && x.quality.longSessions > 0) anomalies.push({ level: "info", kind: "data", title: `종료를 안 누른 수업 ${x.quality.longSessions}회`, detail: `수업 시간 계산은 3시간까지만 셉니다 (중간값 ${x.quality.medianMinutes === null ? "없음" : `${x.quality.medianMinutes}분`})` });
+  if (unpriced.length) anomalies.push({ level: "info", kind: "data", title: "가격이 안 정해진 판매 플랜이 있습니다", detail: `${unpriced.map((p) => p || "키트 구매(플랜 없음)").join(" · ")}, 설정에서 가격을 넣어야 매출이 계산됩니다` });
   if (!S.adminGrantIsSale && adminPaid) anomalies.push({ level: "info", kind: "data", title: `관리자가 지급한 유료 이용권 ${adminPaid}개는 매출에 안 들어갑니다`, detail: "실제 판매를 관리자가 넣어 준 것이면 설정에서 「관리자 지급도 매출로 셈」을 켜세요 (주문 현황과 맞춰 보기)" });
   const order = { high: 0, mid: 1, info: 2 };
   anomalies.sort((a, b) => order[a.level] - order[b.level]);
