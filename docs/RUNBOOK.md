@@ -131,6 +131,15 @@ curl -X POST https://<도메인>/api/cron/goal-snapshot \
    실패하면 DB 콘솔에서 인스턴스 상태·연결 수를 본다.
 3. **Vercel Functions 로그** — 대시보드 → Logs. 5xx가 몰리는 경로를 찾는다.
 4. **오류 번호** — 사용자가 500 화면의 `오류 번호`를 알려주면 로그에서 그 digest로 검색한다.
+5. **오류 기록 표(`app_error`, 2026-12-21~)** — 화면이 멈춘 것(`screen`, 로그인한 사람이 보냄)과 서버 500(`api`)이 남는다.
+   Vercel 로그보다 오래 남는다. 같은 오류는 하루 안에서 한 줄로 묶이고 `n` 이 횟수다.
+   ```sql
+   SELECT source, path, left(message, 120) AS message, digest, n, last_at
+     FROM app_error WHERE last_at > now() - interval '7 days'
+    ORDER BY last_at DESC LIMIT 50;
+   ```
+   운영 빌드에서 서버 쪽 화면 오류는 글이 가려지고 `digest` 만 온다 — 그 번호로 Vercel 로그를 찾는다.
+   주소는 물음표 뒤를 빼고 남긴다. 기록 실패는 앱 동작을 막지 않는다(`lib/app-error.ts`).
 
 ### B. 증상별
 

@@ -35,6 +35,8 @@ export function jsonError(error: unknown): NextResponse {
   }
   const message = error instanceof Error ? error.message : "알 수 없는 오류";
   console.error("[api]", error);
+  // 500 은 오류 기록에도 남긴다(2026-12-21) — 덤이라 기다리지 않고, 실패해도 응답은 그대로 간다
+  void recordApiError(message);
   return NextResponse.json({ error: message }, { status: 500 });
 }
 
@@ -55,4 +57,15 @@ function isTaskGuardViolation(error: unknown): boolean {
   const code = (error as { code?: string }).code;
   if (code !== "23514" && code !== "23503") return false;   // check / foreign_key violation
   return /하위 업무|차단 관계|깊이 2단/.test(error.message);
+}
+
+/** 500 기록 — 누가 겪었는지는 서명된 세션에서만 읽는다(없으면 빈칸). 주소는 응답 함수가 몰라 비워 둔다 */
+async function recordApiError(message: string): Promise<void> {
+  try {
+    const { getSession } = await import("./auth");
+    const { recordError } = await import("./app-error");
+    let actorId: number | null = null;
+    try { actorId = getSession()?.id ?? null; } catch { /* 요청 밖(크론 등) */ }
+    await recordError({ source: "api", actorId, message });
+  } catch { /* 기록은 덤이다 */ }
 }

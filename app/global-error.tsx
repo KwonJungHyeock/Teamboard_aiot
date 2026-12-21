@@ -1,11 +1,14 @@
 "use client";
+import { useEffect } from "react";
 import { APP_NAME_LONG } from "@/lib/brand";
+import { reportError } from "@/lib/report-error";
 
 // 루트 레이아웃 자체가 터진 경우의 최후 방어 (MD-P-2026-015 §D).
 // 이 컴포넌트는 <html>·<body>를 직접 그려야 하고, 레이아웃의 CSS를 못 받으므로
 // 최소한의 인라인 스타일만 쓴다. 토큰 파일이 안 실렸을 수도 있어 값을 직접 적는다.
 // 숫자는 §A1 6단 스케일의 값을 그대로 옮긴 것이다 — var() 를 못 쓸 뿐 스케일 밖은 아니다.
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => { reportError(error); }, [error]);
   return (
     <html lang="ko">
       <body style={{ margin: 0, background: "#F7F8F9", color: "#16191D", fontFamily: "system-ui, sans-serif" }}>

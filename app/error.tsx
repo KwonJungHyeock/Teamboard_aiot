@@ -3,9 +3,10 @@
 // 에러 바운더리 — 흰 화면 대신 다시 시도. 원문 스택은 보이지 않고 digest 만 남긴다.
 import Link from "next/link";
 import { useEffect } from "react";
+import { reportError } from "@/lib/report-error";
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { console.error("[error-boundary]", error); }, [error]);
+  useEffect(() => { console.error("[error-boundary]", error); reportError(error); }, [error]);
   return (
     <main className="errpage">
       <div className="errpage-card">

@@ -4,9 +4,10 @@
 // 원문 스택은 보이지 않고 오류 번호(digest)만 남긴다.
 import Link from "next/link";
 import { useEffect } from "react";
+import { reportError } from "@/lib/report-error";
 
 export default function V3Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { console.error("[v3-error]", error); }, [error]);
+  useEffect(() => { console.error("[v3-error]", error); reportError(error); }, [error]);
   return (
     <div className="ed-page">
       <section className="ed-sec q" style={{ alignItems: "flex-start", gap: 12 }}>
