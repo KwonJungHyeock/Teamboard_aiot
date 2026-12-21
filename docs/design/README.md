@@ -1049,6 +1049,12 @@ canceled/duplicate 는 넣고 있었다. 두 값이 같았던 이유는 하나�
 
 `node scripts/motion-audit.mjs` — 읽기 전용, CSS 만 읽는다. 위반 0건이 아니면 종료코드 1.
 
+> **2026-12-21 갱신.** 읽는 파일을 지금 화면의 `app/ed*.css` 로 바꿨다(전에 읽던 네 파일은 모두 지워져 검사기가 시작하자마자 멈췄다).
+> 32-d(시간 · 곡선 토큰)는 **은퇴** — 지금 화면에 그 토큰이 없어 지킬 수 없다. 시간 · 곡선은 시안 확인이 정한다.
+> 32-b 허용 목록에 칠하기만 하는 속성(color · background · fill · stroke · filter …)을 더했고, 레이아웃을 움직이는 기존 것
+> (막대 width · 줄 접기 max-height)과 무한 반복(실시간 표시 · 불러오는 중 · 바탕 빛)은 스크립트의 `EXCEPT` 에 이유와 함께 적었다.
+> 새로 생기는 것만 위반이다. 더는 걸리지 않는 예외는 지우라고 알려 준다.
+
 | 검사 | 무엇을 |
 | --- | --- |
 | 32-b | `transition`·`@keyframes` 가 §H2 허용 목록(`transform`·`opacity`·`background-color`·`border-color`·`box-shadow`·`stroke-dashoffset`) 밖 속성을 움직이는가 |
