@@ -18,7 +18,16 @@ export function delta(now: number, prev: number, unit = "", better: "up" | "down
   const d = Math.round(now - prev);
   if (!d) return undefined;
   const good = better === "up" ? d > 0 : d < 0;
-  return { text: `${d > 0 ? "▲" : "▼"}${Math.abs(d).toLocaleString("ko-KR")}${unit}`, tone: good ? "good" : "bad" };
+  // 잡음 규칙: 사람 수 ±1 은 좋다 · 나쁘다 색을 달지 않는다
+  const noise = (unit === "" || unit === "명") && Math.abs(d) <= 1;
+  return { text: `${d > 0 ? "▲" : "▼"}${Math.abs(d).toLocaleString("ko-KR")}${unit}`, tone: noise ? "none" : good ? "good" : "bad" };
+}
+/** 잡음 규칙(lib/metric-catalog.ts) — 분모 30 미만이면 비율 대신 건수, 30~100 이면 비율과 건수를 같이 */
+export const SMALL_N = 30;
+export function share(a: number | null, b: number | null, who = "명"): { value: string; unit: string; base: string; small: boolean } {
+  if (a === null || !b) return { value: "–", unit: "", base: "", small: true };
+  if (b < SMALL_N) return { value: String(a), unit: `/ ${b}${who}`, base: `${SMALL_N}${who} 미만이라 건수로`, small: true };
+  return { value: String(Math.round((a / b) * 100)), unit: "%", base: `${b}${who} 중 ${a}${who}`, small: false };
 }
 /** 들어온 곳 이름 — 주소를 사람 말로 */
 export function refName(host: string): string {

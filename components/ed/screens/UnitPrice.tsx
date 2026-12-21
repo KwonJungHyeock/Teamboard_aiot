@@ -113,7 +113,7 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
           <div className="pf-table">
             <div className="pf-tr hd seg"><span>유형</span><span>회원</span><span>활성</span><span>1명당 수업</span><span>월 비용</span><span>활성 1명당</span></div>
             {U.segments.map((g) => (
-              <div key={g.type} className="pf-tr seg"><span className="nm">{g.label}</span><span className="num">{g.members}</span><span className="num">{pct(g.activeRate)}</span>
+              <div key={g.type} className="pf-tr seg"><span className="nm">{g.label}</span><span className="num">{g.members}</span><span className="num" title={g.members < 30 ? `${g.members}명 중 ${g.active}명 · 30명 미만이라 건수로` : undefined}>{g.members < 30 ? `${g.active}명` : pct(g.activeRate)}</span>
                 <span className="num">{g.sessionsPerActive.toFixed(1)}</span><span className="num">{wonS(g.cost)}</span><span className="num"><b>{g.active ? won(g.perActive) : "—"}</b></span></div>
             ))}
           </div>

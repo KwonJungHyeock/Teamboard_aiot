@@ -214,7 +214,7 @@ export function Chart({ labels, series, kind = "line", height = 180, fmt = (v) =
 
 // ── 가로 막대 (항목 비교) ─────────────────────────────────────────
 export function Bars({ rows, fmt = (v) => v.toLocaleString("ko-KR"), share = true, color = 1 }: {
-  rows: { label: string; value: number; note?: string; tone?: Tone }[]; fmt?: (v: number) => string; share?: boolean; color?: 1 | 2 | 3 | 4;
+  rows: { label: string; value: number; note?: string; tone?: Tone; shown?: string; faint?: boolean }[]; fmt?: (v: number) => string; share?: boolean; color?: 1 | 2 | 3 | 4;
 }) {
   const sorted = useMemo(() => [...rows].sort((a, b) => b.value - a.value), [rows]);
   const max = Math.max(1e-9, ...sorted.map((r) => r.value));
@@ -223,10 +223,10 @@ export function Bars({ rows, fmt = (v) => v.toLocaleString("ko-KR"), share = tru
   return (
     <div className="cx-bars">
       {sorted.map((r) => (
-        <div key={r.label} className="cx-brow" title={`${r.label} · ${fmt(r.value)}${r.note ? ` · ${r.note}` : ""}`}>
+        <div key={r.label} className={`cx-brow${r.faint ? " faint" : ""}`} title={`${r.label} · ${r.shown ?? fmt(r.value)}${r.note ? ` · ${r.note}` : ""}${r.faint ? " · 30 미만이라 건수로" : ""}`}>
           <span className="lb">{r.label}</span>
           <i><b className={r.tone && r.tone !== "none" ? `t-${r.tone}` : `cx-f${color}`} style={{ width: `${(r.value / max) * 100}%` }} /></i>
-          <em>{fmt(r.value)}{share && <small> · {Math.round((r.value / total) * 100)}%</small>}</em>
+          <em>{r.shown ?? fmt(r.value)}{share && <small> · {Math.round((r.value / total) * 100)}%</small>}</em>
         </div>
       ))}
     </div>

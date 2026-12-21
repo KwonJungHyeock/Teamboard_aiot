@@ -21,7 +21,7 @@ import type { FlowKey } from "@/lib/platform-flow";
 import UnitPrice from "./UnitPrice";
 import { compute, type CostData, type Settings } from "@/lib/platform-calc";
 import { shortKit } from "@/lib/platform-map";
-import { analysisModel, delta, type Analysis, type WebIn } from "@/lib/platform-analysis";
+import { analysisModel, delta, share, type Analysis, type WebIn } from "@/lib/platform-analysis";
 import type { RunKey } from "@/lib/platform-run";
 import type { PfActivity, PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/platform-words";
 import type { WebView } from "@/lib/vercel-web";
@@ -87,12 +87,15 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
   const strip = {
     in: { value: String(A.in.signups7), unit: "명", what: "7일 가입", delta: delta(A.in.signups7, A.in.signupsPrev) },
     run: { value: String(A.run.week), unit: "명", what: "이번 주 수업", delta: delta(A.run.week, A.run.weekPrev), alert: worst ? "끊김" : undefined },
-    content: { value: String(A.content.pc), unit: "%", what: "챕터 완료" },
+    content: A.content.chSel < 30 ? { value: String(A.content.chDone), unit: `/${A.content.chSel}`, what: "챕터 완료" } : { value: String(A.content.pc), unit: "%", what: "챕터 완료" },
     money: { value: A.money.perNow ? won(A.money.perNow) : "–", unit: "원", what: "수업 1회당", delta: A.money.perNow && A.money.perPrev ? delta(A.money.perNow, A.money.perPrev, "원", "down") : undefined },
   };
   const cd = A.in.conv !== null && A.in.convPrev !== null ? A.in.conv - A.in.convPrev : 0;
-  const convDelta = Math.abs(cd) >= 0.1 ? { text: `${cd > 0 ? "▲" : "▼"}${Math.abs(cd).toFixed(1)}%p`, tone: cd > 0 ? "good" as const : "bad" as const } : undefined;
-  const rate = (a: number | null, b: number | null) => (a !== null && b ? Math.round((a / b) * 100) : null);
+  // 가입 수가 ±1 이거나 1%p 안쪽이면 색 없이(잡음 규칙)
+  const convNoise = Math.abs(cd) < 1 || Math.abs(A.in.signups7 - A.in.signupsPrev) <= 1;
+  const convDelta = Math.abs(cd) >= 0.1 ? { text: `${cd > 0 ? "▲" : "▼"}${Math.abs(cd).toFixed(1)}%p`, tone: convNoise ? "none" as const : cd > 0 ? "good" as const : "bad" as const } : undefined;
+  const first = share(S("session").n, S("signup").n), again = share(S("repeat").n, S("session").n), toPass = share(A.in.new30Pass, A.in.new30);
+  const chap = share(A.content.chDone, A.content.chSel, "개");
 
   return (
     <div className="ed-page pf in lin an-page">
@@ -106,8 +109,8 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
           : { tone: "good", text: <>크게 멈추는 단계 없음</> }} />
         <MetricCards items={[
           { label: "이번 주 수업한 선생님", value: String(A.run.week), unit: "명", base: `지난주 ${A.run.weekPrev}명`, delta: delta(A.run.week, A.run.weekPrev), hero: true, how: "최근 7일 수업 1회 이상인 회원 (내부 계정 뺌)", src: "AWS DB" },
-          { label: "가입 → 첫 수업", value: String(rate(S("session").n, S("signup").n) ?? "–"), unit: "%", base: `${S("signup").n}명 중 ${S("session").n}명`, how: "수업을 한 번이라도 연 회원 ÷ 가입 회원", src: "AWS DB" },
-          { label: "첫 수업 → 다시 수업", value: String(rate(S("repeat").n, S("session").n) ?? "–"), unit: "%", base: `${S("session").n}명 중 ${S("repeat").n}명`, how: "수업을 두 번 넘게 연 회원 ÷ 첫 수업 연 회원", src: "AWS DB" },
+          { label: "가입 → 첫 수업", value: first.value, unit: first.unit, base: first.base, how: "수업을 한 번이라도 연 회원 ÷ 가입 회원", src: "AWS DB" },
+          { label: "첫 수업 → 다시 수업", value: again.value, unit: again.unit, base: again.base, how: "수업을 두 번 넘게 연 회원 ÷ 첫 수업 연 회원", src: "AWS DB" },
           { label: "학생 들어온 수업", value: "", pending: "2차 수집" },
         ]} />
         <div className="lw-grid">
@@ -131,7 +134,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
           : A.content.hot ? { tone: "good", text: <><b title={A.content.hot.name}>{shortKit(A.content.hot.name)}</b> 가장 활발 · 평소의 {A.content.hot.index}%</> }
           : { tone: "none", text: <>아직 수업이 적어 비교가 어려움</> }} />
         <MetricCards items={[
-          { label: "챕터 끝낸 비율", value: String(A.content.pc), unit: "%", base: `고른 ${A.content.chSel}개 중 ${A.content.chDone}개`, hero: true, how: "열린 클래스에서 끝낸 챕터 ÷ 고른 챕터", src: "AWS DB" },
+          { label: "챕터 끝낸 비율", value: chap.value, unit: chap.unit, base: chap.small ? chap.base : `고른 ${A.content.chSel}개 중 ${A.content.chDone}개`, hero: true, how: "열린 클래스에서 끝낸 챕터 ÷ 고른 챕터", src: "AWS DB" },
           { label: "이번 주 쓰인 제품", value: String(A.content.used7), unit: `/ ${A.content.kitsAll}`, how: "최근 7일 수업이 1회 이상인 제품 ÷ 공개 제품", src: "AWS DB" },
           ...(A.content.hot ? [{ label: "가장 활발", value: String(A.content.hot.index), unit: `% · ${shortKit(A.content.hot.name)}`, how: "이번 주 수업 ÷ 평소(30일 주 평균) — 30일 5회 넘는 제품만", src: "계산" as const }] : []),
           { label: "많이 멈추는 챕터", value: "", pending: "2차 수집" },
@@ -152,7 +155,9 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
             </p>
           )}
           <section className="lw w7" aria-label="제품별 챕터 진도"><h2>제품별 챕터 진도 <Why how="제품별 끝낸 챕터 ÷ 고른 챕터 (열린 클래스)" src="AWS DB" /></h2>
-            {A.content.prog.length ? <Bars share={false} fmt={(v) => `${v}%`} rows={A.content.prog.map((p) => ({ label: shortKit(p.name), value: p.pc, note: `${p.done}/${p.sel}개`, tone: p.pc < 25 ? "mid" as const : undefined }))} />
+            {A.content.prog.length ? <Bars share={false} fmt={(v) => `${v}%`} rows={A.content.prog.map((p) => p.sel < 30
+              ? { label: shortKit(p.name), value: p.pc, shown: `${p.done}/${p.sel}개`, faint: true }
+              : { label: shortKit(p.name), value: p.pc, note: `${p.done}/${p.sel}개`, tone: p.pc < 25 ? "mid" as const : undefined })} />
               : <p className="an-note">챕터를 고른 수업이 아직 없어요</p>}
           </section>
           <section className="lw w5" aria-label="챕터별 남는 비율"><h2 className="an-row-ttl">챕터별 남는 비율 <Pending>2차 수집</Pending></h2></section>
@@ -199,7 +204,7 @@ export function AnalysisView({ stage, raw, ins, web }: { stage: StageKey; raw: A
           A.in.conv !== null
             ? { label: "방문 → 가입", value: A.in.conv.toFixed(1), unit: "%", base: `${A.in.visit!.toLocaleString()}명 중 ${A.in.signups7}명`, delta: convDelta, how: "7일 가입 ÷ 플랫폼 첫 화면 7일 방문자", src: ["AWS DB", "Vercel"] }
             : { label: "방문 → 가입", value: "", pending: "방문 숫자 연결 후" },
-          { label: "가입 → 이용권", value: String(A.in.new30 ? Math.round((A.in.new30Pass / A.in.new30) * 100) : 0), unit: "%", base: `30일 가입 ${A.in.new30}명 중 ${A.in.new30Pass}명`, how: "30일 안 가입 회원 중 이용권이 하나라도 있는 비율", src: "AWS DB" },
+          { label: "가입 → 이용권", value: toPass.value, unit: toPass.unit, base: toPass.small ? toPass.base : `30일 가입 ${A.in.new30}명 중 ${A.in.new30Pass}명`, how: "30일 안 가입 회원 중 이용권이 하나라도 있는 비율", src: "AWS DB" },
           { label: "가입 경로", value: "", pending: "경로 기록 후" },
         ]} />
         <div className="lw-grid">

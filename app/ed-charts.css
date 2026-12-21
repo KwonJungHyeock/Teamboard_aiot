@@ -77,6 +77,8 @@
 .cx-brow .lb { color: var(--sub); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cx-brow i { height: 10px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
 .cx-brow i b { display: block; height: 100%; border-radius: 99px; }
+/* 분모 30 미만: 막대는 옅게, 숫자는 건수로 */
+.cx-brow.faint i b { opacity: .45; }
 .cx-brow i b.t-good { background: var(--green); } .cx-brow i b.t-mid { background: var(--amber); } .cx-brow i b.t-bad { background: var(--red); }
 .cx-brow em { font-style: normal; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .cx-brow em small { font-weight: 600; color: var(--faint); }
