@@ -17,6 +17,7 @@ import { createTask, pickPeople, useMeta } from "@/components/common/data";
 import { DateIn } from "@/components/work/AddModal";
 import { api, Drawer, emitChanged, Modal, Seg, useOnChanged, useToast } from "@/components/common/ui";
 import { MinutePick, Outreach } from "./outreach";
+import { HowTo } from "./how-to";
 
 export interface Consult {
   id: number; receivedOn: string; kind: string; customer: string; contact: string; channel: string; body: string; request: string;
@@ -97,6 +98,8 @@ export default function Consults() {
     <div className="cs-top">
       <h1 className="ed-h1">고객 응대</h1>
       <Seg<View> value={view} onChange={setView} options={[{ v: "reach", label: "연락할 회원" }, { v: "log", label: "상담 기록", n: data ? everyone.filter((c) => c.status !== "done").length : undefined }]} />
+      <span className="pf-sp" />
+      <HowTo on="consult" />
     </div>
   );
   if (view === "reach") return <div className="ed-page cs pf lin">{top}<Outreach /></div>;

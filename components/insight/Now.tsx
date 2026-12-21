@@ -15,6 +15,7 @@ import { nowView, type LiveBundle, type NowEvent, type NowView } from "@/lib/ins
 import { METRIC, TODAY_RULE } from "@/lib/insight/metric-catalog";
 import { pfGet } from "./pf-cache";
 import { Plane, useSky } from "./flow-spine";
+import { HowTo } from "./how-to";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
@@ -95,6 +96,7 @@ export default function Now() {
             {isLive ? <><i className={`nw-beat${paused ? " off" : ""}`} />{agoMin(v.at, clock)} 받음</> : <>{md(v.day)} 하루 · {md(kst(v.at).slice(0, 10))} {hm(v.at)} 받음</>}
           </span>}
           <span className="pf-sp" />
+          <HowTo on="now" />
           {isLive && <button type="button" className="ed-btn sm" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>{paused ? "다시 받기" : "멈춤"}</button>}
         </div>
 

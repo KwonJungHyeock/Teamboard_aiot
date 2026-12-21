@@ -17,6 +17,7 @@ import {
 } from "@/lib/insight/words";
 import { api, Drawer, Modal, Seg } from "@/components/common/ui";
 import { pfGet } from "./pf-cache";
+import { HowTo } from "./how-to";
 import { Glossary, GlossaryList } from "./platform-help";
 import { compute, type CostData, type Settings } from "@/lib/insight/calc";
 import type { SupportStats } from "@/lib/insight/contact";
@@ -128,6 +129,7 @@ export default function Platform() {
             <input type="checkbox" checked={hide} onChange={toggleHide} /> 내부 계정 {internalN}명 빼기
           </label>
         )}
+        <HowTo on="platform" />
         <Glossary />
       </div>
       <Seg<Tab> value={tab} onChange={setTab} options={[

@@ -14,6 +14,7 @@ import type { WebView } from "@/lib/insight/vercel-web";
 import { useToast } from "@/components/common/ui";
 import { pfGet } from "./pf-cache";
 import { Glossary } from "./platform-help";
+import { HowTo } from "./how-to";
 import { RequestUpload } from "./request-upload";
 import { FlowSpine } from "./flow-spine";
 import { AnalysisView, type AnRaw } from "./an-stages";
@@ -94,6 +95,7 @@ export default function Flow() {
         <span className="pf-when">{kst(raw.latest.takenAt)} 기준</span>
         {stale >= 2 && <span className="pf-old" role="status" title="플랫폼 쪽 수집기가 돌고 있는지 확인하세요">{stale}일 지남</span>}
         <span className="pf-sp" />
+        <HowTo on="flow" />
         <Glossary />
       </div>
       {ins.admin && !(ins.settings.priceRows ?? []).length && (

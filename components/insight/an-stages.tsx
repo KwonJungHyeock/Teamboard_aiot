@@ -4,23 +4,26 @@
 //   네 구간 숫자 탭, 아래는 고른 구간 하나만: 결론 한 문장 → 숫자 → 그림 → (있으면) 근거 · 명단.
 //   계산은 lib/insight/analysis.ts, 그리기 조각은 components/insight/an-kit.tsx.
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useMemo, useState, type ReactNode } from "react";
 import { AnHead, Breakdown, MetricCards, Pending, PeopleList, StageStrip, StepFunnel, type StageKey } from "./an-kit";
 import { Bars, Chart, Split, Why } from "./charts";
-import { KitChart } from "./kit-chart";
-import { RegionMap } from "./region-map";
-import { RegionFix } from "./region-fix";
 import { mapModel } from "@/lib/insight/map";
 import type { Region } from "@/lib/insight/kr-region";
 import { isInternal } from "@/lib/insight/words";
 import { useToast } from "@/components/common/ui";
-import UnitPrice from "./UnitPrice";
 import { compute, type CostData, type Settings } from "@/lib/insight/calc";
 import { shortKit } from "@/lib/insight/map";
 import { analysisModel, delta, share, type Analysis, type WebIn } from "@/lib/insight/analysis";
 import type { RunKey } from "@/lib/insight/run";
 import type { PfActivity, PfClass, PfDay, PfInternal, PfKit, PfPass, PfUser } from "@/lib/insight/words";
 import { V3_BASE } from "@/lib/nav/routes";
+
+// 콘텐츠 · 비용 구간에서만 쓰는 무거운 조각(지도 · 제품 그래프 · 가격 분석)은 그 구간을 열 때 받는다(2026-12-21 최적화)
+const KitChart = dynamic(() => import("./kit-chart").then((m) => m.KitChart), { ssr: false });
+const RegionMap = dynamic(() => import("./region-map").then((m) => m.RegionMap), { ssr: false });
+const RegionFix = dynamic(() => import("./region-fix").then((m) => m.RegionFix), { ssr: false });
+const UnitPrice = dynamic(() => import("./UnitPrice"), { ssr: false });
 
 export interface AnRaw {
   latest: { takenAt: string } | null;
