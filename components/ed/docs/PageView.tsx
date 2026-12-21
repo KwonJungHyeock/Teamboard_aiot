@@ -45,7 +45,8 @@ export default function PageView({ id }: { id: number }) {
   const [typed, setTyped] = useState(false);   // 이 페이지에서 손을 댔는가(템플릿 고르기 감춤)
   useEffect(() => { setFav(favs().includes(id)); setWideS(wideOf(id)); }, [id]);
   const ver = useRef(0);
-  const pending = useRef<JSONContent | null>(null);
+  /** 보낼 본문 — 편집기에서 꺼내는 함수(아직 안 꺼냄) 또는 꺼낸 본문 */
+  const pending = useRef<JSONContent | (() => JSONContent) | null>(null);
   const saving = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const editorRef = useRef<TEditor | null>(null);
@@ -66,7 +67,7 @@ export default function PageView({ id }: { id: number }) {
   // ── 본문 저장 ──
   const flush = useCallback(async (keepalive = false) => {
     if (saving.current || !pending.current) return;
-    const json = pending.current;
+    const json = typeof pending.current === "function" ? pending.current() : pending.current;
     pending.current = null; saving.current = true; setState("saving");
     try {
       const r = await fetch(`/api/ed/docs/${id}`, { method: "PATCH", keepalive, headers: { "Content-Type": "application/json" },
@@ -80,7 +81,7 @@ export default function PageView({ id }: { id: number }) {
     finally { saving.current = false; }
     if (pending.current) { clearTimeout(timer.current); timer.current = setTimeout(() => void flush(), 900); }
   }, [id]);
-  const onChange = (json: JSONContent) => {
+  const onChange = (json: () => JSONContent) => {
     if (!typed) setTyped(true);
     if (state === "conflict") { pending.current = json; return; }
     pending.current = json; setState("dirty");
@@ -158,7 +159,7 @@ export default function PageView({ id }: { id: number }) {
   const subGo = async (k: "page" | "db") => { const s2 = await sub(k); if (s2) router.push(`/v3/docs/${s2.id}`); };
   // 겹쳤을 때 — 내 글(서식 그대로)을 같은 자리에 「(내 사본)」 페이지로 남기고, 이 페이지는 새로 불러온다
   const saveCopy = async () => {
-    const json = editorRef.current?.getJSON() ?? pending.current;
+    const json = editorRef.current?.getJSON() ?? (typeof pending.current === "function" ? pending.current() : pending.current);
     if (!json || copying) return;
     setCopying(true);
     try {

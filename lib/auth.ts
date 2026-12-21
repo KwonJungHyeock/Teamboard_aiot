@@ -2,6 +2,7 @@
 // 세션은 HMAC 서명 쿠키. 비밀키는 AUTH_SECRET.
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { queryUnmigrated } from "./db";
 import { hasLead, isAdmin, type Role, type SessionUser } from "./types";
 
@@ -139,7 +140,15 @@ export interface LiveSession {
   mustChangePassword: boolean;
 }
 
-export async function getLiveSession(): Promise<LiveSession | null> {
+/**
+ * 한 요청 안에서는 **한 번만** 읽는다(2026-12-21 렉) — 화면 하나를 열 때 뿌리(layout)와 화면(page)이
+ * 둘 다 부르는데, 둘 다 DB 를 읽으면 미국 동부 함수 → DB 왕복이 한 번 더 붙었다.
+ * React `cache` 는 서버 컴포넌트 렌더 한 번 안에서만 기억한다 — 요청이 다르면 다시 읽는다.
+ */
+export const getLiveSession: () => Promise<LiveSession | null> =
+  typeof cache === "function" ? cache(loadLiveSession) : loadLiveSession;
+
+async function loadLiveSession(): Promise<LiveSession | null> {
   const token = cookies().get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const tokenUser = verifySessionToken(token);

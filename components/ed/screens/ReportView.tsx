@@ -8,7 +8,7 @@
 // 쓰는 중인 글은 나만 본다 — 팀원 보고에는 낸 글만 보인다.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ago, catColor, diffDays, initial, md, todayKst, wd } from "@/lib/ed/core";
-import { useToast } from "../ui";
+import { emitChanged, useToast } from "../ui";
 import { printDocs } from "../report/print";
 import { ReportsSwitch } from "./TeamReports";
 
@@ -205,7 +205,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
     if (!d) return;
     setMine(d.mine); setBody(d.mine.body);
     if (action === "submit") show("팀장에게 냈습니다");
-    window.dispatchEvent(new Event("ed:changed"));
+    emitChanged({ kind: "report" });
   };
   const ack = async (rep: Report) => {
     const r = await fetch(`/api/monthly/${rep.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
@@ -214,7 +214,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
     if (!r?.ok) { show(d.error ?? "확인하지 못했습니다"); return; }
     setComment("");
     await loadTeam(period);
-    window.dispatchEvent(new Event("ed:changed"));
+    emitChanged({ kind: "report" });
   };
   const remind = async () => {
     setBusy(true);

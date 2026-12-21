@@ -466,7 +466,7 @@ function useRequestCount(path: string): number {
   useEffect(() => {
     let alive = true;
     const load = async (fresh = false) => { const v = await loadRequestCount(fresh); if (alive) setN(v); };
-    const changed = () => void load(true);
+    const changed = (e: Event) => { if (!(e as CustomEvent<{ kind?: string }>).detail?.kind) void load(true); };
     void load();
     const iv = setInterval(() => { if (document.visibilityState === "visible") void load(true); }, 60000);
     window.addEventListener("ed:changed", changed);

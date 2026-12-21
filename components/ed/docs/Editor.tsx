@@ -163,7 +163,12 @@ const COLORS = [
 ];
 
 export default function DocEditor({ content, editable, onChange, onSubpage, onReady, onNavigate, onUpload, onMakeDb, onNotice }: {
-  content: JSONContent | null; editable: boolean; onChange: (json: JSONContent) => void;
+  content: JSONContent | null; editable: boolean;
+  /**
+   * 고쳤다는 신호 — 문서 전체를 꺼내는 함수를 넘긴다(2026-12-21 렉). 글자 하나마다 문서 전체를 JSON 으로
+   * 바꾸면 긴 문서에서 입력이 밀린다 — 저장할 때 한 번만 꺼낸다.
+   */
+  onChange: (get: () => JSONContent) => void;
   /** 앱 안 링크(/v3/…)를 눌렀을 때 — 화면을 다시 읽지 않고 옮긴다 */
   onNavigate?: (href: string) => void;
   /** 「/하위 페이지」 — 새 페이지를 만들고 그 주소를 돌려준다 */
@@ -253,7 +258,7 @@ export default function DocEditor({ content, editable, onChange, onSubpage, onRe
       mentionExtension(() => peopleRef.current),
     ],
     content: content && Object.keys(content).length ? content : undefined,
-    onUpdate: ({ editor: e }) => { if (touched.current) onChange(e.getJSON()); },
+    onUpdate: ({ editor: e }) => { if (touched.current) onChange(() => e.getJSON()); },
     editorProps: {
       attributes: { class: "dc-prose", spellcheck: "false", "data-user-text": "" },   // 사람이 쓴 글 — 화면 규칙 검사(글 많음)에서 뺀다
       handleDOMEvents: { keydown: touch, mousedown: touch, paste: touch, drop: touch, beforeinput: touch, compositionstart: touch },

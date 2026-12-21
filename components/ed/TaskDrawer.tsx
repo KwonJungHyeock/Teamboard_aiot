@@ -146,7 +146,7 @@ export default function TaskDrawer({ id, onClose }: { id: number; onClose: () =>
     if (!body) return;
     try {
       await api("/api/worklog", { method: "POST", body: { body, taskId: id } });
-      setNote(null); showToast("업무일지에 남겼습니다"); await load(); emitChanged();
+      setNote(null); showToast("업무일지에 남겼습니다"); await load(); emitChanged({ kind: "log" });
     } catch (e) { showToast(e instanceof Error ? e.message : "남기지 못했습니다"); }
   };
   // 삭제 — 한 번 묻고, 지운 뒤 5초 동안 「되돌리기」(드로어가 닫혀도 남는 알림 줄)

@@ -54,6 +54,19 @@ const isImg = (ext: string) => /^(PNG|JPG|JPEG|GIF|WEBP)$/.test(ext);
 const isVid = (ext: string) => /^(MP4|MOV|WEBM)$/.test(ext);
 const ts = (s: string) => Date.parse(s.replace(" ", "T").replace(/\+00$/, "Z").replace(/([+-]\d\d)$/, "$1:00"));
 const hhmm = (s: string) => { const d = new Date(ts(s) + 9 * 3600e3); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+/** 회의 시계 — 1초마다 **이 글자만** 다시 그린다(2026-12-21 렉: 예전엔 회의실 화면 전체가 1초마다 다시 그려졌다) */
+function Clock({ start, endAt, off }: { start: number; endAt: number | null; off: boolean }) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    if (endAt !== null) return;
+    const c = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(c);
+  }, [endAt]);
+  const sec = now === null ? 0 : Math.max(0, Math.floor(((endAt ?? now) - start) / 1000));
+  return <span className={`rm-clock tn${off ? " off" : ""}`}>{mmss(sec)}</span>;
+}
+
 const mmss = (sec: number) => {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return `${h ? `${h}:` : ""}${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
@@ -81,7 +94,6 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   initial: MeetingData; me: { id: number; name: string }; lead: boolean; domain: string; people: { id: number; name: string }[];
 }) {
   const [m, setM] = useState<MeetingData>(init);
-  const [now, setNow] = useState<number | null>(null);
   const ended = m.status === "ended";
   // 한 장 배치(2026-12-18): 가운데는 늘 회의록부터, 오른쪽은 결정 · 할 일부터 — 채팅 · 자료 · 영상은 단추로
   const [stage, setStage] = useState<Stage>("notes");
@@ -118,6 +130,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const dragDepth = useRef(0);
 
 
+  const lastPull = useRef("");
   const pull = useCallback(async () => {
     const r = await fetch(`/api/meetings/${init.id}`, { cache: "no-store" }).catch(() => null);
     if (!r?.ok) return;
@@ -129,6 +142,10 @@ export default function Room({ initial: init, me, lead, domain, people }: {
       const others = fresh.filter((i) => (i.kind === "chat" || i.kind === "file") && i.createdById !== me.id).length;
       if (others && paneRef.current !== "chat") setUnread((u) => u + others);
     }
+    // 3초마다 묻는다 — 바뀐 게 없으면 그대로 둔다(같은 내용의 새 객체로 화면 전체를 다시 그리지 않게)
+    const raw = JSON.stringify(d.meeting);
+    if (raw === lastPull.current) return;
+    lastPull.current = raw;
     setM((prev) => {
       const r0 = prev.notes?.rev ?? 0, n1 = d.meeting.notes;
       if (n1 && n1.rev > r0 && n1.by && n1.by !== me.name && stageNow.current !== "notes") setNotesNew(true);
@@ -137,11 +154,9 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   }, [init.id, me.id, me.name]);
 
   useEffect(() => {
-    setNow(Date.now());
-    const c = setInterval(() => setNow(Date.now()), 1000);
-    if (ended) return () => clearInterval(c);
+    if (ended) return;
     const t = setInterval(() => { if (document.visibilityState === "visible") void pull(); }, 3000);
-    return () => { clearInterval(c); clearInterval(t); };
+    return () => clearInterval(t);
   }, [pull, ended]);
 
   // ── 모으기 ──────────────────────────────────────────────────
@@ -347,7 +362,8 @@ export default function Room({ initial: init, me, lead, domain, people }: {
   const face = live.length ? live : m.attendees.slice(0, 1);
   const start = ts(m.startedAt);
   const endAt = m.endedAt ? ts(m.endedAt) : null;
-  const sec = now === null ? 0 : Math.max(0, Math.floor(((endAt ?? now) - start) / 1000));
+  /** 저장 창에 적는 회의 시간 — 창을 열 때 한 번 잰다 */
+  const elapsed = () => mmss(Math.max(0, Math.floor(((endAt ?? Date.now()) - start) / 1000)));
   const fileSrc = (i: Item, dl = false) => `/api/meetings/${m.id}/files/${i.id}${dl ? "?dl=1" : ""}`;
   const nameOf = (id: unknown, fallback: string) => people.find((p) => p.id === Number(id))?.name ?? fallback;
   const idx = viewing ? mats.indexOf(viewing) : -1;
@@ -462,7 +478,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
           </div>
         </div>
         <div className="rm-hr">
-          <span className={`rm-clock tn${ended ? " off" : ""}`}>{mmss(sec)}</span>
+          <Clock start={start} endAt={endAt} off={ended} />
           <div className="rm-faces">{face.map((a) => <span key={a.id} title={a.name}>{initial(a.name)}</span>)}</div>
           {!ended && <button type="button" className={`rm-link${copied ? " ok" : ""}`} onClick={() => void invite()}>{copied ? "복사됨 ✓" : "초대 링크"}</button>}
           <button type="button" className="rm-link" onClick={() => setSaving("save")}>회의 기록 저장</button>
@@ -574,7 +590,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
             ))}
             {stage === "notes" && (
               <MeetingNotes meetingId={m.id} remote={m.notes ?? { body: "", rev: 0, by: null, at: null }}
-                            onSaved={(n) => setM((x) => ({ ...x, notes: n }))}
+                            onSaved={(n) => { lastPull.current = ""; setM((x) => ({ ...x, notes: n })); }}
                             onText={(t) => { notesText.current = t; }} onMemo={(t) => { memoText.current = t; }}
                             digest={() => {
                               const out: string[] = [];
@@ -753,7 +769,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
       )}
       {saving && (
         <SaveModal ending={saving === "end"} counts={{ files: mats.length, chat: chat.length, decisions: decisions.length, actions: actions.length, notes: !!m.notes?.body.trim() }}
-                   time={mmss(sec)} people={m.attendees.length}
+                   time={elapsed()} people={m.attendees.length}
                    onClose={() => setSaving(null)} onSave={(inc, fmt) => void finish(inc, fmt, saving === "end")} onEndOnly={() => void endOnly()} />
       )}
       {toast}

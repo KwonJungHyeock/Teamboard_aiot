@@ -15,7 +15,7 @@ import { pickPeople, useMeta, useTasks } from "../data";
 import Combo from "../Combo";
 import { addDays, catColor, isEnter, todayKst, weekday } from "@/lib/ed/core";
 import { blobSrc } from "@/lib/upload";
-import { useFocusParam, usePop, useToast } from "../ui";
+import { emitChanged, useFocusParam, usePop, useToast } from "../ui";
 
 interface FileRef { pathname: string; name: string; size: number; contentType: string }
 interface Entry { id: number; loggedOn: string; body: string; categoryId: number | null; taskId: number | null; attachments: FileRef[]; createdAt: string }
@@ -176,7 +176,7 @@ export default function LogView({ meId }: { meId: number }) {
     setText(""); setFile(null); setLogDay(today); setOpen(null); setTaskPick(null);
     setNewId(d.entry.id);
     setPulse((p) => ({ ...p, [d.entry.loggedOn]: (p[d.entry.loggedOn] ?? 0) + 1 }));
-    window.dispatchEvent(new Event("ed:changed"));
+    emitChanged({ kind: "log" });
     if (d.entry.loggedOn.slice(0, 7) !== month) setMonth(d.entry.loggedOn.slice(0, 7)); else await load(month);
     input.current?.focus();
   };
@@ -187,11 +187,11 @@ export default function LogView({ meId }: { meId: number }) {
     const r = await fetch(`/api/worklog/${id}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { show("지우지 못했습니다"); return; }
     setEntries((es) => (es ?? []).filter((e) => e.id !== id));
-    window.dispatchEvent(new Event("ed:changed"));
+    emitChanged({ kind: "log" });
     show("기록을 지웠습니다", { label: "되돌리기", run: () => void (async () => {
       const u = await fetch(`/api/worklog/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restore: true }) }).catch(() => null);
       if (!u?.ok) { show("되살리지 못했습니다"); return; }
-      window.dispatchEvent(new Event("ed:changed"));
+      emitChanged({ kind: "log" });
       await load(month);
     })() });
   };
@@ -209,7 +209,7 @@ export default function LogView({ meId }: { meId: number }) {
     const d = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok) { show(d.error ?? "고치지 못했습니다"); return; }
     setEditing(null);
-    window.dispatchEvent(new Event("ed:changed"));
+    emitChanged({ kind: "log" });
     if (ed.day !== cur.loggedOn) show(`${Number(ed.day.slice(5, 7))}월 ${Number(ed.day.slice(8))}일로 옮겼습니다`);
     await load(month);
   };

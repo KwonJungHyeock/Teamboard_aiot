@@ -135,12 +135,20 @@ export function useTaskKeys(keys: { n?: () => void; slash?: () => void }) {
  * 모든 화면이 쓰는 「데이터가 바뀌었다」 신호 — 드로어에서 고치면 목록이 다시 읽는다.
  * 업무 몇 건만 바뀌었으면 `taskIds` 를 싣는다 — 업무 목록은 그 건만 다시 받는다(점검 2026-12: 3000건을 다시 받지 않게).
  */
-export interface Changed { taskIds?: number[] }
+export interface Changed {
+  taskIds?: number[];
+  /**
+   * 업무일지 · 월간 보고만 바뀌었다(2026-12-21 렉) — 업무 · 요청 · 일정 · 상담 · 목표는 그대로라
+   * 그 목록들은 다시 받지 않는다. LIVE 줄과 `{ all: true }` 로 듣는 곳만 다시 읽는다.
+   */
+  kind?: "log" | "report";
+}
 export function emitChanged(d?: Changed) { window.dispatchEvent(new CustomEvent<Changed>("ed:changed", { detail: d ?? {} })); }
-export function useOnChanged(fn: (d: Changed) => void) {
+export function useOnChanged(fn: (d: Changed) => void, opts?: { all?: boolean }) {
   const ref = useRef(fn); ref.current = fn;
+  const all = !!opts?.all;
   useEffect(() => {
-    const h = (e: Event) => ref.current((e as CustomEvent<Changed>).detail ?? {});
+    const h = (e: Event) => { const d = (e as CustomEvent<Changed>).detail ?? {}; if (d.kind && !all) return; ref.current(d); };
     window.addEventListener("ed:changed", h);
     return () => window.removeEventListener("ed:changed", h);
   }, []);

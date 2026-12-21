@@ -63,7 +63,7 @@ export default function Monitor() {
   useEffect(() => { void loadMon(); const t = setTimeout(() => setAnim(true), 150); return () => clearTimeout(t); }, [loadMon]);
   // 고칠 때마다 팀 현황을 바로 다시 받지 않는다 — 몰아서 한 번(업무 목록은 useTasks 가 고친 건만 받는다)
   const monTimer = useRef<ReturnType<typeof setTimeout>>();
-  useOnChanged(() => { clearTimeout(monTimer.current); monTimer.current = setTimeout(() => void loadMon(), 1500); });
+  useOnChanged(() => { clearTimeout(monTimer.current); monTimer.current = setTimeout(() => void loadMon(), 1500); }, { all: true });
   useEffect(() => () => clearTimeout(monTimer.current), []);
 
   // 새 활동 → 그 팀원 행에 하이라이트 한 번 (rowA/rowB 번갈아)
