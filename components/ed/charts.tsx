@@ -11,7 +11,8 @@ export const TONE_LABEL: Record<Tone, string> = { good: "좋음", mid: "주의",
 
 // ── 숫자 바뀜 (2026-12-21 대표: 모션 B) ──────────────────────────────
 // 0에서 세어 올리지 않는다. 숫자는 가만히 두고, 바뀌었으면 옆에 「▲ 6%p」 꼬리표가 한 번 떠서 남는다.
-//   k 를 주면 「지난번 이 화면에서 본 값」(브라우저에 저장)과 견주고, 없으면 이 화면에서 바로 앞 값과 견준다.
+//   k 를 준 숫자만 「지난번 이 화면에서 본 값」(브라우저에 저장)과 견준다. k 가 없으면 꼬리표 없이 숫자만
+//   (가격 시뮬레이터처럼 손으로 바꾸는 숫자에 「지난번 본 값」 꼬리표가 붙지 않게).
 //   움직임 줄이기 설정이면 꼬리표가 뜨는 움직임만 없다. 화면 읽기 프로그램에는 값과 꼬리표 제목이 읽힌다.
 const NUM_RE = /-?\d[\d,]*(\.\d+)?/;
 const numOf = (x: string) => { const m = x.match(NUM_RE); return m ? Number(m[0].replace(/,/g, "")) : null; };
@@ -26,10 +27,11 @@ export function Num({ v, k }: { v: string; k?: string }) {
   const last = useRef<string | null>(null);
   const [old, setOld] = useState<string | null>(null);
   useEffect(() => {
+    if (!k) return;
     let from = last.current;
-    if (from === null && k) { try { from = localStorage.getItem(`num:${k}`); } catch { /* 저장소를 못 쓰면 그대로 */ } }
+    if (from === null) { try { from = localStorage.getItem(`num:${k}`); } catch { /* 저장소를 못 쓰면 그대로 */ } }
     last.current = v;
-    if (k) { try { localStorage.setItem(`num:${k}`, v); } catch { /* 무시 */ } }
+    try { localStorage.setItem(`num:${k}`, v); } catch { /* 무시 */ }
     if (from !== null && from !== v) setOld(from);
   }, [v, k]);
   const dl = old ? numDelta(old, v) : null;
