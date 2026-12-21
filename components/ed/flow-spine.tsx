@@ -177,7 +177,7 @@ export function FlowSpine({ model, active = [], leaks = false, onNode, label = "
           </g>
           {!still && (
             <path d={G.T.d} className="fs-glint" pathLength={1} strokeDasharray="0.05 1.05" strokeDashoffset="0.05">
-              <animate attributeName="stroke-dashoffset" values="0.05;-1;-1" keyTimes="0;.4;1" dur="7s" begin={fly ? `${FLY + .4}s` : "1.2s"} repeatCount="indefinite" />
+              <animate attributeName="stroke-dashoffset" values="0.05;-1;-1" keyTimes="0;.4;1" dur="7s" begin={fly ? `${FLY + .4}s` : "1.2s"} repeatCount="2" fill="freeze" />
             </path>
           )}
 

@@ -52,20 +52,14 @@ export function useTheme(): [string, () => void] {
   return [theme, toggle];
 }
 
-/** 배경 — blob 2 · 점 그리드 · 커서를 따라오는 빛 */
+/**
+ * 배경 — blob 2 · 점 그리드 · 가운데 빛. **멈춰 있다**(2026-12-21 렉).
+ * 떠다니는 blob · 흐르는 점 · 커서를 따라오는 빛은 가만히 있어도 화면 전체를 매 프레임 다시 그리게 해
+ * 그래픽 가속이 약한 PC 에서 렉이 됐다. 멈춘 모습은 그대로다.
+ */
 export function Backdrop() {
-  const spot = useRef<HTMLElement>(null);
-  useEffect(() => {
-    let raf = 0;
-    const move = (e: MouseEvent) => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => { if (spot.current) spot.current.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; });
-    };
-    window.addEventListener("mousemove", move, { passive: true });
-    return () => { window.removeEventListener("mousemove", move); cancelAnimationFrame(raf); };
-  }, []);
   return (
-    <div className="ed-bg" aria-hidden="true"><i className="a" /><i className="b" /><i className="g" /><i className="s" ref={spot} /></div>
+    <div className="ed-bg" aria-hidden="true"><i className="a" /><i className="b" /><i className="g" /><i className="s" /></div>
   );
 }
 
