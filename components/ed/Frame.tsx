@@ -231,10 +231,13 @@ const splitWho = (t: Tick) => {
 };
 
 // 남색 · 노랑 스킨(시작 인트로와 같은 결) — 화면마다 시안 확인 뒤 하나씩 넓힌다(홈 일정 · 내 업무). 넓힐 때는 이 조건만 바꾼다.
-const skinOn = (p: string) => p === V3_BASE || [`${V3_BASE}/calendar`, `${V3_BASE}/my`, `${V3_BASE}/room`, `${V3_BASE}/reports`, `${V3_BASE}/report`, `${V3_BASE}/log`, `${V3_BASE}/docs`, `${V3_BASE}/tasks`, `${V3_BASE}/control`, `${V3_BASE}/goals`].some((b) => p === b || p.startsWith(`${b}/`));
+const skinOn = (p: string) => p === V3_BASE || [`${V3_BASE}/calendar`, `${V3_BASE}/my`, `${V3_BASE}/room`, `${V3_BASE}/reports`, `${V3_BASE}/report`, `${V3_BASE}/log`, `${V3_BASE}/docs`, `${V3_BASE}/tasks`, `${V3_BASE}/control`, `${V3_BASE}/goals`,
+  `${V3_BASE}/about`, `${V3_BASE}/requests`, `${V3_BASE}/people`, `${V3_BASE}/pulse`, `${V3_BASE}/an`, `${V3_BASE}/insights`, `${V3_BASE}/platform`, `${V3_BASE}/consult`,
+  `${V3_BASE}/me`, `${V3_BASE}/members`, `${V3_BASE}/settings`].some((b) => p === b || p.startsWith(`${b}/`));
 
-// 업무 메뉴 네 탭(내 업무 · 전체 업무 · 팀원 · 목표)은 띠를 머리 줄 높이로만 — 본문을 위에서부터 넓게(2026-12-21 시안 3)
-const slimOn = (p: string) => [`${V3_BASE}/my`, `${V3_BASE}/requests`, `${V3_BASE}/tasks`, `${V3_BASE}/control`, `${V3_BASE}/people`, `${V3_BASE}/goals`].some((b) => p === b || p.startsWith(`${b}/`));
+// 띠를 머리 줄 높이로만 — 업무 메뉴 네 탭(2026-12-21 시안 3), 인사이트 · 계정 화면(2026-12-21 스킨 통일). 홈(일정 · 팀 소개) · 회의 · 보고 · 문서는 넓은 띠
+const slimOn = (p: string) => [`${V3_BASE}/my`, `${V3_BASE}/requests`, `${V3_BASE}/tasks`, `${V3_BASE}/control`, `${V3_BASE}/people`, `${V3_BASE}/goals`,
+  `${V3_BASE}/pulse`, `${V3_BASE}/an`, `${V3_BASE}/insights`, `${V3_BASE}/platform`, `${V3_BASE}/consult`, `${V3_BASE}/me`, `${V3_BASE}/members`, `${V3_BASE}/settings`].some((b) => p === b || p.startsWith(`${b}/`));
 
 const LIVE_FOLD = "ed-live-folded";
 /** LIVE 티커 — 최신 활동 1줄. 20초마다 묻고, 바뀌면 tickIn. 누르면 최근 활동 창 */

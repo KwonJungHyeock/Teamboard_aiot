@@ -506,3 +506,46 @@
 .ed-app.sk .gol-tr.d0 .sc { color: var(--sk-ink); }
 .ed-app.sk .gol-tr .bar { background: var(--sk-fill); box-shadow: inset 0 1px 2px rgba(7, 24, 39, .12); }
 .ed-app.sk .gol-tr .bar i { background-image: linear-gradient(180deg, rgba(255, 255, 255, .35), rgba(255, 255, 255, 0) 60%) !important; }
+
+/* ══ 스킨 통일(2026-12-21 시안) — 팀 소개는 넓은 띠, 업무 요청 · 성과 카드 · 인사이트 · 계정 화면은 얇은 띠 ══ */
+/* 얇은 띠 화면 공통 — 제목은 남색 글자, 큰 단추는 남색, 종이 상자는 업무 탭과 같은 종이 · 그림자 */
+.ed-app.sk.slim :is(.ed-head, .rq-head, .st-head) .ed-h1, .ed-app.sk.slim .ed-page > .ed-h1 { color: var(--sk-ink); }
+.ed-app.sk.slim .ed-btn.pri { background: var(--sk-pick); color: var(--sk-pick-ink); box-shadow: 0 8px 18px -10px rgba(7, 24, 39, .6); }
+.ed-app.sk.slim .ed-btn.pri:hover { opacity: .92; }
+.ed-app.sk.slim :is(.rq-sec, .st-card, .ed-sec.q) { background: var(--sk-paper); box-shadow: var(--sk-drop2), var(--sk-lip); }
+
+/* 분석 네 구간 색 — 파랑 단계 → 옅은 바다 → 남색 한 줄 */
+.ed-app.sk { --st1: #8db4cf; --st2: #4f88ad; --st3: #1f5f88; --st4: #0e2a40; --stx: #1d5d8c; }
+[data-theme=dark] .ed-app.sk { --st1: #2c5674; --st2: #3f7aa3; --st3: #6fb4e6; --st4: #a9d4f2; --stx: #6fb4e6; }
+/* 그래프 계열 색 — 보라 대신 황토. 바다 · 주황 · 청록 · 황토(색약 · 대비 검사 통과) */
+.ed-app.sk { --s1: #1f6db0; --s2: #ef6a2c; --s3: #00a888; --s4: #c98a12; }
+[data-theme=dark] .ed-app.sk { --s1: #5aa6dc; --s2: #e76624; --s3: #00a888; --s4: #b8862a; }
+
+/* 팀 소개 — 넓은 띠가 슬로건과 사람 카드 위쪽 절반까지. 슬로건은 흰 글자, 강조 한 단어만 노랑 */
+.ed-app.sk:has(.tm-page)::after { height: 500px; }
+@media (max-width: 1180px) { .ed-app.sk:has(.tm-page)::after { height: 470px; } }
+.ed-app.sk .tm-slogan { color: #fff; }
+.ed-app.sk .tm-slogan em { background: linear-gradient(100deg, var(--sk-y), #ffe08a); -webkit-background-clip: text; background-clip: text; }
+.ed-app.sk .tm-line { color: var(--sk-on); }
+.ed-app.sk :is(.tm-cover, .tm-ph) .tm-edit { color: var(--sk-dim); }
+.ed-app.sk :is(.tm-cover, .tm-ph) .tm-edit:hover { color: #fff; }
+.ed-app.sk .tm-org .tm-h2 { color: var(--sk-dim); }
+.ed-app.sk .tm-org .tm-h2 b { color: #fff; }
+.ed-app.sk .tm-org dl > div { border-color: rgba(255, 255, 255, .14); }
+.ed-app.sk .tm-org dt { color: var(--sk-dim); }
+.ed-app.sk .tm-org dd span { color: #fff; }
+.ed-app.sk .tm-org dd span::before { box-shadow: 0 0 0 2px rgba(255, 255, 255, .18); }
+/* 사람 카드 — 사람 색은 그대로(달력 · 업무와 같은 색), 아래쪽을 남색으로 눌러 한 벌로 */
+.ed-app.sk .tm-pan { background:
+    radial-gradient(120% 70% at 15% 0%, color-mix(in oklch, var(--pc) 55%, #fff) 0%, transparent 60%),
+    linear-gradient(180deg, color-mix(in oklch, var(--pc) 92%, var(--sk-navy)) 0%, color-mix(in oklch, var(--pc) 58%, var(--sk-deep)) 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 24px 44px -26px rgba(7, 24, 39, .75); }
+.ed-app.sk .tm-pan::after { background: linear-gradient(180deg, transparent, color-mix(in oklch, var(--pc) 30%, var(--sk-deep)) 92%); }
+.ed-app.sk .tm-pan.on { box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset, 0 34px 64px -30px rgba(7, 24, 39, .85); }
+.ed-app.sk .tm-pan:focus-visible { box-shadow: 0 0 0 3px var(--sk-navy), 0 0 0 5px var(--sk-y); }
+/* 아래 업무 현황 · 한눈에 — 막대 · 숫자는 남색 결 */
+.ed-app.sk .tm-wnums b { color: var(--sk-ink); }
+.ed-app.sk .tm-wnums .late b { color: var(--red); }
+.ed-app.sk :is(.tm-work, .tm-info) { border-color: var(--sk-hair); }
+.ed-app.sk .tm-tl li { border-color: var(--sk-hair); }
+.ed-app.sk .tm-areas .bar i.k-todo, .ed-app.sk .tm-key i.k-todo { background: var(--sk-fill); }
