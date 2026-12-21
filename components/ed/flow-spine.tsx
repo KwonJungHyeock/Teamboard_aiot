@@ -229,15 +229,23 @@ function useSky(fig: RefObject<HTMLElement>) {
   useLayoutEffect(() => {
     const el = fig.current, app = el?.closest<HTMLElement>(".ed-app");
     if (!el || !app) return;
+    // 띠는 .ed-app 에 붙어 있고 글은 .ed-page 안에서 굴러간다 — 굴릴 때마다 띠도 그림을 따라 줄여야
+    // 글이 남색 밑으로 들어가지 않는다. 다만 굴러가는 칸의 윗선(머리 · 탭 아래)보다 짧아지지는 않게.
+    const page = el.closest<HTMLElement>(".ed-page");
+    let raf = 0;
     const put = () => {
+      raf = 0;
       const r = el.getBoundingClientRect(), a = app.getBoundingClientRect();
-      app.style.setProperty("--fs-sky", `${Math.round(r.bottom - a.top + app.scrollTop + 22)}px`);
+      const floor = page ? page.getBoundingClientRect().top - a.top : 68;
+      app.style.setProperty("--fs-sky", `${Math.round(Math.max(floor, r.bottom - a.top + app.scrollTop + 22))}px`);
     };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(put); };
     put();
     const ro = new ResizeObserver(put);
     ro.observe(el); if (el.parentElement) ro.observe(el.parentElement);
     window.addEventListener("resize", put);
-    return () => { ro.disconnect(); window.removeEventListener("resize", put); app.style.removeProperty("--fs-sky"); };
+    page?.addEventListener("scroll", onScroll, { passive: true });
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); window.removeEventListener("resize", put); page?.removeEventListener("scroll", onScroll); app.style.removeProperty("--fs-sky"); };
   }, [fig]);
 }
 
