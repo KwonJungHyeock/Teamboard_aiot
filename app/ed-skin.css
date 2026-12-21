@@ -541,6 +541,14 @@
 @media (max-width: 1180px) { .ed-app.sk:has(.tm-page)::after { height: 470px; } }
 .ed-app.sk .tm-slogan { color: #fff; }
 .ed-app.sk .tm-slogan em { background: linear-gradient(100deg, var(--sk-y), #ffe08a); -webkit-background-clip: text; background-clip: text; }
+/* 포스터 순간 — 강조 낱말은 아래부터 노랗게 차오른다. 비행 그림(TeamFly)이 있는 동안 띠 그림은 숨긴다(같은 자리에 다시 그림) */
+.ed-app.sk .tm-page.fly .tm-slogan em.w { background: linear-gradient(0deg, var(--sk-y) 50%, #fff 50%) 0 100% / 100% 200%; -webkit-background-clip: text; background-clip: text;
+  animation: tmWord .7s cubic-bezier(.2, .8, .2, 1) calc(.1s + var(--i, 0) * .12s) backwards, tmFill .7s cubic-bezier(.4, 0, .2, 1) calc(.55s + var(--i, 0) * .12s) backwards; }
+@keyframes tmFill { from { background-position: 0 0; } }
+.ed-app.sk:has(.tm-fly)::after { background-size: 0 0, auto; }
+.tm-fly { position: absolute; left: 0; top: 0; width: 100%; height: 500px; pointer-events: none; z-index: 1; overflow: visible; }
+.tm-fly .tr { fill: none; stroke: url(#tmf-y); stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(255, 199, 44, .55)); }
+.tm-fly .pl { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .35)); }
 .ed-app.sk .tm-line { color: var(--sk-on); }
 .ed-app.sk :is(.tm-cover, .tm-ph) .tm-edit { color: var(--sk-dim); }
 .ed-app.sk :is(.tm-cover, .tm-ph) .tm-edit:hover { color: #fff; }

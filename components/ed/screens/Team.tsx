@@ -9,8 +9,11 @@
 //   ④ 팀 한눈에 — 우리가 맡은 일 · 일하는 방식(팀장이 「슬로건 고치기」에서) · 이번 팀 목표 · 다가오는 팀 일정.
 //   2026-12-17 대표: 함께 일한 그래프 · 업무 숫자는 뺐다 / 사람 판은 작게, 팀 전반 정보를 한 화면에.
 //   색 띠 · 카드 줄 · 상자 안 상자 없음. 무한 반복 움직임 없음.
+//   2026-12-21 포스터 순간 — 하루 처음 열 때 한 번: 비행기가 왼쪽에서 날아와 띠 그림 자리에 내려앉고(TeamFly),
+//      슬로건 낱말이 차례로 올라오고 강조 낱말은 아래부터 노랗게 차오른 뒤 사람 판이 올라온다(.tm-page.fly).
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { addDays, initial, personColors, todayKst, wd } from "@/lib/ed/core";
 import { useMeta } from "../data";
 import { api, useToast } from "../ui";
@@ -32,10 +35,90 @@ interface Work {
   done: { id: number; title: string; at: string; who: number | null; whoName: string | null }[];
 }
 
-/** `*낱말*` → 강조 */
-function Slogan({ text }: { text: string }) {
+/** `*낱말*` → 강조. fly 면 낱말마다 쪼개 차례(--i)를 단다 — 띄어쓰기는 그대로 */
+function Slogan({ text, fly }: { text: string; fly?: boolean }) {
   const parts = text.split(/(\*[^*]+\*)/g).filter(Boolean);
-  return <>{parts.map((p, i) => (p.startsWith("*") && p.endsWith("*") && p.length > 2 ? <em key={i}>{p.slice(1, -1)}</em> : <span key={i}>{p}</span>))}</>;
+  const isEm = (p: string) => p.startsWith("*") && p.endsWith("*") && p.length > 2;
+  if (!fly) return <>{parts.map((p, i) => (isEm(p) ? <em key={i}>{p.slice(1, -1)}</em> : <span key={i}>{p}</span>))}</>;
+  let n = 0;
+  return <>{parts.map((p, i) => {
+    const em = isEm(p);
+    return <Fragment key={i}>{(em ? p.slice(1, -1) : p).split(/(\s+)/).map((w, j) => {
+      if (!w) return null;
+      if (/^\s+$/.test(w)) return " ";
+      const st = { ["--i" as string]: n++ };
+      return em ? <em key={j} className="w" style={st}>{w}</em> : <span key={j} className="w" style={st}>{w}</span>;
+    })}</Fragment>;
+  })}</>;
+}
+
+/** 오늘 처음 여는가 — 움직임 줄이기 · 좁은 화면(띠 그림이 없음) · 시작 인트로가 도는 중 · 자동 점검 브라우저면 아니다 */
+const FLY_KEY = "tm-fly-day";
+function flyToday() {
+  try {
+    if (navigator.webdriver || matchMedia("(prefers-reduced-motion: reduce), (max-width: 1180px)").matches) return false;
+    if (document.documentElement.classList.contains("ed-intro-on")) return false; // 인트로가 같은 비행을 이미 보여 준다
+    const d = todayKst();
+    if (localStorage.getItem(FLY_KEY) === d) return false;
+    localStorage.setItem(FLY_KEY, d);
+    return true;
+  } catch { return false; }
+}
+
+/**
+ * 비행 — 띠 배경의 비행기 · 로켓 그림자(ed-skin.css, 63% 60px / 190px)를 숨기고 같은 자리에 다시 그려,
+ * 왼쪽 밖에서 날아와 그 자리에 내려앉게 한다. 지나온 길은 노란 선으로 남았다가 옅어진다. 창 너비가 바뀌면 거둔다(띠 그림이 돌아온다).
+ */
+function TeamFly() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [app, setApp] = useState<{ el: HTMLElement; W: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current?.closest<HTMLElement>(".ed-app.sk:not(.slim)");
+    if (!el) return;
+    setApp({ el, W: el.clientWidth });
+    const w0 = window.innerWidth;
+    const off = () => { if (window.innerWidth !== w0) setApp(null); };
+    window.addEventListener("resize", off);
+    return () => window.removeEventListener("resize", off);
+  }, []);
+  return <><span ref={ref} hidden />{app && createPortal(<FlySvg W={app.W} />, app.el)}</>;
+}
+
+const ROCKET = "M50 0C71 26 79 62 79 110V160H21V110C21 62 29 26 50 0Z M21 118L0 178L21 166Z M79 118L100 178L79 166Z M35 160H65L59 182H41Z";
+function FlySvg({ W }: { W: number }) {
+  const s = 190 / 420, ox = 0.63 * (W - 190), oy = 60;                       // 띠 그림 자리(420 칸 → 190px)
+  const N = { x: ox + (126 + 232 * 0.7) * s, y: oy + (109 + 8 * 0.7) * s };  // 비행기 코
+  const a = (-25.5 * Math.PI) / 180, k = 230;                                 // 내려앉을 때 기울기 = 그림 속 기울기
+  const c2 = { x: N.x - Math.cos(a) * k, y: N.y - Math.sin(a) * k };
+  const f = (v: number) => v.toFixed(1);
+  const head = `M -60 338 C 260 334 ${f(N.x - 420)} 330 ${f(c2.x)} ${f(c2.y)}`;
+  const ease = { calcMode: "spline", keyTimes: "0;1", keySplines: ".3 .1 .2 1" } as const;
+  return (
+    <svg className="tm-fly" viewBox={`0 0 ${W} 500`} aria-hidden>
+      <defs>
+        <linearGradient id="tmf-y" gradientUnits="userSpaceOnUse" x1="0" x2={f(N.x)} y1="0" y2="0">
+          <stop offset="0" stopColor="#ffc72c" stopOpacity="0" /><stop offset=".45" stopColor="#ffc72c" stopOpacity=".55" /><stop offset="1" stopColor="#ffd451" />
+        </linearGradient>
+        <filter id="tmf-b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" /></filter>
+      </defs>
+      <g filter="url(#tmf-b)" opacity="0">
+        <animate attributeName="opacity" to=".62" begin="1.2s" dur="1.2s" fill="freeze" />
+        <g transform={`translate(${f(ox)} ${oy}) scale(${s.toFixed(4)})`}><g transform="translate(139 150) rotate(58 72 130) scale(1.43)"><path fill="#020c15" d={ROCKET} /></g></g>
+      </g>
+      <path className="tr" d={`${head} S ${f(N.x)} ${f(N.y)} ${f(N.x)} ${f(N.y)}`} pathLength={1} strokeDasharray="1 1" strokeDashoffset="1">
+        <animate attributeName="stroke-dashoffset" values="1;0" begin=".15s" dur="1.25s" fill="freeze" {...ease} />
+        <animate attributeName="stroke-opacity" values="1;.32" begin="1.9s" dur=".8s" fill="freeze" />
+      </path>
+      <g className="pl" opacity="0">
+        <set attributeName="opacity" to="1" begin=".15s" fill="freeze" />
+        <animateMotion path={`${head} L ${f(N.x)} ${f(N.y)}`} begin=".15s" dur="1.25s" fill="freeze" rotate="auto" keyPoints="0;1" {...ease} />
+        <g transform={`rotate(25.5) scale(${(0.7 * s).toFixed(4)}) translate(-232 -8)`}>
+          <path d="M232 8L8 74L98 88Z" fill="#ffc72c" /><path d="M98 88L86 146L124 96Z" fill="#c98a05" />
+          <path d="M232 8L86 146L124 96Z" fill="#f0ac10" /><path d="M232 8L124 96L196 104Q204 104 206 96Z" fill="#ffd451" />
+        </g>
+      </g>
+    </svg>
+  );
 }
 
 export default function TeamScreen() {
@@ -46,7 +129,10 @@ export default function TeamScreen() {
   const [sel, setSel] = useState<number | null>(null);
   const [setup, setSetup] = useState(false);
   const [toast, showToast] = useToast();
-  const load = useCallback(() => api<View>("/api/ed/team").then(setV).catch((e) => setErr(e instanceof Error ? e.message : "읽지 못했습니다")), []);
+  // 포스터 순간 — 처음 읽어 올 때 한 번만 정한다(다시 읽어도 또 돌지 않게)
+  const [fly, setFly] = useState(false);
+  const decided = useRef(false);
+  const load = useCallback(() => api<View>("/api/ed/team").then((d) => { if (!decided.current) { decided.current = true; setFly(flyToday()); } setV(d); }).catch((e) => setErr(e instanceof Error ? e.message : "읽지 못했습니다")), []);
   // `?fill=` — 붙여넣을 줄을 담은 주소로 열면 「사람 정하기」가 채워진 채 열린다(저장은 사람이 누른다). 주소에서는 바로 지운다
   const [fill, setFill] = useState<string | null>(null);
   useEffect(() => {
@@ -72,7 +158,8 @@ export default function TeamScreen() {
   const editing = v.members.find((m) => m.id === editId) ?? null;
 
   return (
-    <div className="ed-page tm-page">
+    <div className={`ed-page tm-page${fly ? " fly" : ""}`}>
+      {fly && <TeamFly />}
       {/* 제목은 하위 탭(팀 소개)과 슬로건이 대신한다 — 읽는 기계에만 */}
       <h1 className="tm-vh">팀 소개</h1>
 
@@ -84,9 +171,9 @@ export default function TeamScreen() {
                        onSaved={(intro) => { setV({ ...v, intro }); setEditIntro(false); showToast("슬로건을 바꿨습니다"); }} />
           ) : (
             <>
-              <p className="tm-slogan" data-user-text><Slogan text={v.intro.slogan} /></p>
+              <p className="tm-slogan" data-user-text><Slogan text={v.intro.slogan} fly={fly} /></p>
               {v.intro.line && <p className="tm-line" data-user-text>{v.intro.line}</p>}
-              {v.canLead && <button type="button" className="tm-edit" onClick={() => setEditIntro(true)}>슬로건 고치기</button>}
+              {v.canLead && <button type="button" className="tm-edit" onClick={() => { setFly(false); setEditIntro(true); }}>슬로건 고치기</button>}
             </>
           )}
         </div>
