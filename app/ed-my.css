@@ -164,3 +164,18 @@
 .my-chip .tt .who { font-weight: 500; color: var(--faint); }
 .my-ar .dt { padding-top: 11px; } .my-ar .nd { padding-top: 10px; }
 .my-mk.rv { background: color-mix(in oklch, var(--violet) 12%, transparent); color: var(--violet); }
+
+/* 완료 순간(2026-12-21 모션 시안) — 동그라미 채움 0.18초 → 체크 그리기 0.28초 → 제목 줄 0.32초 → 0.66초에 줄이 빠진다 */
+.my-ckfx { position: relative; flex-shrink: 0; width: 18px; height: 18px; align-self: center; }
+.my-ckfx svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.my-ckfx .o { fill: var(--green); stroke: var(--green); stroke-width: 1.5; transform-origin: center; transform-box: fill-box; animation: ckFill .18s var(--ease-out) both; }
+.my-ckfx .v { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ckDraw .28s var(--ease-out) .16s forwards; }
+.my-ckfx i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--green); opacity: 0;
+  animation: ckBurst .5s var(--ease-out) .2s; }
+.my-tile.ck .tx { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0% 1.5px; animation: ckStrike .32s var(--ease-out) .26s forwards; }
+.my-tile.ck .tt { color: var(--sub); transition: color .3s .3s; }
+@keyframes ckFill { from { transform: scale(.4); fill-opacity: 0; } to { transform: none; fill-opacity: 1; } }
+@keyframes ckDraw { to { stroke-dashoffset: 0; } }
+@keyframes ckStrike { to { background-size: 100% 1.5px; } }
+@keyframes ckBurst { 0% { opacity: 1; transform: rotate(var(--a)) translateX(8px) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(17px) scale(.3); } }
+@media (prefers-reduced-motion: reduce) { .my-ckfx i { display: none; } }

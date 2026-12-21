@@ -8,6 +8,8 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 
 const KEY = "ed-intro-day";
+/** 비행 길 — 화면 왼쪽 아래 밖에서 들어와, 원래 자리(코 끝 288,115)에 원래 기울기(−25.5°)로 내려앉는다 */
+const FLY = "M-170 480 C40 440 60 230 180 180 C230 160 252 132 288 115";
 const today = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 /** Frame 맨 앞에 넣는 짧은 스크립트 — 그날 처음이면 바탕을 먼저 덮는다. 4초 뒤에는 무조건 걷는다(안전장치). */
@@ -44,12 +46,23 @@ export default function Intro() {
         <svg className="ei-shadow" viewBox="0 0 100 220">
           <path d="M50 0C71 26 79 62 79 110V160H21V110C21 62 29 26 50 0Z M21 118L0 178L21 166Z M79 118L100 178L79 166Z M35 160H65L59 182H41Z" />
         </svg>
-        {/* 종이비행기: 면마다 빛을 달리해 접힌 결이 보이게 */}
-        <svg className="ei-plane" viewBox="0 0 240 150">
-          <path className="f1" d="M232 8L8 74L98 88Z" />
-          <path className="f4" d="M98 88L86 146L124 96Z" />
-          <path className="f2" d="M232 8L86 146L124 96Z" />
-          <path className="f3" d="M232 8L124 96L196 104Q204 104 206 96Z" />
+        {/* 종이비행기: 왼쪽 아래에서 날아오며 지나간 길을 노란 선으로 남긴다(2026-12-21 모션 시안 — 선 그리기 인트로).
+            선 끝 = 비행기 코. 면마다 빛을 달리해 접힌 결이 보이게 */}
+        <svg className="ei-fly" viewBox="0 0 420 420">
+          <path className="ei-trail" d={FLY} pathLength={1} strokeDasharray="1 1" strokeDashoffset="1">
+            <animate attributeName="stroke-dashoffset" values="1;0" begin=".1s" dur="1.1s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1" />
+            <animate attributeName="stroke-opacity" values="1;.28" begin="1.3s" dur=".5s" fill="freeze" />
+          </path>
+          <g opacity="0">
+            <set attributeName="opacity" to="1" begin=".1s" fill="freeze" />
+            <animateMotion path={FLY} rotate="auto" begin=".1s" dur="1.1s" fill="freeze" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines=".2 .8 .2 1" />
+            <g className="ei-plane" transform="rotate(25.5) scale(.7) translate(-232 -8)">
+              <path className="f1" d="M232 8L8 74L98 88Z" />
+              <path className="f4" d="M98 88L86 146L124 96Z" />
+              <path className="f2" d="M232 8L86 146L124 96Z" />
+              <path className="f3" d="M232 8L124 96L196 104Q204 104 206 96Z" />
+            </g>
+          </g>
         </svg>
       </div>
       <span className="ei-brand">에듀이노 · 통합업무관리</span>

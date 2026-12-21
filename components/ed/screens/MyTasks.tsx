@@ -63,7 +63,7 @@ export default function MyTasks() {
 
   const [tab, setTab] = useState<Tab>("mine");
   const [showDone, setShowDone] = useState(false);
-  const [leaving, setLeaving] = useState<Record<number, "fly" | "leave" | "right">>({});
+  const [leaving, setLeaving] = useState<Record<number, "fly" | "leave" | "right" | "check">>({});
   const [hover, setHover] = useState<number | null>(null);
   const [newId, setNewId] = useState<number | null>(null);
   const [intro, setIntro] = useState(true);
@@ -116,7 +116,7 @@ export default function MyTasks() {
 
   // ── 쓰기 ─────────────────────────────────────────────────────
   const local = (id: number, p: Partial<EdTask>) => setTasks((xs) => xs && xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
-  const exit = (id: number, how: "fly" | "leave" | "right", fn: () => Promise<void> | void, ms = 420) => {
+  const exit = (id: number, how: "fly" | "leave" | "right" | "check", fn: () => Promise<void> | void, ms = 420) => {
     if (leaving[id]) return;
     setLeaving((l) => ({ ...l, [id]: how }));
     setTimeout(async () => {
@@ -214,6 +214,7 @@ export default function MyTasks() {
 
   const rowAnim = (id: number, i: number, base: number) =>
     leaving[id] === "right" ? "toRight .45s var(--ease-out) forwards"
+      : leaving[id] === "check" ? "leave .52s var(--ease-out) .66s forwards"
       : leaving[id] ? "leave .52s var(--ease-out) forwards"
       : id === newId ? "slideIn .45s var(--ease)"
       : intro ? `rowIn .4s var(--ease) ${(base + i * 0.04).toFixed(2)}s backwards` : undefined;
@@ -277,11 +278,12 @@ export default function MyTasks() {
             const hv = hover === t.id && !leaving[t.id];
             const o = t.dueDate ? diffDays(t.dueDate, today) : null;
             return (
-              <div key={t.id} className={`my-tile${hv ? " hv" : ""}${isDone ? " dn" : ""}`} onClick={() => open(t.id)}
+              <div key={t.id} className={`my-tile${hv ? " hv" : ""}${isDone ? " dn" : ""}${leaving[t.id] === "check" ? " ck" : ""}`} onClick={() => open(t.id)}
                    onMouseEnter={() => setHover(t.id)} onMouseLeave={() => setHover((h) => (h === t.id ? null : h))}
                    style={{ animation: rowAnim(t.id, i, 0.25) }}>
                 <div className="r1">
-                  <span className="tt">{t.title}</span><Marks t={t} me={me} lite />{review && <em className="my-mk rv">검토 중</em>}
+                  {leaving[t.id] === "check" && <CheckFx />}
+                  <span className="tt">{leaving[t.id] === "check" ? <span className="tx">{t.title}</span> : t.title}</span><Marks t={t} me={me} lite />{review && <em className="my-mk rv">검토 중</em>}
                   <span className="d" style={{ color: isDone ? "var(--green)" : o !== null && o < 0 ? "var(--red)" : o !== null && o <= 1 ? "var(--amber)" : "var(--sub)" }}>{isDone ? "완료" : o !== null && o < 0 ? `${-o}일 지남` : dLabel(t.dueDate, today)}</span>
                 </div>
                 {(!hv || touch) && (isDone || p !== null) && (
@@ -291,7 +293,7 @@ export default function MyTasks() {
                   <div className="qk" onClick={(e) => e.stopPropagation()}>
                     {isDone ? <button type="button" onClick={() => void setStatus(t.id, "doing")}>되돌리기</button> : (<>
                       <button type="button" onClick={() => void setStatus(t.id, review ? "doing" : "review")}>{review ? "진행으로" : "검토 요청"}</button>
-                      <button type="button" className="s" onClick={() => exit(t.id, "leave", () => complete(t), 520)}>완료</button>
+                      <button type="button" className="s" onClick={() => exit(t.id, "check", () => complete(t), 1180)}>완료</button>
                     </>)}
                   </div>
                 )}
@@ -456,5 +458,15 @@ export default function MyTasks() {
       {tri}
       {toast}
     </div>
+  );
+}
+
+/** 완료 순간(2026-12-21 모션 시안) — 동그라미가 차고 체크가 그려지고 제목에 줄이 그어진 뒤 줄이 빠진다. 0.66초 */
+function CheckFx() {
+  return (
+    <span className="my-ckfx" aria-hidden="true">
+      <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" className="o" /><path d="M6 10.4l2.8 2.8 5.4-5.6" pathLength={1} className="v" /></svg>
+      {Array.from({ length: 6 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 60 - 20}deg` }} />)}
+    </span>
   );
 }
