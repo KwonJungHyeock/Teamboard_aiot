@@ -231,7 +231,10 @@ const splitWho = (t: Tick) => {
 };
 
 // 남색 · 노랑 스킨(시작 인트로와 같은 결) — 화면마다 시안 확인 뒤 하나씩 넓힌다(홈 일정 · 내 업무). 넓힐 때는 이 조건만 바꾼다.
-const skinOn = (p: string) => p === V3_BASE || [`${V3_BASE}/calendar`, `${V3_BASE}/my`, `${V3_BASE}/room`, `${V3_BASE}/reports`, `${V3_BASE}/report`, `${V3_BASE}/log`, `${V3_BASE}/docs`].some((b) => p === b || p.startsWith(`${b}/`));
+const skinOn = (p: string) => p === V3_BASE || [`${V3_BASE}/calendar`, `${V3_BASE}/my`, `${V3_BASE}/room`, `${V3_BASE}/reports`, `${V3_BASE}/report`, `${V3_BASE}/log`, `${V3_BASE}/docs`, `${V3_BASE}/tasks`, `${V3_BASE}/control`, `${V3_BASE}/goals`].some((b) => p === b || p.startsWith(`${b}/`));
+
+// 업무 메뉴 네 탭(내 업무 · 전체 업무 · 팀원 · 목표)은 띠를 머리 줄 높이로만 — 본문을 위에서부터 넓게(2026-12-21 시안 3)
+const slimOn = (p: string) => [`${V3_BASE}/my`, `${V3_BASE}/requests`, `${V3_BASE}/tasks`, `${V3_BASE}/control`, `${V3_BASE}/people`, `${V3_BASE}/goals`].some((b) => p === b || p.startsWith(`${b}/`));
 
 const LIVE_FOLD = "ed-live-folded";
 /** LIVE 티커 — 최신 활동 1줄. 20초마다 묻고, 바뀌면 tickIn. 누르면 최근 활동 창 */
@@ -559,7 +562,7 @@ export default function Frame({ user, agent = false, children }: { user: FrameUs
   useEffect(() => { if (!/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setKbd("Ctrl K"); }, []);
 
   return (
-    <div className={`ed-app${scroll ? " scroll" : ""}${skinOn(path) ? " sk" : ""}`}>
+    <div className={`ed-app${scroll ? " scroll" : ""}${skinOn(path) ? ` sk${slimOn(path) ? " slim" : ""}` : ""}`}>
       {/* 시작 인트로 — 그날 처음이면 화면이 그려지기 전에 바탕부터 덮는다 */}
       <script dangerouslySetInnerHTML={{ __html: INTRO_BOOT }} />
       <Intro />

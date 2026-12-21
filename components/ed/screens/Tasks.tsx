@@ -1,8 +1,9 @@
 "use client";
 
-// 전체 업무 — 성격별 4레인 + 일괄 처리 (DESIGN.md 5.6 · tasks.dc.html).
-//   레인: 지남 / 진행 중(진행 + 검토, 행에 「검토」) / 예정(시작 전) / 완료 — 칸 제목 옆에 건수.
-//   필터 세그먼트는 다른 레인을 흐리게 한다. 좁은 화면(휴대폰)에서는 고른 칸 하나만 보인다.
+// 전체 업무 — 목록 표 + 일괄 처리 (2026-12-21 시안 3: 칸 네 개 → 한 표).
+//   묶음: 지남 / 진행 중(진행 + 검토, 행에 「검토」) / 예정(시작 전) / 완료(처음엔 접힘) — 묶음 이름 옆에 건수.
+//   칸: 업무 · 담당 · 기한 · 목표 · 카테고리. 머리(업무 · 담당 · 기한)를 누르면 그 순서, 다시 누르면 기본(우선순위 → 기한).
+//   위 세그먼트는 그 묶음만 남긴다. 담당 얼굴을 누르면 그 사람만. 줄에 올리면 「시작 · ✓」.
 //   위에 한 줄 등록창(내 업무와 같은 것). 행을 누르면 상세 드로어(?task=), 앞의 체크박스로 고르면 아래 가운데 일괄 처리 바
 //   (완료 · 기한 +7일 · 기한 날짜 · 담당 · 우선순위 · 검토로 · 삭제).
 //   거르기(검색 · 담당 · 카테고리 · 공개 범위 · 중단 포함)는 주소에 남는다 — 새로 고침해도 그대로, 「이 조건 저장」으로 이름 붙여 둔다.
@@ -11,9 +12,8 @@
 //   완료한 지 60일 넘은 업무는 기본으로 받지 않는다 — 「오래된 완료도 보기」.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { addDays, diffDays, lookOf, mdw, priorityRank, PRIORITY_OPTS, RECUR_LABEL, todayKst, type EdTask, type Look } from "@/lib/ed/core";
+import { addDays, diffDays, lookOf, mdw, priorityRank, PRIORITY_LABEL, PRIORITY_OPTS, RECUR_LABEL, todayKst, type EdTask, type Look } from "@/lib/ed/core";
 import { edFilterEntries, FILTER_KEYS, laneOf, matchEdFilter, parseEdFilter, type Lane } from "@/lib/task-filter";
-import { PriBadge } from "../Pri";
 import Composer from "../Composer";
 import Tidy from "./Tidy";
 import { DateIn } from "../AddModal";
@@ -24,9 +24,6 @@ type Filter = "all" | Lane;
 const LANES: { k: Lane; label: string }[] = [
   { k: "over", label: "지남" }, { k: "doing", label: "진행 중" }, { k: "todo", label: "예정" }, { k: "done", label: "완료" },
 ];
-// 2026-12-17 — 칸 제목 밑 굵은 검은 줄이 무거웠다: 가장 진한 단계도 ink 34%
-const SHADES = ["color-mix(in oklch, var(--ink) 34%, var(--panel2))", "color-mix(in oklch, var(--ink) 26%, var(--panel2))", "color-mix(in oklch, var(--ink) 20%, var(--panel2))",
-  "color-mix(in oklch, var(--ink) 14%, var(--panel2))", "color-mix(in oklch, var(--ink) 9%, var(--panel2))"];
 
 
 function dueText(t: EdTask, look: Look, today: string): string {
@@ -76,15 +73,6 @@ export default function Tasks() {
   const [sel, setSel] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, showToast] = useToast();
-  // 좁은 화면 — 고른 칸 하나만
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const m = window.matchMedia("(max-width: 719px)");
-    const on = () => setNarrow(m.matches);
-    on(); m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".ed-drawer, .ed-modal")) setSel([]); };
     document.addEventListener("keydown", onKey);
@@ -105,13 +93,13 @@ export default function Tasks() {
     }
     return m;
   }, [meta]);
-  // 구성 막대 농도 — 사람을 색이 아니라 ink 농도 다섯 단계로(업무가 많은 순)
-  const shade = useMemo(() => {
-    const cnt = new Map<number, number>();
-    for (const t of list) if (t.assigneeId) cnt.set(t.assigneeId, (cnt.get(t.assigneeId) ?? 0) + 1);
-    const order = Array.from(cnt.entries()).sort((a, b) => b[1] - a[1]).map(([id]) => id);
-    return new Map(order.map((id, i) => [id, SHADES[Math.min(i, 4)]]));
-  }, [list]);
+  // 담당 바로 거르기(2026-12-21) — 칸 머리의 회색 구성 막대(누가 몇 건인지 마우스를 올려야 보였다) 대신
+  //   거르기 줄에 사람 얼굴 + 남은 건수. 누르면 그 사람만, 다시 누르면 전체. 담당 · 카테고리 등 다른 조건은 그대로 둔다
+  const faces = useMemo(() => {
+    const base = (tasks ?? []).filter((t) => matchEdFilter(t, { ...fq, who: null }) && t.status !== "done" && t.status !== "dropped");
+    return teamPeople(meta).map((p) => ({ p, n: base.filter((t) => t.assigneeId === p.id).length }));
+  }, [tasks, meta, area, noDue, f.vis, f.dropped, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const whoInFaces = who != null && faces.some((x) => x.p.id === who);
 
   const lanes = useMemo(() => LANES.map((L) => {
     // 중단은 끝난 일이다 — 「완료」 칸에 「중단」 표시로. 칸 나누기는 CSV 와 같은 함수(laneOf)
@@ -120,15 +108,34 @@ export default function Tasks() {
       if (L.k === "done") return (b.t.completedAt ?? b.t.dueDate ?? "").localeCompare(a.t.completedAt ?? a.t.dueDate ?? "");
       return priorityRank(a.t.priority) - priorityRank(b.t.priority) || (a.t.dueDate ?? "9999").localeCompare(b.t.dueDate ?? "9999") || a.t.id - b.t.id;
     });
-    const share = new Map<number, number>();
-    for (const x of xs) if (x.t.assigneeId) share.set(x.t.assigneeId, (share.get(x.t.assigneeId) ?? 0) + 1);
-    return { ...L, xs, share: Array.from(share.entries()).sort((a, b) => b[1] - a[1]) };
+    return { ...L, xs };
   }), [list, today]);
-  // 휴대폰에서 「전체」면 — 지남이 있으면 지남, 없으면 진행 중부터
-  const mobileLane: Lane = filter !== "all" ? filter : (lanes.find((l) => l.k !== "done" && l.xs.length)?.k ?? "doing");
+
+  // 목록 표(2026-12-21 시안 3) — 칸 네 개 대신 한 표에 상태 묶음. 머리를 누르면 정렬, 묶음 이름을 누르면 접기(완료는 처음에 접힘)
+  const [sort, setSort] = useState<"pri" | "title" | "who" | "due">("pri");
+  const [fold, setFold] = useState<Set<Lane>>(() => new Set<Lane>(["done"]));
+  const flip = (k: Lane) => setFold((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const goalName = useMemo(() => new Map((meta?.goals ?? []).map((g) => [g.id, g.title])), [meta]);
+  const sorted = (xs: { t: EdTask; look: Look }[]) => sort === "pri" ? xs : [...xs].sort((a, b) =>
+    sort === "title" ? a.t.title.localeCompare(b.t.title, "ko")
+      : sort === "who" ? (a.t.assigneeName ?? "힣").localeCompare(b.t.assigneeName ?? "힣", "ko") || a.t.id - b.t.id
+      : (a.t.dueDate ?? "9999").localeCompare(b.t.dueDate ?? "9999") || a.t.id - b.t.id);
+  const SortH = ({ k, children }: { k: typeof sort; children: React.ReactNode }) => (
+    <button type="button" className={sort === k ? "on" : undefined} aria-pressed={sort === k} onClick={() => setSort(sort === k ? "pri" : k)} title={sort === k ? "기본 순서(우선순위 · 기한)로" : "이 칸으로 정렬"}>
+      {children}{sort === k && <i aria-hidden>↓</i>}
+    </button>
+  );
 
   const toggle = (id: number) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const open = (id: number) => { const n = new URLSearchParams(sp.toString()); n.set("task", String(id)); router.push(`${path}?${n}`, { scroll: false }); };
+
+  /** 줄 위 바로 처리 — 되돌리기 5초 */
+  const quick = async (t: EdTask, body: Record<string, unknown>, msg: string) => {
+    try {
+      const r = await patchTask(t.id, body);
+      showToast(`${msg}${r.next ? " · 반복 업무 다음 회차를 만들었어요" : ""}`, { label: "되돌리기", run: () => void patchTask(t.id, { status: t.status }).then(() => showToast("되돌렸습니다")).catch(() => {}) });
+    } catch (e) { showToast(e instanceof Error ? e.message : "바꾸지 못했습니다"); }
+  };
 
   /** 고른 업무에 한꺼번에 — 끝나면 바뀐 건만 다시 받는다 */
   const bulk = async (label: string, body: (t: EdTask) => Record<string, unknown>, undo?: (t: EdTask) => Record<string, unknown>) => {
@@ -186,15 +193,25 @@ export default function Tasks() {
       {fixMode ? <Tidy embedded /> : <>
       <Composer hotkey />
       <div className="tsk-bar">
-        <Seg value={narrow ? mobileLane : filter} onChange={(v) => setFilter(v as Filter)} className="tsk-seg"
-             options={[...(narrow ? [] : [{ v: "all" as Filter, label: "전체" }]),
+        <Seg value={filter} onChange={(v) => setFilter(v as Filter)} className="tsk-seg"
+             options={[{ v: "all" as Filter, label: "전체" },
                ...lanes.map((l) => ({ v: l.k as Filter, label: l.label, n: tasks ? l.xs.length : undefined }))]} />
-        {who && <span className="tsk-who"><i>{whoName ? whoName.charAt(0) : "?"}</i>{whoName ?? "담당"}<button type="button" onClick={() => setParam("who", null)} aria-label="담당 조건 지우기">✕</button></span>}
+        {faces.length > 1 && (
+          <div className="tsk-faces" role="group" aria-label="담당 바로 거르기">
+            {faces.map(({ p, n }) => (
+              <button key={p.id} type="button" className={who === p.id ? "on" : undefined} aria-pressed={who === p.id} title={`${p.name} · 남은 업무 ${n}건`}
+                      onClick={() => setParam("who", who === p.id ? null : String(p.id))}>
+                <i>{initials.get(p.id) ?? p.name.charAt(0)}</i><b className="tn">{n}</b>
+              </button>
+            ))}
+          </div>
+        )}
+        {who && !whoInFaces && <span className="tsk-who"><i>{whoName ? whoName.charAt(0) : "?"}</i>{whoName ?? "담당"}<button type="button" onClick={() => setParam("who", null)} aria-label="담당 조건 지우기">✕</button></span>}
         {area && <span className="tsk-who"><i>#</i>{areaName ?? "카테고리"}<button type="button" onClick={() => setParam("area", null)} aria-label="카테고리 조건 지우기">✕</button></span>}
         {noDue && <span className="tsk-who"><i>—</i>기한 없음<button type="button" onClick={() => setParam("due", null)} aria-label="기한 조건 지우기">✕</button></span>}
         {entries.length > 0 && <button type="button" className="tsk-clear" onClick={clearAll}>조건 지우기</button>}
         <div className="tsk-find">
-        <input ref={search} className="ed-input tsk-q" type="search" placeholder="업무 검색 — 제목 · 설명 · 담당 · 카테고리  ( / )" value={q} onChange={(e) => setQ(e.target.value)} aria-label="업무 검색" />
+        <input ref={search} className="ed-input tsk-q" type="search" placeholder="업무 검색  ( / )" title="제목 · 설명 · 담당 · 카테고리에서 찾습니다" value={q} onChange={(e) => setQ(e.target.value)} aria-label="업무 검색" />
         <span className="ed-rel" ref={pop === "filter" ? popRef : undefined}>
           <button type="button" className={`tsk-fbtn${nFilt ? " on" : ""}`} aria-expanded={pop === "filter"} onClick={() => setPop(pop === "filter" ? null : "filter")}>거르기{nFilt > 0 && <b>{nFilt}</b>}</button>
           {pop === "filter" && (
@@ -217,50 +234,64 @@ export default function Tasks() {
         </div>
       </div>
       {truncated && <div className="tsk-note">업무가 많아 일부만 보입니다 — 담당 · 카테고리로 좁혀 주세요.</div>}
-      <section className={`tsk-lanes${narrow ? " one" : ""}`} data-user-text>
-        {lanes.map((l, li) => {
-          const dim = filter !== "all" && filter !== l.k;
-          const hidden = narrow && l.k !== mobileLane;
-          const hot = l.k === "over" && l.xs.length > 0;
-          if (hidden) return null;
+      <section className="tsk-list" data-user-text>
+        <div className="tsk-th" role="row">
+          <span />
+          <SortH k="title">업무</SortH>
+          <SortH k="who">담당</SortH>
+          <SortH k="due">기한</SortH>
+          <span>목표</span>
+          <span>카테고리</span>
+        </div>
+        <div className="tsk-body ed-scroll">
+        {lanes.filter((l) => filter === "all" || filter === l.k).map((l, li) => {
+          const shut = filter === "all" && fold.has(l.k);
           return (
-            <div key={l.k} className={`tsk-lane l-${l.k}${dim && !narrow ? " dim" : ""}${hot ? " hot" : ""}`} style={{ animationDelay: `${li * 0.06}s` }}>
-              <div className="tsk-lh">
-                <div className="t"><span>{l.label}{tasks && <b className="tn">{l.xs.length}</b>}</span><i className={hot ? "ping" : undefined} /></div>
-                <div className="sh" style={{ animationDelay: `${0.35 + li * 0.08}s` }}>
-                  {l.share.map(([pid, n]) => <span key={pid} style={{ flexGrow: n, background: shade.get(pid) }} title={meta?.people.find((p) => p.id === pid)?.name} />)}
-                </div>
-              </div>
-              <div className="tsk-rows ed-scroll">
-                {l.xs.map(({ t, look }, i) => {
-                  const on = sel.includes(t.id);
-                  const done = look === "done";
-                  return (
-                    <div key={t.id} role="button" tabIndex={0} className={`tsk-row${on ? " on" : ""}${done ? " done" : ""}`}
-                         style={{ animationDelay: `${0.1 + li * 0.06 + Math.min(i, 8) * 0.03}s` }}
-                         onClick={() => (sel.length ? toggle(t.id) : open(t.id))}
-                         onKeyDown={(e) => { if (e.key === "Enter") open(t.id); if (e.key === " ") { e.preventDefault(); toggle(t.id); } }}>
-                      <label className="tsk-ck" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" checked={on} onChange={() => toggle(t.id)} aria-label={`${t.title} 고르기`} />
-                      </label>
-                      <div className="tt"><span>{t.title}</span><PriBadge p={t.priority} />{t.status === "review" && !done && <em>검토</em>}{t.status === "hold" && <em className="hold">보류</em>}
-                        {t.status === "dropped" && <em className="drop">중단</em>}{t.visibility === "private" && <em className="pv">비공개</em>}
-                        {t.recur && RECUR_LABEL[t.recur] && <em className="rc" title="반복 업무">↻ {RECUR_LABEL[t.recur]}</em>}</div>
-                      <span className="tsk-face" title={t.assigneeName ?? "담당 없음"}>{(t.assigneeId ? initials.get(t.assigneeId) : null) ?? (t.assigneeName ?? "?").charAt(0)}</span>
-                      <span className={`du${look === "over" ? " red" : t.dueDate === today && !done ? " now" : ""}`}>{dueText(t, look, today)}</span>
-                    </div>
-                  );
-                })}
-                {tasks && l.xs.length === 0 && <div className="tsk-empty">없음</div>}
-                {tasks && l.k === "done" && (
-                  <button type="button" className="tsk-old" onClick={() => setAllDone((x) => !x)}>
-                    {allDone ? `최근 ${DONE_DAYS}일 완료만 보기` : `완료 · 최근 ${DONE_DAYS}일 · 오래된 완료도 보기`}
-                  </button>
-                )}
-              </div>
+            <div key={l.k} className={`tsk-grp l-${l.k}`} style={{ animationDelay: `${li * 0.05}s` }}>
+              <button type="button" className="tsk-gh" aria-expanded={!shut} onClick={() => flip(l.k)} disabled={filter !== "all"}>
+                <i className={l.k === "over" && l.xs.length ? "ping" : undefined} /><span>{l.label}</span><b className="tn">{tasks ? l.xs.length : ""}</b>
+                {filter === "all" && <em aria-hidden>{shut ? "펼치기" : "접기"}</em>}
+              </button>
+              {!shut && sorted(l.xs).map(({ t, look }, i) => {
+                const on = sel.includes(t.id);
+                const done = look === "done";
+                const g0 = t.goalIds.map((id) => goalName.get(id)).find(Boolean);
+                return (
+                  <div key={t.id} role="button" tabIndex={0} className={`tsk-row${on ? " on" : ""}${done ? " done" : ""}`}
+                       style={{ animationDelay: `${0.05 + Math.min(i, 10) * 0.02}s` }}
+                       onClick={() => (sel.length ? toggle(t.id) : open(t.id))}
+                       onKeyDown={(e) => { if (e.key === "Enter") open(t.id); if (e.key === " ") { e.preventDefault(); toggle(t.id); } }}>
+                    <label className="tsk-ck" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" checked={on} onChange={() => toggle(t.id)} aria-label={`${t.title} 고르기`} />
+                    </label>
+                    <div className="tt">{(t.priority === "urgent" || t.priority === "high") && !done && <i className={`tsk-pr ${t.priority}`} title={`우선순위 ${PRIORITY_LABEL[t.priority]}`} aria-label={`우선순위 ${PRIORITY_LABEL[t.priority]}`} />}<span>{t.title}</span>
+                      {t.status === "review" && !done && <em>검토</em>}{t.status === "hold" && <em className="hold">보류</em>}
+                      {t.status === "dropped" && <em className="drop">중단</em>}{t.visibility === "private" && <em className="pv">비공개</em>}
+                      {t.recur && RECUR_LABEL[t.recur] && <em className="rc" title="반복 업무">↻ {RECUR_LABEL[t.recur]}</em>}</div>
+                    <span className="who"><span className="tsk-face">{(t.assigneeId ? initials.get(t.assigneeId) : null) ?? (t.assigneeName ?? "?").charAt(0)}</span><span className="nm">{t.assigneeName ?? "담당 없음"}</span></span>
+                    <span className={`du${look === "over" ? " red" : t.dueDate === today && !done ? " now" : ""}`}>{dueText(t, look, today)}</span>
+                    <span className="gl" title={g0 ?? undefined}>{g0 ?? ""}{t.goalIds.length > 1 && <small> +{t.goalIds.length - 1}</small>}</span>
+                    <span className="ar">{t.areaName ?? ""}</span>
+                    {/* 줄에 마우스를 올리면 바로 처리 — 고르기 · 일괄 막대를 거치지 않고 한 번에 */}
+                    {!done && !sel.length && (
+                      <span className="tsk-qk" onClick={(e) => e.stopPropagation()}>
+                        {t.status === "todo" && <button type="button" title="시작 — 진행 중으로" onClick={() => void quick(t, { status: "doing" }, "시작했어요")}>시작</button>}
+                        <button type="button" className="ok" title="완료" aria-label={`${t.title} 완료`} onClick={() => void quick(t, { status: "done" }, "완료했어요")}>✓</button>
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+              {!shut && tasks && l.xs.length === 0 && <div className="tsk-empty">없음</div>}
+              {!shut && tasks && l.k === "done" && (
+                <button type="button" className="tsk-old" onClick={() => setAllDone((x) => !x)}>
+                  {allDone ? `최근 ${DONE_DAYS}일 완료만 보기` : `최근 ${DONE_DAYS}일 · 오래된 완료도 보기`}
+                </button>
+              )}
             </div>
           );
         })}
+        </div>
       </section>
       {sel.length > 0 && (
         <div className="tsk-bulk" role="toolbar" aria-label="일괄 처리">

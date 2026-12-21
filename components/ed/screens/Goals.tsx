@@ -10,9 +10,9 @@
 //   수치 목표(KPI): 목표값 · 단위를 두면 진척은 「현재값 ÷ 목표값」이다(서버 recomputeGoal). 현재값은 담당자가 갱신한다.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { diffDays, lookOf, todayKst, wd, type EdTask, type Look } from "@/lib/ed/core";
-import { patchTask, useMeta, useTasks, type Meta } from "../data";
-import { api, Seg, useOnChanged, usePop, useToast } from "../ui";
+import { diffDays, isEnter, lookOf, todayKst, wd, type EdTask, type Look } from "@/lib/ed/core";
+import { createTask, patchTask, useMeta, useTasks, type Meta } from "../data";
+import { api, Drawer, Seg, useOnChanged, usePop, useToast } from "../ui";
 
 interface GNode {
   id: number; parentId: number | null; periodType: "year" | "quarter" | "month"; periodStart: string; periodEnd: string;
@@ -25,7 +25,6 @@ interface Archived { id: number; title: string; period_type: GNode["periodType"]
 type Period = GNode["periodType"];
 
 const SCOPE = { year: "연간", quarter: "분기", month: "월" } as const;
-const PIPC = { year: "var(--ink)", quarter: "var(--accent)", month: "var(--faint)" } as const;
 const ST_COLOR: Record<"done" | "doing" | "over" | "todo", string> = { done: "var(--green)", doing: "var(--accent)", over: "var(--red)", todo: "var(--faint)" };
 const ST_LABEL: Record<"done" | "doing" | "over" | "todo", string> = { done: "완료", doing: "진행", over: "지남", todo: "시작 전" };
 
@@ -66,10 +65,6 @@ const periodEndOf = (type: Period, start: string) => {
 const PARENT_OF: Record<Period, Period | null> = { year: null, quarter: "year", month: "quarter" };
 /** 고칠 수 있는가 — 팀 목표는 팀장, 개인 목표는 본인(서버와 같은 규칙) */
 const canEditGoal = (m: Meta | null, g: { scope: string; ownerActorId?: number | null }) => !!m && (g.scope === "personal" ? g.ownerActorId === m.me.id : !!m.me.lead);
-function Pips({ type, big }: { type: GNode["periodType"]; big?: boolean }) {
-  const n = type === "year" ? 3 : type === "quarter" ? 2 : 1;
-  return <span className={`gol-pips${big ? " lgp" : ""}`}>{[0, 1, 2].map((i) => <i key={i} style={{ background: i < n ? PIPC[type] : "var(--line)" }} />)}</span>;
-}
 function dueTxt(t: EdTask, look: Look, today: string): string {
   if (look === "done") return "완료";
   if (!t.dueDate) return "";
@@ -118,12 +113,22 @@ export default function Goals() {
   const rows = all.filter((r) => filter === "all" || filter === "archive" || (filter === "doing" ? r.pct != null && r.pct < 100 : r.pct != null && r.pct >= 100));
   const byId = useMemo(() => new Map(all.map((r) => [r.g.id, r])), [all]);
 
-  useEffect(() => { if (all.length && (sel == null || !byId.has(sel))) setSel(all[0].g.id); }, [all, sel, byId]);
+  // 기간 타임라인(2026-12-21 시안 3) — 가로축 = 그 해 1~12월. 목표는 자기 기간 자리에 막대, 채움 = 진척, 세로선 = 오늘.
+  //   누르면 오른쪽 창(자세히). 해 옮기기 ‹ › — 처음엔 올해
+  const [year, setYear] = useState(() => Number(today.slice(0, 4)));
+  const years = useMemo(() => { const ys = new Set<number>([Number(today.slice(0, 4))]); for (const r of all) { ys.add(Number(r.g.periodStart.slice(0, 4))); ys.add(Number(r.g.periodEnd.slice(0, 4))); } return Array.from(ys).sort(); }, [all, today]);
+  const y0 = `${year}-01-01`, y1 = `${year}-12-31`, yDays = diffDays(y1, y0) + 1;
+  const pos = (d: string) => Math.max(0, Math.min(100, (diffDays(d < y0 ? y0 : d > y1 ? y1 : d, y0) / yDays) * 100));
+  const inYear = rows.filter((r) => r.g.periodStart <= y1 && r.g.periodEnd >= y0);
+  const months = Array.from({ length: 12 }, (_, i) => diffDays(`${year}-${String(i + 1).padStart(2, "0")}-01`, y0) / yDays);
+  const todayX = today >= y0 && today <= y1 ? ((diffDays(today, y0) + 0.5) / yDays) * 100 : null;
   const pick = (id: number) => {
     setSel(id); setFlip((n) => n + 1);
+    const r = byId.get(id); if (r) { const y = Number(r.g.periodStart.slice(0, 4)); if (r.g.periodEnd.slice(0, 4) < String(year) || y > year) setYear(y); }
     const q = new URLSearchParams(sp.toString()); q.set("g", String(id));
     router.replace(`${path}?${q}`, { scroll: false });
   };
+  const close = () => { setSel(null); const q = new URLSearchParams(sp.toString()); q.delete("g"); router.replace(q.toString() ? `${path}?${q}` : path, { scroll: false }); };
 
   const cur = sel != null ? byId.get(sel) : undefined;
 
@@ -132,6 +137,13 @@ export default function Goals() {
       <div className="gol-head">
         <div className="l">
           <h1 className="ed-h1">목표</h1>
+          {filter !== "archive" && years.length > 0 && (
+            <div className="gol-yr" aria-label="해 옮기기">
+              <button type="button" onClick={() => setYear(year - 1)} disabled={year <= years[0]} aria-label="지난해">‹</button>
+              <b className="tn">{year}</b>
+              <button type="button" onClick={() => setYear(year + 1)} disabled={year >= years[years.length - 1]} aria-label="다음 해">›</button>
+            </div>
+          )}
           <Seg value={filter} onChange={setFilter} className="gol-seg"
                options={[{ v: "all", label: "전체" }, { v: "doing", label: "진행 중" }, { v: "done", label: "달성" }, { v: "archive", label: "보관함" }]} />
         </div>
@@ -140,57 +152,58 @@ export default function Goals() {
         </div>
       </div>
       {filter !== "archive" && tree && rows.length === 0 ? <div className="ed-empty gol-none">{err || "목표 없음"}</div>
-        : filter === "archive" ? <GoalArchive meta={meta} toast={showToast} onRestored={(id) => { setFilter("all"); void load().then(() => pick(id)); }} /> : (
-      <div className="gol-main">
-        <section className="gol-tree">
-          <div className="in ed-scroll">
-            {err && <div className="ed-err" style={{ padding: 12 }}>{err}</div>}
-            {tree && rows.length === 0 && <div className="ed-empty" style={{ padding: "14px 10px" }}>목표 없음</div>}
-            {rows.map((r, i) => {
-              const st = stateOf(r.pct, r.expect, r.ended);
-              const on = r.g.id === sel;
-              const first = i === 0 || rows[i - 1].group !== r.group;
-              const delay = `${(0.15 + Math.min(i, 12) * 0.07).toFixed(2)}s`;
-              const gap = r.pct != null && r.pct < 100 ? r.pct - (r.expect ?? 0) : null;
-              return (
-                <div key={r.g.id} className="gol-rw">
-                  {first && <div className="gol-grp" style={{ paddingTop: i === 0 ? 6 : 18, animationDelay: delay }}><span>{r.group}</span><i /></div>}
-                  <div role="button" tabIndex={0} className={`gol-row${on ? " on" : ""}${r.pct == null ? " plan" : ""}`}
-                       style={{ ["--ind" as string]: `${r.depth * 26}px`, animationDelay: delay } as React.CSSProperties}
-                       onClick={() => pick(r.g.id)} onKeyDown={(e) => { if (e.key === "Enter") pick(r.g.id); }}>
-                    <div className="br">{r.depth > 0 && <span style={{ animationDelay: delay }} />}</div>
-                    <div className="nm">
-                      <div className="t1">
-                        <span className="sc" style={{ color: r.g.periodType === "year" ? "var(--ink)" : r.g.periodType === "quarter" ? "var(--accent)" : "var(--sub)" }}>
-                          <Pips type={r.g.periodType} />{SCOPE[r.g.periodType]}
-                        </span>
-                        <span className={`tt${r.depth === 0 ? " top" : ""}`}>{r.g.title}</span>
-                      </div>
-                      <div className="mt">{periodLabel(r.g)}{r.g.ownerName ? ` · ${r.g.ownerName}` : ""}</div>
-                    </div>
-                    <div className="ga" title="세로 줄 = 오늘 기준 기대치">
-                      <div className="bar">
-                        <div className="tr"><div className="fl" style={{ width: mounted && r.pct != null ? `${r.pct}%` : "0%", background: st.color, transitionDelay: delay }} /></div>
-                        {r.expect != null && r.pct != null && r.pct < 100 && <span className="ex" style={{ left: `${r.expect}%` }} />}
-                      </div>
-                      <span className="st" style={{ color: st.color }}>{st.label}{gap != null ? ` · ${gap >= 0 ? "+" : "−"}${Math.abs(gap)}%p` : ""}</span>
-                    </div>
-                    <span className="pc" style={{ color: r.pct == null ? "var(--faint)" : "var(--ink)" }}>{r.pct == null ? "—" : `${r.pct}%`}</span>
-                  </div>
+        : filter === "archive" ? <GoalArchive meta={meta} toast={showToast} onRestored={(id) => { setFilter("all"); void load().then(() => pick(id)); }} /> : (<>
+      <section className="gol-tl">
+        <div className="gol-tlh">
+          <span className="lb">{year}년 목표 <b className="tn">{inYear.length}</b></span>
+          {months.map((m, i) => <span key={i} className={`mo${todayX != null && Number(today.slice(5, 7)) === i + 1 ? " now" : ""}`} style={{ ["--x" as string]: m } as React.CSSProperties}>{i + 1}월</span>)}
+        </div>
+        <div className="gol-tlb ed-scroll" data-user-text><div className="in">
+          {months.map((m, i) => <i key={i} className="gol-ml" style={{ ["--x" as string]: m } as React.CSSProperties} />)}
+          {err && <div className="ed-err" style={{ padding: 12 }}>{err}</div>}
+          {tree && inYear.length === 0 && <div className="ed-empty" style={{ padding: "18px 16px" }}>{year}년 목표 없음</div>}
+          {inYear.map((r, i) => {
+            const st = stateOf(r.pct, r.expect, r.ended);
+            const L = pos(r.g.periodStart), R = pos(r.g.periodEnd);
+            const W = Math.max(R - L + 100 / yDays, 1.2);
+            const cut = r.g.periodStart < y0 || r.g.periodEnd > y1;
+            const gap = r.pct != null && r.pct < 100 ? r.pct - (r.expect ?? 0) : null;
+            return (
+              <div key={r.g.id} role="button" tabIndex={0} className={`gol-tr d${Math.min(r.depth, 2)}${r.g.id === sel ? " on" : ""}${r.pct == null ? " plan" : ""}`}
+                   style={{ animationDelay: `${(0.05 + Math.min(i, 14) * 0.035).toFixed(2)}s` }}
+                   onClick={() => pick(r.g.id)} onKeyDown={(e) => { if (e.key === "Enter") pick(r.g.id); }}>
+                <div className="nm" style={{ paddingLeft: 22 + r.depth * 18 }}>
+                  <span className="sc">{SCOPE[r.g.periodType]}</span>
+                  <div><b>{r.g.title}</b><small>{periodLabel(r.g)}{r.g.ownerName ? ` · ${r.g.ownerName}` : ""}</small></div>
                 </div>
-              );
-            })}
-          </div>
-        </section>
-        {cur ? <Detail key={cur.g.id} row={cur} byId={byId} all={all} meta={meta} tasks={tasks} today={today} flip={flip} mounted={mounted} onPick={pick} toast={showToast}
-                       reload={load} /> : <aside className="gol-det" />}
-      </div>)}
+                <div className="tk">
+                  <div className={`bar${cut ? " cut" : ""}`} style={{ left: `${L}%`, width: `${W}%` }} title={`${st.long}${r.expect != null && r.pct != null && r.pct < 100 ? ` · 오늘 기대치 ${r.expect}%` : ""}`}>
+                    <i style={{ width: mounted && r.pct != null ? `${Math.min(r.pct, 100)}%` : "0%", background: st.color }} />
+                  </div>
+                  <span className="pc tn" style={{ left: `calc(${Math.min(L + W, 100)}% + 8px)`, color: r.pct == null ? "var(--faint)" : st.color }}>
+                    {r.pct == null ? "계획" : `${r.pct}%`}{gap != null && gap < 0 && <em> {gap}%p</em>}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+          {todayX != null && inYear.length > 0 && <div className="gol-now" style={{ ["--x" as string]: todayX / 100 } as React.CSSProperties}><span>오늘</span></div>}
+        </div></div>
+      </section>
+      {cur && (
+        <Drawer onClose={close} width={460} label={cur.g.title}>
+          <Detail key={cur.g.id} row={cur} byId={byId} all={all} meta={meta} tasks={tasks} today={today} flip={flip} mounted={mounted} onPick={pick} toast={showToast}
+                  reload={load} onClose={close} />
+        </Drawer>
+      )}
+      </>)}
       {toast}
     </div>
   );
 }
 
-function Detail({ row, byId, all, meta, tasks, today, flip, mounted, onPick, toast, reload }: {
+function Detail({ row, byId, all, meta, tasks, today, flip, mounted, onPick, toast, reload, onClose }: {
+  onClose?: () => void;
   row: Row; byId: Map<number, Row>; all: Row[]; meta: Meta | null; tasks: EdTask[] | null; today: string; flip: number; mounted: boolean; onPick: (id: number) => void;
   toast: (t: string, action?: { label: string; run: () => void }) => void; reload: () => Promise<void>;
 }) {
@@ -231,14 +244,15 @@ function Detail({ row, byId, all, meta, tasks, today, flip, mounted, onPick, toa
   };
 
   return (
-    <aside className="gol-det" style={{ background: `radial-gradient(420px 220px at 100% 0%,color-mix(in oklch, ${st.color} 10%, transparent),transparent 70%),var(--surface)` }}>
+    <aside className="gol-det">
       <div className={`in ed-scroll det${flip % 2 ? "A" : "B"}`}>
         <div className="hd">
           <div className="mt">
-            <span className="sc" style={{ color: g.periodType === "year" ? "var(--ink)" : g.periodType === "quarter" ? "var(--accent)" : "var(--sub)" }}><Pips type={g.periodType} big />{SCOPE[g.periodType]}</span>
+            <span className="sc" style={{ color: g.periodType === "year" ? "var(--ink)" : g.periodType === "quarter" ? "var(--accent)" : "var(--sub)" }}>{SCOPE[g.periodType]}</span>
             {periodLabel(g)}{g.ownerName && <span>· 담당 {g.ownerName}</span>}
           </div>
           <div className="tt">{g.title}</div>
+          {onClose && <button type="button" className="ed-x gol-x" onClick={onClose} aria-label="닫기">✕</button>}
           {par && <button type="button" className="up" onClick={() => onPick(par.id)}>↑ {par.title}</button>}
           {canEdit && !editing && (
             <div className="acts">
@@ -287,9 +301,30 @@ function Detail({ row, byId, all, meta, tasks, today, flip, mounted, onPick, toa
             </div>
           ))}
           {tasks && linked.length === 0 && <div className="ed-empty" style={{ padding: "14px 6px" }}>연결된 업무 없음</div>}
+          {meta && <AddToGoal goalId={g.id} me={meta.me.id} toast={toast} onOpen={open} />}
         </div>
       </div>
     </aside>
+  );
+}
+
+/** 이 목표에 새 업무 — 한 줄 쓰고 Enter. 담당은 나, 기한 없음, 이 목표에 걸린다(2026-12-21) */
+function AddToGoal({ goalId, me, toast, onOpen }: { goalId: number; me: number; toast: (t: string, action?: { label: string; run: () => void }) => void; onOpen: (id: number) => void }) {
+  const [v, setV] = useState("");
+  const [busy, setBusy] = useState(false);
+  const add = async () => {
+    const title = v.trim(); if (!title || busy) return;
+    setBusy(true);
+    try { const { id } = await createTask({ title, assigneeId: me, status: "todo", dueDate: null, goalIds: [goalId] }); setV(""); toast("이 목표에 업무를 만들었습니다", id ? { label: "열기", run: () => onOpen(id) } : undefined); }
+    catch (e) { toast(e instanceof Error ? e.message : "만들지 못했습니다"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="gol-add">
+      <span aria-hidden>＋</span>
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="이 목표에 업무 추가 · Enter" aria-label="이 목표에 업무 추가" maxLength={200}
+             onKeyDown={(e) => { if (isEnter(e)) { e.preventDefault(); void add(); } }} disabled={busy} />
+    </div>
   );
 }
 
@@ -512,7 +547,7 @@ function Kpi({ g, toast }: { g: GNode; toast: (t: string) => void }) {
   const pct = g.currentValue != null ? Math.round((g.currentValue / g.targetValue!) * 100) : null;
   return (
     <div className="gol-kpi">
-      <div className="hd"><span className="ed-label">수치 목표</span><button type="button" className="ed" onClick={() => setEdit(true)}>고치기</button></div>
+      <div className="kh"><span className="ed-label">수치 목표</span><button type="button" className="ed" onClick={() => setEdit(true)}>고치기</button></div>
       <div className="v"><b className="tn">{g.currentValue != null ? g.currentValue.toLocaleString() : "—"}</b><span>/ {g.targetValue!.toLocaleString()}{g.targetMetric ?? ""}</span>{pct != null && <em className="tn">{pct}%</em>}</div>
       <div className="row">
         <input className="ed-input" inputMode="decimal" placeholder="현재값 갱신" value={cur} onChange={(e) => setCur(e.target.value)} aria-label="현재값"

@@ -1,55 +1,8 @@
 /* 업무 현황 (monitor-v8-home.dc.html) — 수치는 시안 인라인 스타일 그대로 */
 
-/* 이번 주 레일 */
-.mon-week { flex-shrink: 0; display: flex; align-items: flex-start; gap: 16px; border-radius: 20px; background: var(--surface); box-shadow: var(--elev1); padding: 12px 12px 12px 20px; overflow: hidden; }
-.mon-wh { flex-shrink: 0; width: 104px; border: 0; background: transparent; cursor: pointer; text-align: left; padding: 8px 0; color: var(--ink); display: flex; align-items: center; gap: 8px; }
-.mon-wh > div { display: flex; flex-direction: column; gap: 2px; }
-.mon-wh b { font-size: 15px; font-weight: 700; }
-.mon-wh span { font-size: 12px; color: var(--faint); white-space: nowrap; }
-.mon-wh i { display: inline-block; font-style: normal; font-size: 10px; color: var(--faint); transition: transform .25s; }
-.mon-wscroll { flex: 1; min-width: 0; overflow: auto; max-height: 40vh; scrollbar-width: thin; }
-.mon-wgrid { display: grid; grid-template-columns: minmax(150px,1.3fr) repeat(7,minmax(108px,1fr)); gap: 4px; min-width: 920px; }
-.mon-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.mon-cell { border: 0; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: transparent; color: var(--ink); transition: background .2s; }
-.mon-cell:hover { background: var(--panel2); }
-.mon-cell.over { background: color-mix(in oklch, var(--red) 8%, transparent); }
-.mon-cell.today { background: var(--surface); box-shadow: var(--elev2); }
-.mon-cd { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.mon-cd span { font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
-.mon-cd b { font-size: 20px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; color: var(--faint); }
-.mon-cell.has .mon-cd b { color: var(--ink); }
-.mon-cell.over .mon-cd span, .mon-cell.over .mon-cd b { color: var(--red); }
-.mon-cell.today .mon-cd span, .mon-cell.today .mon-cd b { color: var(--accent); }
-.mon-faces { margin-left: auto; display: flex; align-items: center; padding-left: 6px; }
-.mon-faces span { width: 22px; height: 22px; margin-left: -6px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700;
-  background: var(--surface); box-shadow: 0 0 0 2px var(--ringbg), var(--elev1); color: var(--ink); }
-.mon-cell.over .mon-faces span { color: var(--red); }
-.mon-cell.today .mon-faces span { color: var(--accent); }
-/* 화면에서 계속 움직이는 단 하나 — 가장 급한 것(지남 칸 첫 배지) */
-.mon-faces span.pulse { animation: pulseRed 2s ease-out infinite; }
-.mon-faces i { width: 14px; height: 2px; border-radius: 2px; background: var(--line); }
-.mon-tks { display: flex; flex-direction: column; gap: 6px; animation: drop .3s var(--ease) backwards; }
-.mon-tk { border: 0; cursor: pointer; text-align: left; padding: 9px 10px; border-radius: 12px; background: var(--surface); box-shadow: var(--elev1); display: flex; flex-direction: column; gap: 7px; color: var(--ink); }
-.mon-tk.done { opacity: .4; }
-.mon-tk.done .tt { text-decoration: line-through; }
-.mon-tk .tt { font-size: 13px; font-weight: 600; line-height: 1.4; text-wrap: pretty; }
-.mon-tk .wh { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); min-width: 0; }
-.mon-tk .wh span { width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--panel2); }
-.mon-tk .wh em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mon-tk .wh b { margin-left: auto; flex-shrink: 0; font-weight: 700; color: var(--red); }
-.mon-more { padding: 2px 4px; font-size: 12px; font-weight: 700; color: var(--red); }
-
 /* 머리 — 2026-12 점검: 이 화면은 팀 현황만(등록 · 내 업무는 「내 업무」에서) */
 .mon-head { flex-shrink: 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-top: -8px; }
 .mon-links { display: flex; gap: 6px; flex-wrap: wrap; }
-
-/* 팀 표 */
-.mon-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 24px; }
-.mon-grid > section { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.mon-sh { flex-shrink: 0; display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; }
-.mon-sh h2 { margin: 0; font-size: 17px; font-weight: 700; }
-.mon-sh > span { font-size: 13px; font-weight: 600; color: var(--faint); }
-.mon-sh.team { align-items: center; gap: 20px; flex-wrap: wrap; }
 
 /* 팀 */
 .mon-goals { display: flex; gap: 18px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
@@ -57,34 +10,11 @@
 .mon-g .bar { position: relative; width: 56px; height: 4px; border-radius: 99px; background: var(--panel2); box-shadow: var(--sunken); }
 .mon-g .bar i { display: block; height: 100%; border-radius: 99px; transition: width 1.4s var(--ease); }
 .mon-g .bar em { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; background: var(--ink); opacity: .4; }
-.mon-table { flex: 1; min-height: 0; overflow: auto; border-radius: 20px; background: var(--surface); box-shadow: var(--elev1); padding: 6px 14px; }
-.mon-th, .mon-tr { display: grid; grid-template-columns: minmax(120px,190px) minmax(80px,1fr) auto; gap: 16px; }
-.mon-th { position: sticky; top: 0; z-index: 1; padding: 10px 6px; font-size: 12px; font-weight: 700; color: var(--faint); background: var(--ringbg); box-shadow: 0 1px 0 var(--line); }
-.mon-th > span { white-space: nowrap; overflow: hidden; }
-.mon-table.u .mon-th, .mon-table.u .mon-tr { grid-template-columns: minmax(120px,190px) minmax(80px,1fr) 96px auto; }
-.mon-tr .use { display: flex; align-items: center; gap: 4px; }
-.mon-tr .use i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
-.mon-tr .use i.on { background: var(--green); }
-.mon-tr .use b { margin-left: 4px; font-size: 12px; font-weight: 700; color: var(--sub); }
+
 .n3 { display: grid; grid-template-columns: repeat(3,40px); gap: 6px; text-align: center; }
 .n3 span { white-space: nowrap; }
-.mon-th .a { color: var(--accent); } .mon-th .w { color: var(--amber); } .mon-th .o { color: var(--red); }
-.mon-tr { align-items: center; padding: 12px 6px; border-radius: 12px; box-shadow: 0 1px 0 var(--line); cursor: pointer; transition: background .2s; animation-fill-mode: backwards; }
-.mon-tr:hover { background: var(--panel2); }
-.mon-tr .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.mon-tr .who > div { min-width: 0; }
-.mon-tr .who b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mon-tr .who small { display: block; font-size: 12px; }
-.mon-tr .av, .mon-dh .av { position: relative; width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--panel2); }
-.mon-tr .av i { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); border: 2px solid var(--ringbg); }
-.mon-tr .av i.fresh { background: var(--green); }
-/* 조용한 사람(1~14일) 점은 멈춰 둔다 — 화면에 계속 움직이는 것은 지남 표시 하나만(DESIGN 규칙) */
-.mon-tr .av i.quiet { background: var(--amber); }
-.mon-tr .wk { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.mon-tr .blk { display: flex; gap: 3px; flex-wrap: wrap; min-height: 6px; }
-.mon-tr .blk span { width: 16px; height: 6px; border-radius: 3px; }
-.mon-tr .ln { font-size: 13px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mon-tr .num { font-size: 17px; font-weight: 600; }
+
+.mon-dh .av { position: relative; width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--panel2); }
 
 /* 팀원 드로어 */
 .mon-dh { flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 22px 22px 18px; }
@@ -113,8 +43,7 @@
 .mon-day { font-size: 14px; line-height: 1.5; color: var(--ink); }
 .mon-day b { margin-right: 8px; font-size: 12px; font-weight: 700; color: var(--accent); }
 @media (max-width: 719px) {
-  .mon-th, .mon-tr { grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
-  .mon-th > span:nth-child(2), .mon-tr .wk { display: none; }
+
   .mon-goals { flex-wrap: wrap; justify-content: flex-start; }
 }
 
@@ -122,5 +51,59 @@
 .mon-go { display: flex; gap: 8px; padding: 0 22px 6px; }
 .mon-go a:hover { text-decoration: none; }
 
-/* §G 2026-12-16 — 오늘 칸은 바탕 색으로만 */
-.mon-cell.today { box-shadow: none; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* 2026-12-21 — 숫자는 상자 없이, 업무 줄은 가는 선. 오래 기록 없는 사람은 얼굴만 흐리게(줄 전체가 꺼진 것처럼 보였다) */
+.mon-d3 > div { padding: 2px 0; background: none; box-shadow: none; }
+.mon-d3 b { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+.mon-db .grp:has(> .mon-dt) { gap: 0; }
+.mon-dt { border-radius: 8px; background: none; box-shadow: inset 0 -1px 0 var(--line); padding: 12px 6px; }
+.mon-dt:hover { background: var(--panel2); }
+
+/* 2026-12-21 — 숫자를 누르면 그 사람 업무 목록, 줄에 올리면 「업무 맡기기」 */
+
+.mon-give { flex-shrink: 0; border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 11px; border-radius: 99px; background: var(--ink); color: var(--bg); opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .15s; }
+
+.n3 a { color: inherit; text-decoration: none; border-radius: 8px; padding: 2px 0; transition: background .15s; }
+.n3 a:hover { background: var(--panel2); text-decoration: none; }
+
+/* ══ 사람별 주간 타임라인(2026-12-21 시안 3) — 줄 = 사람, 칸 = 지남 · 7일 · 진행 ══ */
+.mon-head { align-items: center; }
+.mon-head .mon-goals { margin-left: auto; }
+.mon-g { text-decoration: none; color: var(--sub); }
+.mon-g:hover { text-decoration: none; color: var(--ink); }
+.mon-tl { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 20px; background: var(--surface); box-shadow: var(--elev1); overflow: hidden; }
+.mon-tlh, .mon-tlr { display: grid; grid-template-columns: 232px 156px repeat(var(--days, 7), minmax(0,1fr)) 60px; }
+.mon-tlh { flex-shrink: 0; box-shadow: 0 1px 0 var(--line); }
+.mon-tlh > span { display: flex; align-items: center; gap: 6px; padding: 12px 10px; font-size: 12px; font-weight: 700; color: var(--faint); }
+.mon-tlh > span.who { padding-left: 22px; }
+.mon-tlh .dy em { font-style: normal; }
+.mon-tlh .dy b { font-size: 15px; font-weight: 800; color: var(--ink); }
+.mon-tlh .dy.wkend b { color: var(--faint); }
+.mon-tlh .tot { justify-content: center; }
+.mon-tlb { flex: 1; min-height: 0; overflow: auto; }
+.mon-tlr { min-height: 84px; cursor: pointer; outline: 0; box-shadow: 0 1px 0 var(--line); transition: background .15s; }
+.mon-tlr:hover, .mon-tlr:focus-visible { background: color-mix(in oklch, var(--panel2) 60%, transparent); }
+.mon-tlr > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; box-shadow: inset 1px 0 0 var(--line); }
+.mon-tlr > .who { position: relative; flex-direction: row; align-items: center; gap: 12px; padding-left: 20px; box-shadow: none; }
+.mon-tlr .av { position: relative; width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--panel2); }
+.mon-tlr .av i { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); border: 2px solid var(--surface); }
+.mon-tlr .av i.fresh { background: var(--green); } .mon-tlr .av i.quiet { background: var(--amber); }
+.mon-tlr .nm { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mon-tlr .nm b { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mon-tlr .nm small { font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mon-tlr .use { display: flex; gap: 3px; margin-top: 3px; }
+.mon-tlr .use i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.mon-tlr .use i.on { background: var(--green); }
+.mon-tlr.dim .av, .mon-tlr.dim .nm b { opacity: .5; }
+.mon-tlr .mon-give { position: absolute; right: 10px; top: 50%; transform: translate(-4px, -50%); }
+.mon-tlr:hover .mon-give, .mon-tlr:focus-within .mon-give { opacity: 1; transform: translate(0, -50%); }
+.mon-tlr .ov .n { align-self: flex-start; font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--red); text-decoration: none; }
+.mon-tlr .tot { align-items: center; justify-content: center; }
+.mon-tlr .tot a { font-size: 20px; font-weight: 800; text-decoration: none; padding: 2px 8px; border-radius: 8px; }
+.mon-tlr .tot a:hover { background: var(--panel2); }
+.mon-chip { display: block; width: 100%; border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; text-align: left; padding: 5px 8px; border-radius: 7px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; background: color-mix(in oklch, var(--accent) 9%, transparent); color: var(--ink); transition: background .15s; }
+.mon-chip:hover { background: color-mix(in oklch, var(--accent) 16%, transparent); text-decoration: none; }
+.mon-chip.doing { background: color-mix(in oklch, var(--accent) 18%, transparent); }
+.mon-chip.over { background: color-mix(in oklch, var(--red) 11%, transparent); color: color-mix(in oklch, var(--red) 70%, var(--ink)); }
+.mon-chip.more { background: none; color: var(--faint); padding-left: 4px; }
+.mon-off { font-size: 11px; font-weight: 800; color: var(--amber); }

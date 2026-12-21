@@ -1,6 +1,5 @@
 /* 전체 업무 (tasks.dc.html · DESIGN.md 5.6) */
 @keyframes tskLaneIn { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
-@keyframes tskBarGrow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 @keyframes tskPing { 0% { box-shadow: 0 0 0 0 color-mix(in oklch,var(--red) 50%,transparent) } 100% { box-shadow: 0 0 0 10px transparent } }
 @keyframes tskBarIn { from { opacity: 0; transform: translate(-50%,16px) } to { opacity: 1; transform: translate(-50%,0) } }
 
@@ -17,26 +16,6 @@
 .tsk-seg button { font-weight: 600; padding: 7px 12px; }
 .tsk-clear { border: 0; background: transparent; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); }
 
-.tsk-lanes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,.8fr); gap: 14px; padding: 2px; }
-.tsk-lane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-radius: 22px; background: var(--surface); box-shadow: var(--elev1); overflow: hidden;
-  transition: opacity .25s, box-shadow .3s, transform .3s; animation: tskLaneIn .5s var(--ease) backwards; }
-.tsk-lane:hover { box-shadow: var(--elev2); transform: translateY(-2px); }
-.tsk-lane.dim { opacity: .35; }
-.tsk-lane.hot { background: radial-gradient(320px 160px at 0% 0%,color-mix(in oklch,var(--red) 9%,transparent),transparent 70%), var(--surface); }
-.tsk-lh { flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 12px; }
-.tsk-lh .t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.tsk-lh .t span b.tn { margin-left: 7px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--faint); }
-.tsk-lh .t span { font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
-.tsk-lh .t i { width: 8px; height: 8px; border-radius: 50%; display: block; align-self: center; }
-.l-over .tsk-lh .t i { background: var(--red); box-shadow: 0 0 0 4px color-mix(in oklch,var(--red) 16%,transparent); }
-.l-doing .tsk-lh .t i { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in oklch,var(--accent) 16%,transparent); }
-.l-todo .tsk-lh .t i { background: var(--faint); box-shadow: 0 0 0 4px color-mix(in oklch,var(--faint) 16%,transparent); }
-.l-done .tsk-lh .t i { background: var(--green); box-shadow: 0 0 0 4px color-mix(in oklch,var(--green) 16%,transparent); }
-.tsk-lh .t i.ping { animation: tskPing 2.2s ease-out infinite; }
-.tsk-lh .sh { display: flex; height: 3px; gap: 2px; border-radius: 99px; overflow: hidden; background: var(--panel2); transform-origin: left; animation: tskBarGrow .9s var(--ease) backwards; }
-.tsk-lh .sh span { display: block; transition: flex-grow .6s; }
-
-.tsk-rows { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 10px; display: flex; flex-direction: column; gap: 2px; }
 .tsk-row { flex-shrink: 0; display: grid; grid-template-columns: 20px minmax(0,1fr) auto auto; gap: 8px; align-items: center; min-height: 40px; padding: 5px 10px 5px 8px; border-radius: 11px;
   cursor: pointer; outline: 0; animation: rowIn .35s var(--ease) backwards; transition: background .15s, transform .2s var(--ease); }
 .tsk-row:hover, .tsk-row:focus-visible { background: var(--panel2); transform: translateX(3px); }
@@ -69,17 +48,11 @@
 .tsk-bk-f { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; font-size: 13px; font-weight: 600; }
 .tsk-bk-f .ed-input { width: 138px; padding: 6px 10px; font-size: 12.5px; border-radius: 99px; background: var(--bg); color: var(--ink); box-shadow: none; }
 
-@media (max-width: 979px) {
-  .tsk-lanes { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .tsk-lane { min-height: 360px; }
-}
-@media (max-width: 979px), (max-height: 699px) { .tsk-lanes { min-height: 480px; } }
 .tsk-who { display: inline-flex; align-items: center; gap: 7px; padding: 4px 4px 4px 5px; border-radius: 99px; background: var(--surface); box-shadow: var(--elev1); font-size: 13px; font-weight: 600; color: var(--ink); }
 .tsk-who i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 700; background: var(--panel2); }
 .tsk-who button { width: 22px; height: 22px; border: 0; border-radius: 50%; cursor: pointer; font-size: 10px; color: var(--sub); background: transparent; }
 .tsk-who button:hover { background: var(--panel2); color: var(--ink); }
-@media (max-width: 719px) { .tsk-lanes { grid-template-columns: minmax(0,1fr); } .tsk-lane { min-height: 0; max-height: 70vh; } }
-/* QA 2026-10-29 — 검색 · 거르기 · 보류 / 중단 / 비공개 표시 */
+
 /* 2026-12-17 — 검색 · 거르기는 칸 줄 오른쪽 한 덩어리. 담당 · 카테고리 · 공개 · 중단은 「거르기」 안 */
 .tsk-find { flex: 1 1 320px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .tsk-find .ed-input { padding: 8px 12px; font-size: 13px; }
@@ -105,9 +78,7 @@
 .tsk:has(> .tsk-bulk) > .ed-toast { bottom: 128px; }
 @media (max-width: 719px) {
   .tsk:has(> .tsk-bulk) > .ed-toast { bottom: 236px; }
-  .tsk-lanes.one { min-height: 0; }
-  .tsk-lanes.one .tsk-lane { max-height: none; min-height: 240px; }
-  .tsk-lanes.one .tsk-rows { overflow: visible; }
+
   .tsk-bulk { bottom: 76px; padding: 6px; }
   .tsk-bulk > span { width: 100%; text-align: center; margin: 4px 0 0; }
 }
@@ -116,3 +87,54 @@
   .tsk-ck { width: 32px; height: 32px; margin: -6px; }
   .tsk-ck input { width: 20px; height: 20px; }
 }
+
+/* 2026-12-21 — 담당 바로 거르기: 얼굴 + 남은 건수. 누르면 그 사람만 */
+.tsk-faces { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 99px; background: var(--panel2); box-shadow: var(--sunken); }
+.tsk-faces button { display: inline-flex; align-items: center; gap: 5px; border: 0; cursor: pointer; font: inherit; padding: 3px 9px 3px 3px; border-radius: 99px; background: transparent; color: var(--sub); transition: background .15s, color .15s; }
+.tsk-faces button:hover { color: var(--ink); }
+.tsk-faces button i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; background: var(--surface); color: var(--ink); }
+.tsk-faces button b { font-size: 12px; font-weight: 700; }
+.tsk-faces button.on { background: var(--surface); box-shadow: var(--elev1); color: var(--ink); }
+/* 2026-12-21 — 우선순위는 글자 배지 대신 제목 앞 점(긴급 · 높음만), 줄에 올리면 바로 시작 · 완료 */
+.tsk-row { position: relative; }
+.tsk-pr { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+.tsk-pr.urgent { background: var(--red); box-shadow: 0 0 0 3px color-mix(in oklch, var(--red) 22%, transparent); }
+.tsk-qk { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; padding-left: 14px; opacity: 0; pointer-events: none; transition: opacity .15s;
+  background: linear-gradient(90deg, transparent, var(--surface) 14px); }
+.tsk-row:hover .tsk-qk, .tsk-row:focus-within .tsk-qk { opacity: 1; pointer-events: auto; }
+.tsk-qk button { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; height: 26px; padding: 0 10px; border-radius: 99px; background: var(--panel2); color: var(--ink); }
+.tsk-qk button.ok { width: 26px; padding: 0; background: var(--ink); color: var(--bg); }
+
+/* ══ 목록 표(2026-12-21 시안 3) — 칸 네 개 대신 한 표에 상태 묶음 ══ */
+.tsk-list { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 20px; background: var(--surface); box-shadow: var(--elev1); overflow: hidden; }
+.tsk-th, .tsk-list .tsk-row { display: grid; grid-template-columns: 24px minmax(0,1fr) 132px 92px minmax(0,200px) 116px; gap: 14px; align-items: center; }
+.tsk-th { flex-shrink: 0; padding: 12px 26px 10px 28px; font-size: 12px; font-weight: 700; color: var(--faint); box-shadow: 0 1px 0 var(--line); }
+.tsk-th button { justify-self: start; display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
+.tsk-th button:hover, .tsk-th button.on { color: var(--ink); }
+.tsk-th button i { font-style: normal; font-size: 11px; }
+.tsk-body { flex: 1; min-height: 0; overflow: auto; padding: 0 10px 14px; }
+.tsk-grp { animation: rowIn .35s var(--ease) backwards; }
+.tsk-gh { position: sticky; top: 0; z-index: 2; width: 100%; display: flex; align-items: center; gap: 9px; border: 0; cursor: pointer; font: inherit; text-align: left; padding: 16px 8px 8px; background: var(--surface); color: var(--ink); }
+.tsk-gh:disabled { cursor: default; }
+.tsk-gh i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.l-over .tsk-gh i { background: var(--red); } .l-doing .tsk-gh i { background: var(--accent); } .l-done .tsk-gh i { background: var(--green); }
+.tsk-gh i.ping { animation: tskPing 2.2s ease-out infinite; }
+.tsk-gh span { font-size: 14px; font-weight: 800; }
+.tsk-gh b { font-size: 14px; font-weight: 700; color: var(--faint); }
+.l-over .tsk-gh b { color: var(--red); }
+.tsk-gh em { margin-left: auto; font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--faint); opacity: 0; transition: opacity .15s; }
+.tsk-gh:hover em { opacity: 1; }
+.tsk-list .tsk-row { min-height: 44px; padding: 4px 16px 4px 18px; border-radius: 10px; }
+.tsk-list .tsk-row + .tsk-row { box-shadow: inset 0 1px 0 var(--line); }
+.tsk-list .tsk-row:hover { transform: none; }
+.tsk-list .tsk-row .tt span { font-size: 13.5px; }
+.tsk-row .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tsk-row .who .nm { min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsk-row .gl, .tsk-row .ar { min-width: 0; font-size: 12.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsk-row .ar { color: var(--faint); }
+.tsk-row .gl small { color: var(--faint); font-weight: 700; }
+.tsk-list .tsk-row .du { justify-self: start; }
+.tsk-list .tsk-empty { padding: 6px 18px 10px; }
+.tsk-list .tsk-old { margin: 4px 10px 0; }
+.tsk-row:hover:has(.tsk-qk) .ar, .tsk-row:focus-within:has(.tsk-qk) .ar { visibility: hidden; }
+@media (max-width: 1100px) { .tsk-th, .tsk-list .tsk-row { grid-template-columns: 24px minmax(0,1fr) 120px 88px minmax(0,150px); } .tsk-th > :last-child, .tsk-row .ar { display: none; } }

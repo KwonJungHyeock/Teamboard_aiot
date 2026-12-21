@@ -29,7 +29,6 @@ export default function Monitor() {
   const meta = useMeta();
   const { tasks } = useTasks();
   const [mon, setMon] = useState<MonData | null>(null);
-  const [weekOpen, setWeekOpen] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
   const [adding, setAdding] = useState<AddPreset | null>(null);
   const [toast, showToast] = useToast();
@@ -92,14 +91,6 @@ export default function Monitor() {
 
   // ── 이번 주 레일: 지남 + 오늘부터 7일 ──
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
-  const overList = open.filter(isOver).sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1));
-  const dayList = (d: string) => top.filter((t) => t.dueDate === d && t.status !== "done");
-  const faces = (ts: EdTask[]) => {
-    const seen: string[] = [];
-    for (const t of ts) { const n = t.assigneeName ?? "?"; if (!seen.includes(n)) seen.push(n); }
-    return seen.slice(0, 4);
-  };
-
   const openTask = (id: number) => router.push(`${path}?task=${id}`, { scroll: false });
 
   // ── 팀 ──
@@ -114,8 +105,8 @@ export default function Monitor() {
     return {
       ...p, ts: ordered, active: ts.length, over: over.length, week: week.length, lastMs, fresh, quiet,
       dim: lastMs === null || lastMs > 60 * D,
-      blocks: ts.map((_, i) => (i < over.length ? "var(--red)" : i < over.length + week.length ? "var(--amber)" : "var(--accent)")),
       task: ordered.length ? `${ordered[0].title}${ordered.length > 1 ? ` 외 ${ordered.length - 1}건` : ""}` : "진행 중인 일 없음",
+      overTs: over, byDay: days.map((d) => ts.filter((t) => t.dueDate === d)),
     };
   });
   const selM = members.find((m) => m.id === sel) ?? null;
@@ -127,38 +118,6 @@ export default function Monitor() {
     return { meta: t.dueDate ? md(t.dueDate) : "—", color: "var(--accent)" };
   };
 
-  const cell = (key: string, top: string, big: string | number, ts: EdTask[], kind: "over" | "today" | "day") => {
-    const fs = faces(ts);
-    const empty = ts.length === 0;
-    return (
-      <div key={key} className="mon-col">
-        <button type="button" className={`mon-cell ${kind}${!empty && kind === "day" ? " has" : ""}`} onClick={() => setWeekOpen(!weekOpen)}>
-          <div className="mon-cd"><span>{top}</span><b className="tn">{big}</b></div>
-          <div className="mon-faces">
-            {fs.map((n, i) => <span key={n} className={kind === "over" && i === 0 ? "pulse" : undefined}>{initial(n)}</span>)}
-            {empty && <i />}
-          </div>
-        </button>
-        {weekOpen && (
-          <div className="mon-tks">
-            {(kind === "over" ? ts.slice(0, 6) : ts).map((t) => {
-              const done = t.status === "done";
-              return (
-                <button key={t.id} type="button" className={`mon-tk${done ? " done" : ""}`} onClick={() => openTask(t.id)}>
-                  <div className="tt">{t.title}</div>
-                  <div className="wh"><span>{initial(t.assigneeName)}</span><em>{t.assigneeName ?? "담당 없음"}</em>
-                    {kind === "over" && <b>{diffDays(today, t.dueDate!)}일</b>}</div>
-                </button>
-              );
-            })}
-            {kind === "over" && ts.length > 6 && <Link className="mon-more" href="/v3/tasks?f=over">+{ts.length - 6}건 더</Link>}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const shownDays = days.filter((d, i) => i === 0 || dayList(d).length > 0);
   return (
     <>
       <div className="mon-head">
@@ -168,67 +127,64 @@ export default function Monitor() {
           {meta && <Link href="/v3/people/me" className="ed-btn sm">내 성과 카드</Link>}
           {meta?.me.lead && <Link href="/v3/people/team" className="ed-btn sm">팀 전체 성과</Link>}
         </div>
+        <div className="mon-goals">
+          {(mon?.goals ?? []).map((g) => (
+            <Link key={g.id} href={`/v3/goals?g=${g.id}`} title={`${g.title} · 기대 ${g.expect}%`} className="mon-g">{LEVEL[g.level]}
+              <div className="bar"><i style={{ width: anim ? `${g.progress}%` : "0%", background: goalColor(g) }} /><em style={{ left: `${g.expect}%` }} /></div>
+              <span className="tn" style={{ color: goalColor(g) }}>{g.progress}%</span>
+            </Link>
+          ))}
+        </div>
       </div>
 
-      <section className="mon-week q q1">
-        <button type="button" className="mon-wh" onClick={() => setWeekOpen(!weekOpen)} aria-expanded={weekOpen}>
-          <div><b>이번 주</b><span className="tn">{md(today)} – {md(weekEnd)}</span></div>
-          <i style={{ transform: `rotate(${weekOpen ? 180 : 0}deg)` }}>▼</i>
-        </button>
-        <div className="mon-wscroll">
-          {/* 2026-12-17 — 업무가 있는 날만(오늘은 늘) */}
-          <div className="mon-wgrid" style={{ gridTemplateColumns: `minmax(150px,1.3fr) repeat(${shownDays.length},minmax(108px,1fr))`, minWidth: 150 + 112 * shownDays.length }}>
-            {cell("over", "지남", overList.length, overList, "over")}
-            {shownDays.map((d) => cell(d, d === today ? `${wd(d)} · 오늘` : wd(d), Number(d.slice(8)), dayList(d), d === today ? "today" : "day"))}
-          </div>
+      {/* 사람별 주간 타임라인(2026-12-21 시안 3) — 줄 = 사람, 칸 = 지남 · 오늘부터 7일 · 진행. 기한 날에 업무 칩.
+          옛 「이번 주」 줄 + 팀 표를 하나로. 줄을 누르면 그 사람 창, 칩을 누르면 업무, 숫자를 누르면 그 사람 업무 목록 */}
+      <section className="mon-tl" style={{ ["--days" as string]: days.length } as React.CSSProperties}>
+        <div className="mon-tlh">
+          <span className="who">팀원</span>
+          <span className="ov">지남</span>
+          {days.map((d) => <span key={d} className={`dy${d === today ? " today" : ""}${["토", "일"].includes(wd(d)) ? " wkend" : ""}`}><em>{d === today ? "오늘" : wd(d)}</em><b className="tn">{Number(d.slice(8))}</b></span>)}
+          <span className="tot">진행</span>
         </div>
-      </section>
-
-      <div className="mon-grid">
-        <section className="mon-team q q3">
-          <div className="mon-sh team">
-            <h2>팀</h2>
-            <div className="mon-goals">
-              {(mon?.goals ?? []).map((g) => (
-                <div key={g.id} title={g.title} className="mon-g">{LEVEL[g.level]}
-                  <div className="bar"><i style={{ width: anim ? `${g.progress}%` : "0%", background: goalColor(g) }} /><em style={{ left: `${g.expect}%` }} /></div>
-                  <span className="tn" style={{ color: goalColor(g) }}>{g.progress}%</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className={`mon-table${mon?.usage ? " u" : ""}`}>
-            <div className="mon-th"><span>팀원</span><span>진행 업무</span>{mon?.usage && <span className="uh" title="그날 업무 등록 · 완료 · 업무일지 · 하루 한 줄 등 무엇이든 남긴 날. 팀장만 봅니다">최근 7일</span>}<div className="n3"><span className="a">진행</span><span className="w">이번 주</span><span className="o">지남</span></div></div>
-            {members.map((m) => (
-              <div key={m.id} className="mon-tr" role="button" tabIndex={0} onClick={() => setSel(m.id)} onKeyDown={(e) => { if (e.key === "Enter") setSel(m.id); }}
-                   style={{ opacity: m.dim ? 0.5 : 1, animation: flash[m.id] ? `${flash[m.id] % 2 ? "rowA" : "rowB"} 1.4s ease-out backwards` : undefined }}>
+        <div className="mon-tlb ed-scroll" data-user-text>
+          {members.map((m) => {
+            const st = daily[m.id]?.state, line = daily[m.id]?.line;
+            return (
+              <div key={m.id} className={`mon-tlr${m.dim ? " dim" : ""}`} role="button" tabIndex={0} onClick={() => setSel(m.id)} onKeyDown={(e) => { if (e.key === "Enter") setSel(m.id); }}
+                   style={{ animation: flash[m.id] ? `${flash[m.id] % 2 ? "rowA" : "rowB"} 1.4s ease-out backwards` : undefined }}>
                 <div className="who">
                   <span className="av">{initial(m.name)}<i className={m.fresh ? "fresh" : m.quiet ? "quiet" : ""} /></span>
-                  <div><b>{m.name}</b><small style={{ color: daily[m.id]?.state ? "var(--accent)" : m.fresh ? "var(--green)" : "var(--faint)" }}>{daily[m.id]?.state ? `${DAY[daily[m.id].state!] ?? ""}${daily[m.id].line ? ` · ${daily[m.id].line}` : ""}` : daily[m.id]?.line ? daily[m.id].line : m.lastMs === null ? "기록 없음" : ago(iso(m.lastSeen!))}</small></div>
+                  <div className="nm"><b>{m.name}</b>
+                    <small>{st ? `${DAY[st] ?? ""}${line ? ` · ${line}` : ""}` : line ? line : m.lastMs === null ? "기록 없음" : ago(iso(m.lastSeen!))}</small>
+                    {mon?.usage && (() => {
+                      const u = mon.usage[m.id] ?? { days: Array(7).fill(false), made: 0, done: 0, logs: 0 };
+                      const n = u.days.filter(Boolean).length;
+                      return <span className="use" title={`최근 7일 중 ${n}일 사용 · 등록 ${u.made} · 완료 ${u.done} · 일지 ${u.logs} (팀장만 봅니다)`}>{u.days.map((on, i) => <i key={i} className={on ? "on" : undefined} />)}</span>;
+                    })()}
+                  </div>
+                  {meta && <button type="button" className="mon-give" title={`${m.name} 님에게 업무 맡기기`} onClick={(e) => { e.stopPropagation(); setAdding({ kind: "task", who: m.id, send: m.id === meta.me.id ? undefined : "assign" }); }}>+ 맡기기</button>}
                 </div>
-                <div className="wk">
-                  <div className="blk">{m.blocks.map((c, i) => <span key={i} style={{ background: c }} />)}</div>
-                  <div className="ln">{m.task}</div>
+                <div className="ov">
+                  {m.over > 0 && <Link className="n" href={`/v3/tasks?who=${m.id}&f=over`} onClick={(e) => e.stopPropagation()} title={`${m.name} 지난 업무 보기`}>{m.over}</Link>}
+                  {m.overTs.slice(0, 2).map((t) => <button key={t.id} type="button" className="mon-chip over" title={`${t.title} · ${diffDays(today, t.dueDate!)}일 지남`} onClick={(e) => { e.stopPropagation(); openTask(t.id); }}>{t.title}</button>)}
                 </div>
-                {mon?.usage && (() => {
-                  const u = mon.usage[m.id] ?? { days: Array(7).fill(false), made: 0, done: 0, logs: 0 };
-                  const n = u.days.filter(Boolean).length;
+                {days.map((d, di) => {
+                  const ts = m.byDay[di];
+                  const off = d === today && (st === "off" || st === "out");
                   return (
-                    <div className="use" title={`최근 7일 중 ${n}일 · 등록 ${u.made} · 완료 ${u.done} · 일지 ${u.logs}`} aria-label={`최근 7일 중 ${n}일 사용`}>
-                      {u.days.map((on, i) => <i key={i} className={on ? "on" : undefined} />)}<b className="tn">{n}</b>
+                    <div key={d} className={`dy${d === today ? " today" : ""}${["토", "일"].includes(wd(d)) ? " wkend" : ""}`}>
+                      {off && <span className="mon-off">{DAY[st!]}</span>}
+                      {ts.slice(0, 3).map((t) => <button key={t.id} type="button" className={`mon-chip${t.status === "doing" || t.status === "review" ? " doing" : ""}`} title={t.title} onClick={(e) => { e.stopPropagation(); openTask(t.id); }}>{t.title}</button>)}
+                      {ts.length > 3 && <Link className="mon-chip more" href={`/v3/tasks?who=${m.id}`} onClick={(e) => e.stopPropagation()}>+{ts.length - 3}</Link>}
                     </div>
                   );
-                })()}
-                <div className="n3 num tn">
-                  <span style={{ color: tone(m.active, "var(--accent)") }}>{m.active}</span>
-                  <span style={{ color: tone(m.week, "var(--amber)") }}>{m.week}</span>
-                  <span style={{ color: tone(m.over, "var(--red)") }}>{m.over}</span>
-                </div>
+                })}
+                <div className="tot"><Link href={`/v3/tasks?who=${m.id}`} onClick={(e) => e.stopPropagation()} title={`${m.name} 진행 업무 ${m.active}건 · 이번 주 ${m.week}건`} style={{ color: tone(m.active, "var(--sk-ink, var(--ink))") }}>{m.active}</Link></div>
               </div>
-            ))}
-          </div>
-        </section>
-      </div>
+            );
+          })}
+        </div>
+      </section>
 
       {selM && (
         <Drawer onClose={() => setSel(null)} width={420} label={selM.name}>

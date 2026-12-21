@@ -8,6 +8,7 @@ import { query } from "../db";
 import { visibleTaskSql } from "../visibility";
 import { kstToday } from "../home";
 import { elapsedRatio } from "../progress";
+import { teamLayout } from "../team";
 
 export interface MonPerson { id: number; name: string; lastSeen: string | null; feed: { message: string; at: string }[] }
 export interface MonGoal { id: number; level: "year" | "quarter" | "month"; title: string; progress: number; expect: number }
@@ -17,13 +18,16 @@ export interface MonData { today: string; people: MonPerson[]; goals: MonGoal[];
 
 export async function getMonitor(viewerId: number, lead = false): Promise<MonData> {
   const today = kstToday();
-  const people = await query<{ id: number; name: string; last_seen: string | null }>(
+  const [all, lay] = await Promise.all([query<{ id: number; name: string; last_seen: string | null }>(
     `SELECT a.id, a.display_name AS name,
             greatest((SELECT max(l.created_at) FROM activity_log l WHERE l.user_id = a.id),
                      (SELECT max(v.created_at) FROM activity v WHERE v.actor_id = a.id))::text AS last_seen
        FROM actor a LEFT JOIN account ac ON ac.actor_id = a.id
       WHERE a.type = 'human' AND a.is_active AND coalesce(ac.role, 'member') <> 'viewer'
-      ORDER BY (ac.role IN ('admin','lead')) DESC NULLS LAST, a.id`);
+      ORDER BY (ac.role IN ('admin','lead')) DESC NULLS LAST, a.id`), teamLayout()]);
+  // 팀 소개의 「사람 정하기」와 같은 사람 · 순서 — 숨긴 계정(관리자 등)은 팀 표에 없다(2026-12-21)
+  const hidden = new Set(lay.hidden), rank = (id: number) => { const i = lay.order.indexOf(id); return i < 0 ? lay.order.length : i; };
+  const people = all.filter((p) => !hidden.has(p.id)).sort((a, b) => rank(a.id) - rank(b.id));
   const feed = await query<{ user_id: number; message: string; at: string }>(
     `SELECT x.user_id, x.message, x.at FROM (
        SELECT l.user_id, l.message, l.created_at::text AS at,

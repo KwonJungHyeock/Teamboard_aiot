@@ -322,3 +322,187 @@
 .ed-app.sk .dc-bubble { background: var(--sk-navy); }
 [data-theme=dark] .ed-app.sk .dc-bubble { background: var(--ink); }
 .ed-app.sk .dc-prose .dc-callout { background: color-mix(in srgb, var(--sk-y) 13%, var(--sk-sheet)); }
+
+/* ══ 업무 세 탭(2026-12-21 시안) — 전체 업무 · 팀원 · 목표. 머리는 띠 위 흰 글자 · 유리 단추, 본문은 흰 종이 한 장 ══ */
+.ed-app.sk { --sk-fill: color-mix(in oklch, var(--sk-navy) 7%, transparent); --sk-mark: color-mix(in oklch, var(--sk-navy) 70%, transparent); }
+[data-theme=dark] .ed-app.sk { --sk-fill: rgba(255, 255, 255, .08); --sk-mark: rgba(255, 255, 255, .7); }
+.ed-app.sk :is(.tsk-head, .mon-head, .gol-head) .ed-h1 { color: #fff; }
+.ed-app.sk :is(.tsk-seg, .gol-seg) { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk :is(.tsk-seg, .gol-seg) button { color: var(--sk-on); }
+.ed-app.sk :is(.tsk-seg, .gol-seg) button:hover { color: #fff; }
+.ed-app.sk :is(.tsk-seg, .gol-seg) button small { color: var(--sk-dim); }
+.ed-app.sk :is(.tsk-seg, .gol-seg) button.on { background: #fff; color: var(--sk-navy); box-shadow: none; }
+.ed-app.sk :is(.tsk-seg, .gol-seg) button.on small { color: color-mix(in oklch, var(--sk-navy) 50%, transparent); }
+.ed-app.sk :is(.tsk-fix, .tsk-csv, .tsk-fbtn, .mon-links .ed-btn, .tsk-who) { background: var(--sk-glass); box-shadow: var(--sk-ring); color: var(--sk-on); }
+.ed-app.sk :is(.tsk-fix, .tsk-csv, .tsk-fbtn, .mon-links .ed-btn):hover { background: rgba(255, 255, 255, .12); color: #fff; }
+.ed-app.sk :is(.tsk-fix.on, .tsk-fbtn.on) { background: #fff; color: var(--sk-navy); box-shadow: none; }
+.ed-app.sk .tsk-fbtn b { background: var(--sk-navy); }
+.ed-app.sk .tsk-who { color: #fff; }
+.ed-app.sk .tsk-who i { background: rgba(255, 255, 255, .14); }
+.ed-app.sk .tsk-who button { color: var(--sk-dim); }
+.ed-app.sk .tsk-who button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+.ed-app.sk .tsk-clear { color: #9fd0f2; }
+.ed-app.sk .tsk-q { background: var(--sk-glass); box-shadow: var(--sk-ring); border-color: transparent; color: #fff; }
+.ed-app.sk .tsk-q::placeholder { color: var(--sk-dim); }
+.ed-app.sk .gol-head .gol-new { background: #fff; color: var(--sk-navy); box-shadow: 0 10px 22px -12px rgba(0, 0, 0, .6); }
+/* 담당 얼굴 — 유리 줄 위 동그라미, 고른 사람은 흰 알약 */
+.ed-app.sk .tsk-faces { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk .tsk-faces button { color: var(--sk-on); }
+.ed-app.sk .tsk-faces button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.ed-app.sk .tsk-faces button i { background: rgba(255, 255, 255, .13); color: #fff; }
+.ed-app.sk .tsk-faces button.on { background: #fff; color: var(--sk-navy); box-shadow: none; }
+.ed-app.sk .tsk-faces button.on i { background: var(--sk-navy); color: #fff; }
+
+/* 전체 업무 — 목록 줄은 가는 선, 오늘 마감만 노랑 */
+
+.ed-app.sk .tsk-row { border-radius: 8px; }
+.ed-app.sk .tsk-row + .tsk-row { box-shadow: inset 0 1px 0 var(--sk-hair); }
+.ed-app.sk .tsk-row:hover, .ed-app.sk .tsk-row:focus-visible { background: color-mix(in oklch, var(--sk-sea) 5%, transparent); transform: none; }
+.ed-app.sk .tsk-row.on { background: color-mix(in oklch, var(--sk-sea) 10%, transparent); }
+.ed-app.sk .tsk-ck input { accent-color: var(--sk-navy); }
+.ed-app.sk .tsk-row .tt span { color: var(--sk-ink); }
+.ed-app.sk .tsk-row.done .tt span { color: color-mix(in oklch, var(--sk-ink) 40%, transparent); }
+.ed-app.sk .tsk-row .tt em { background: var(--sk-fill); color: color-mix(in oklch, var(--sk-ink) 65%, transparent); }
+.ed-app.sk .tsk-row .tt em.rc { background: color-mix(in oklch, var(--accent) 11%, transparent); color: var(--accent); }
+.ed-app.sk .tsk-row .tt em.hold { background: color-mix(in oklch, var(--amber) 16%, transparent); color: color-mix(in oklch, var(--amber) 75%, var(--sk-ink)); }
+.ed-app.sk .tsk-face { background: var(--sk-fill); color: var(--sk-ink); }
+.ed-app.sk .tsk-row .du { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+/* 노랑 한 점 ② — 오늘 마감 */
+.ed-app.sk .tsk-row .du.now { padding: 2px 8px; border-radius: 99px; background: var(--sk-y); color: var(--sk-navy); }
+.ed-app.sk .tsk-old { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk .tsk-bulk { background: var(--sk-navy); color: #fff; box-shadow: 0 24px 50px -16px rgba(7, 24, 39, .7); }
+.ed-app.sk .tsk-bulk button, .ed-app.sk .tsk-bulk select { color: #fff; }
+.ed-app.sk .tsk-bulk button:hover, .ed-app.sk .tsk-bulk select:hover { background: rgba(255, 255, 255, .1); }
+.ed-app.sk .tsk-bulk button.pri { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .tsk-bulk button.red { color: #ff9a8a; }
+.ed-app.sk .tsk-bk-f .ed-input { background: rgba(255, 255, 255, .1); color: #fff; }
+
+/* 팀원 — 목표 막대 바탕은 옅은 남색 */
+
+.ed-app.sk .mon-g { color: color-mix(in oklch, var(--sk-ink) 60%, transparent); }
+.ed-app.sk .mon-g .bar { background: var(--sk-fill); box-shadow: none; }
+
+/* 목표 — 보관함 종이 한 장, 목표 막대 기대치 눈금은 남색 */
+.ed-app.sk .gol-tree { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; }
+
+.ed-app.sk .mon-g .bar em { background: var(--sk-mark); opacity: 1; }
+
+/* ── 업무 세 탭 2차(2026-12-21) — 더 단순하게 · 질감 · 깊이 ── */
+/* 종이 — 위는 희고 아래로 아주 옅은 남색, 윗변에 빛 한 줄 */
+.ed-app.sk { --sk-paper: linear-gradient(180deg, #ffffff 0%, #fbfcfe 55%, #f4f7fb 100%); --sk-lip: inset 0 1px 0 rgba(255, 255, 255, .95); }
+[data-theme=dark] .ed-app.sk { --sk-paper: linear-gradient(180deg, #1a2639 0%, #162033 60%, #131c2c 100%); --sk-lip: inset 0 1px 0 rgba(255, 255, 255, .06); }
+.ed-app.sk .gol-tree { background: var(--sk-paper); box-shadow: var(--sk-drop), var(--sk-lip); }
+
+/* 상태 표시 — 알약 걷고 작은 글자만 */
+.ed-app.sk .tsk-row .tt em, .ed-app.sk .tsk-row .tt em.rc, .ed-app.sk .tsk-row .tt em.hold { background: none; padding: 0; font-size: 11px; }
+.ed-app.sk .tsk-row .tt em { color: var(--accent); }
+.ed-app.sk .tsk-row .tt em.rc { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk .tsk-row .tt em.pv { box-shadow: none; }
+/* 얼굴 — 남색에서 바다색으로 도톰하게 */
+.ed-app.sk :is(.tsk-face, .tsk-faces button i) { background: linear-gradient(160deg, #2a6a96, var(--sk-navy)); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 3px 8px -3px rgba(7, 24, 39, .5); }
+.ed-app.sk .tsk-faces button.on i { background: linear-gradient(160deg, var(--sk-y), var(--sk-y2)); color: var(--sk-navy); }
+.ed-app.sk .tsk-row.done .tsk-face { opacity: .45; }
+.ed-app.sk .tsk-row .du.now { background: linear-gradient(180deg, #ffd451, var(--sk-y)); box-shadow: 0 4px 10px -4px rgba(240, 172, 16, .9); }
+/* 줄 위 바로 처리 */
+.ed-app.sk .tsk-qk { background: linear-gradient(90deg, transparent, var(--sk-sheet) 14px); }
+.ed-app.sk .tsk-qk button { background: var(--sk-fill); color: var(--sk-ink); }
+.ed-app.sk .tsk-qk button.ok { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk .tsk-qk button.ok { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .mon-give { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk .mon-give { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .n3 a:hover { background: var(--sk-fill); }
+
+/* 막대 — 오목한 홈 + 볼록한 채움 */
+.ed-app.sk :is(.mon-g .bar) { box-shadow: inset 0 1px 2px rgba(7, 24, 39, .12); }
+.ed-app.sk :is(.mon-g .bar i) { background-image: linear-gradient(180deg, rgba(255, 255, 255, .35), rgba(255, 255, 255, 0) 60%) !important; }
+
+.ed-app.sk .gol-add span { background: var(--sk-fill); color: var(--sk-ink); }
+.ed-app.sk .gol-add input { box-shadow: inset 0 -1px 0 var(--sk-hair); color: var(--sk-ink); }
+.ed-app.sk .gol-add input:focus { box-shadow: inset 0 -1.5px 0 var(--sk-navy); }
+
+/* ══ 업무 메뉴 얇은 띠(2026-12-21 시안 3) — 내 업무 · 전체 업무 · 팀원 · 목표는 남색을 머리 줄 높이로만.
+   띠 아래 글자 · 단추는 밝은 바탕용으로 되돌린다. 고른 것은 남색 알약, 노랑은 「+ 업무 · 오늘」 두 점 그대로 ══ */
+.ed-app.sk.slim { --sk-pick: var(--sk-navy); --sk-pick-ink: #fff; --sk-btn: #fff;
+  --sk-drop2: 0 1px 2px rgba(7, 24, 39, .06), 0 14px 34px -20px rgba(7, 24, 39, .28); }
+[data-theme=dark] .ed-app.sk.slim { --sk-pick: #fff; --sk-pick-ink: var(--sk-navy); --sk-btn: var(--sk-sheet); --sk-drop2: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 20px 40px -24px rgba(0, 0, 0, .8); }
+.ed-app.sk.slim::after { height: 68px; background-size: 0 0, auto; box-shadow: 0 10px 30px -18px rgba(7, 24, 39, .55); }
+.ed-app.sk.slim .ed-sub { background: var(--sk-fill); box-shadow: none; }
+.ed-app.sk.slim .ed-sub a { color: color-mix(in oklch, var(--sk-ink) 60%, transparent); }
+.ed-app.sk.slim .ed-sub a:hover { color: var(--sk-ink); }
+.ed-app.sk.slim .ed-sub a.on { background: var(--sk-btn); color: var(--sk-ink); box-shadow: 0 1px 2px rgba(7, 24, 39, .1), 0 4px 10px -6px rgba(7, 24, 39, .3); }
+.ed-app.sk.slim :is(.my-head, .tsk-head, .mon-head, .gol-head) .ed-h1 { color: var(--sk-ink); }
+.ed-app.sk.slim .my-head .t .tn { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk.slim :is(.my-tabs, .tsk-seg, .gol-seg, .gol-yr, .tsk-faces) { background: var(--sk-fill); box-shadow: none; }
+.ed-app.sk.slim :is(.my-tabs, .tsk-seg, .gol-seg) button, .ed-app.sk.slim .tsk-faces button { color: color-mix(in oklch, var(--sk-ink) 62%, transparent); }
+.ed-app.sk.slim :is(.my-tabs, .tsk-seg, .gol-seg) button:hover, .ed-app.sk.slim .tsk-faces button:hover { color: var(--sk-ink); background: none; }
+.ed-app.sk.slim :is(.my-tabs, .tsk-seg, .gol-seg) button :is(small, .tn) { color: color-mix(in oklch, var(--sk-ink) 40%, transparent); }
+.ed-app.sk.slim :is(.my-tabs, .tsk-seg, .gol-seg) button.on, .ed-app.sk.slim .tsk-faces button.on { background: var(--sk-pick); color: var(--sk-pick-ink); box-shadow: 0 6px 14px -8px rgba(7, 24, 39, .6); }
+.ed-app.sk.slim :is(.my-tabs, .tsk-seg, .gol-seg) button.on :is(small, .tn) { color: color-mix(in oklch, var(--sk-pick-ink) 60%, transparent); }
+.ed-app.sk.slim .tsk-faces button.on i { background: linear-gradient(160deg, var(--sk-y), var(--sk-y2)); color: var(--sk-navy); }
+.ed-app.sk.slim :is(.my-done, .tsk-fix, .tsk-csv, .tsk-fbtn, .mon-links .ed-btn, .tsk-who, .tsk-q) { background: var(--sk-btn); color: var(--sk-ink); box-shadow: 0 1px 2px rgba(7, 24, 39, .08), inset 0 0 0 1px var(--sk-hair); }
+.ed-app.sk.slim :is(.my-done, .tsk-fix, .tsk-csv, .tsk-fbtn, .mon-links .ed-btn):hover { background: var(--sk-btn); color: var(--sk-ink); box-shadow: 0 6px 14px -8px rgba(7, 24, 39, .4), inset 0 0 0 1px var(--sk-hair); }
+.ed-app.sk.slim :is(.my-done.on, .tsk-fix.on, .tsk-fbtn.on) { background: var(--sk-pick); color: var(--sk-pick-ink); box-shadow: none; }
+.ed-app.sk.slim .my-hr a.my-done b { color: var(--amber); }
+.ed-app.sk.slim .tsk-q::placeholder { color: color-mix(in oklch, var(--sk-ink) 40%, transparent); }
+.ed-app.sk.slim .tsk-clear { color: var(--accent); }
+.ed-app.sk.slim .tsk-who i { background: var(--sk-fill); }
+.ed-app.sk.slim .tsk-who button { color: color-mix(in oklch, var(--sk-ink) 50%, transparent); }
+.ed-app.sk.slim .tsk-who button:hover { background: var(--sk-fill); color: var(--sk-ink); }
+.ed-app.sk.slim .ed-comp { box-shadow: 0 1px 2px rgba(7, 24, 39, .06), 0 12px 28px -18px rgba(7, 24, 39, .35), inset 0 0 0 1px var(--sk-hair); }
+.ed-app.sk.slim .gol-head .gol-new { background: var(--sk-pick); color: var(--sk-pick-ink); box-shadow: 0 8px 18px -10px rgba(7, 24, 39, .6); }
+.ed-app.sk.slim .gol-yr button { color: color-mix(in oklch, var(--sk-ink) 60%, transparent); }
+.ed-app.sk.slim .gol-yr button:hover:not(:disabled) { background: var(--sk-btn); color: var(--sk-ink); }
+.ed-app.sk.slim .gol-yr b { color: var(--sk-ink); }
+.ed-app.sk.slim :is(.my-doing, .my-todo, .tsk-list, .mon-tl, .gol-tl) { box-shadow: var(--sk-drop2), var(--sk-lip); }
+
+/* 목록 표 */
+.ed-app.sk :is(.tsk-list, .mon-tl, .gol-tl) { background: var(--sk-paper); border-radius: 20px; }
+.ed-app.sk .tsk-th { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); box-shadow: 0 1px 0 var(--sk-hair); }
+.ed-app.sk .tsk-th button.on, .ed-app.sk .tsk-th button:hover { color: var(--sk-ink); }
+.ed-app.sk .tsk-gh { background: var(--sk-sheet); color: var(--sk-ink); }
+.ed-app.sk .tsk-gh b { color: color-mix(in oklch, var(--sk-ink) 40%, transparent); }
+.ed-app.sk .l-over .tsk-gh b { color: var(--red); }
+.ed-app.sk .tsk-list .tsk-row + .tsk-row { box-shadow: inset 0 1px 0 var(--sk-hair); }
+.ed-app.sk .tsk-row .who .nm, .ed-app.sk .tsk-row .gl { color: color-mix(in oklch, var(--sk-ink) 62%, transparent); }
+.ed-app.sk .tsk-row .ar { color: color-mix(in oklch, var(--sk-ink) 42%, transparent); }
+.ed-app.sk .tsk-list .tsk-qk { background: linear-gradient(90deg, transparent, var(--sk-sheet) 14px); }
+.ed-app.sk .tsk-list .tsk-row:hover .tsk-qk { background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--sk-sea) 5%, var(--sk-sheet)) 14px); }
+
+/* 주간 타임라인 — 오늘 칸은 노랑, 주말은 아주 옅은 남색 */
+.ed-app.sk .mon-tlh { box-shadow: 0 1px 0 var(--sk-hair); }
+.ed-app.sk .mon-tlh > span { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk .mon-tlh .dy b { color: var(--sk-ink); }
+.ed-app.sk .mon-tlh .dy.today b { padding: 1px 9px; border-radius: 99px; background: linear-gradient(180deg, #ffd451, var(--sk-y)); color: var(--sk-navy); }
+.ed-app.sk .mon-tlh .dy.today em { color: var(--sk-ink); }
+.ed-app.sk .mon-tlr { box-shadow: 0 1px 0 var(--sk-hair); }
+.ed-app.sk .mon-tlr > div { box-shadow: inset 1px 0 0 var(--sk-hair); }
+.ed-app.sk .mon-tlr > .who { box-shadow: none; }
+.ed-app.sk .mon-tlr > .dy.today { background: color-mix(in oklch, var(--sk-y) 9%, transparent); }
+.ed-app.sk .mon-tlr > .dy.wkend { background: color-mix(in oklch, var(--sk-navy) 2.5%, transparent); }
+.ed-app.sk .mon-tlr:hover { background: color-mix(in oklch, var(--sk-sea) 4%, transparent); }
+.ed-app.sk .mon-tlr .nm b { color: var(--sk-ink); }
+.ed-app.sk .mon-tlr .av { background: linear-gradient(160deg, #2a6a96, var(--sk-navy)); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 3px 8px -3px rgba(7, 24, 39, .5); }
+.ed-app.sk .mon-tlr .av i { border-color: var(--sk-sheet); }
+.ed-app.sk .mon-tlr .use i { background: var(--sk-fill); }
+.ed-app.sk .mon-tlr .use i.on { background: var(--teal); }
+.ed-app.sk .mon-chip { background: color-mix(in oklch, var(--sk-sea) 9%, transparent); color: var(--sk-ink); }
+.ed-app.sk .mon-chip:hover { background: color-mix(in oklch, var(--sk-sea) 16%, transparent); }
+.ed-app.sk .mon-chip.doing { background: color-mix(in oklch, var(--sk-sea) 18%, transparent); }
+.ed-app.sk .mon-chip.over { background: color-mix(in oklch, var(--red) 11%, transparent); color: color-mix(in oklch, var(--red) 70%, var(--sk-ink)); }
+.ed-app.sk .mon-chip.more { background: none; color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk .mon-tlr .tot a:hover { background: var(--sk-fill); }
+
+/* 기간 타임라인 — 막대 바탕은 옅은 남색 홈, 오늘 세로선은 노랑 */
+.ed-app.sk .gol-tlh { box-shadow: 0 1px 0 var(--sk-hair); }
+.ed-app.sk .gol-tlh :is(.lb, .mo) { color: color-mix(in oklch, var(--sk-ink) 45%, transparent); }
+.ed-app.sk .gol-tlh .lb b, .ed-app.sk .gol-tlh .mo.now { color: var(--sk-ink); }
+.ed-app.sk .gol-ml { background: var(--sk-hair); }
+.ed-app.sk .gol-now { background: var(--sk-y2); opacity: 1; box-shadow: 0 0 0 3px color-mix(in oklch, var(--sk-y) 25%, transparent); }
+.ed-app.sk .gol-now span { background: linear-gradient(180deg, #ffd451, var(--sk-y)); color: var(--sk-navy); }
+.ed-app.sk .gol-tr + .gol-tr { box-shadow: inset 0 1px 0 var(--sk-hair); }
+.ed-app.sk .gol-tr:hover { background: color-mix(in oklch, var(--sk-sea) 4%, transparent); }
+.ed-app.sk .gol-tr.on { background: color-mix(in oklch, var(--sk-sea) 8%, transparent); }
+.ed-app.sk .gol-tr .nm b { color: var(--sk-ink); }
+.ed-app.sk .gol-tr.d0 .sc { color: var(--sk-ink); }
+.ed-app.sk .gol-tr .bar { background: var(--sk-fill); box-shadow: inset 0 1px 2px rgba(7, 24, 39, .12); }
+.ed-app.sk .gol-tr .bar i { background-image: linear-gradient(180deg, rgba(255, 255, 255, .35), rgba(255, 255, 255, 0) 60%) !important; }
