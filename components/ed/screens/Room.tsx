@@ -213,7 +213,6 @@ export default function Room({ initial: init, me, lead, domain, people }: {
     }
     const r = await send(`/api/meetings/${m.id}`, { kind, body: t });
     if (!r?.ok) { await fail(r, "올리지 못했습니다"); return false; }
-    if (kind === "decision" && host_) { const { id: itemId } = await r.json(); await act(itemId, "decide"); }
     void pull();
     return true;
   };
@@ -619,7 +618,7 @@ export default function Room({ initial: init, me, lead, domain, people }: {
                           <div className="bb"><Linked text={c.body} /></div>
                           {!ended && (
                             <span className="qa">
-                              <button type="button" onClick={async () => { if (await addPlan("decision", c.body)) showToast(host_ ? "결정으로 올렸습니다" : "결정 제안으로 올렸습니다"); }}>결정</button>
+                              <button type="button" onClick={async () => { if (await addPlan("decision", c.body)) showToast("결정으로 올렸습니다"); }}>결정</button>
                               <button type="button" onClick={() => void addPlan("action", c.body)}>할 일</button>
                             </span>
                           )}

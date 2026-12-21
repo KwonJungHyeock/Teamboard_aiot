@@ -116,7 +116,7 @@
 .trp-pl { font-size: 12px; font-weight: 600; color: var(--faint); margin-bottom: -14px; }
 .trp-side { position: sticky; top: 12px; max-height: calc(100vh - 150px); overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 16px; background: var(--surface); box-shadow: var(--elev1); }
 .trp-side h3 { margin: 0; font-size: 14px; font-weight: 700; }
-.trp-side textarea, .trp-side input, .trp-side select { width: 100%; }
+.trp-side textarea, .trp-side input:not([type=checkbox]):not([type=radio]), .trp-side select { width: 100%; }
 .trp-row { display: flex; gap: 6px; align-items: center; }
 .trp-row > * { min-width: 0; }
 .trp-list { display: flex; flex-direction: column; gap: 4px; }
@@ -187,3 +187,15 @@
 .trp-ln small { font-size: 12.5px; color: var(--faint); white-space: nowrap; }
 .trp-ln .n { font-size: 12.5px; color: var(--sub); text-align: right; white-space: nowrap; }
 .trp-ln .pdf { width: 52px; font-size: 12px; font-weight: 700; color: var(--accent); text-align: center; }
+
+/* 상세 머리 ⋯ · 편집 칸 세 갈래(2026-12-18 2차 시안) */
+.trp-more { position: relative; }
+.trp-more .ed-menu { width: 220px; }
+.trp-more .ed-menu button:disabled { opacity: .4; cursor: default; }
+.trp-more .ed-menu .red { color: var(--red); }
+.trp-top .ed-btn.on { background: var(--ink); color: var(--bg); }
+.trp-grp { display: grid; grid-template-columns: repeat(3, 1fr); }
+.trp-subs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: -4px; padding: 0 4px 10px; box-shadow: 0 1px 0 var(--line); }
+.trp-subs button { border: 0; background: none; cursor: pointer; padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--faint); }
+.trp-subs button:hover { color: var(--ink); }
+.trp-subs button.on { color: var(--ink); }

@@ -73,7 +73,8 @@ export default function LogView({ meId }: { meId: number }) {
   const [fCat, setFCat] = useState<string | null>(null);
   const [newId, setNewId] = useState<number | null>(null);
   const [pulse, setPulse] = useState<Record<string, number>>({});
-  const [copied, setCopied] = useState(false);
+  // 마감 주간에만 「N월 보고 쓰기」 — 아직 안 냈고 마감이 7일 안일 때(2026-12-18, 늘 있던 「내 월간 보고 →」 대신)
+  const [dueRep, setDueRep] = useState<{ m: string; left: number } | null>(null);
   const [intro, setIntro] = useState(true);
   const [busy, setBusy] = useState(false);
   const [open, setOpen, popRef] = usePop<"opts">();
@@ -213,16 +214,17 @@ export default function LogView({ meId }: { meId: number }) {
     await load(month);
   };
 
-  const copy = async () => {
-    const lines = [`${mo}월 기록`];
-    for (const c of catCount) {
-      const es = rows.filter((r) => r.cat === c.label).sort((a, b) => a.day.localeCompare(b.day));
-      lines.push("", `## ${c.label}`);
-      es.forEach((e) => lines.push(`- ${mo}.${e.day.slice(8)} ${e.text}${e.done ? " (완료)" : ""}`));
-    }
-    try { await navigator.clipboard.writeText(lines.join("\n")); setCopied(true); setTimeout(() => setCopied(false), 1800); }
-    catch { show("복사하지 못했습니다"); }
-  };
+  useEffect(() => {
+    if (readOnly) return;
+    const [y, m] = today.slice(0, 7).split("-").map(Number);
+    const p = new Date(Date.UTC(y, m - 2, 1));
+    const cand = Number(today.slice(8)) <= 15 ? `${p.getUTCFullYear()}-${String(p.getUTCMonth() + 1).padStart(2, "0")}` : today.slice(0, 7);
+    void fetch(`/api/monthly?m=${cand}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d?.due?.date || d.mine?.status === "submitted") return setDueRep(null);
+      const left = Math.round((Date.parse(`${d.due.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
+      setDueRep(left >= 0 && left <= 7 ? { m: cand, left } : null);
+    }).catch(() => setDueRep(null));
+  }, [readOnly, today]);
 
   const isCur = month === today.slice(0, 7);
   const dateLabel = DATE_OPTS.find(([, v]) => addDays(today, v) === logDay)?.[0] ?? `${Number(logDay.slice(5, 7))}월 ${Number(logDay.slice(8))}일(${WEEKDAY[weekday(logDay)]})`;
@@ -245,7 +247,8 @@ export default function LogView({ meId }: { meId: number }) {
               {meta.people.map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `내 일지 · ${p.name}` : `${p.name} 일지`}</option>)}
             </select>
           )}
-          {readOnly ? <Link href={`/v3/people/${owner}`} className="log-rep">성과 카드 →</Link> : <Link href={`/v3/report?m=${month}`} className="log-rep">내 월간 보고 →</Link>}
+          {readOnly ? <Link href={`/v3/people/${owner}`} className="log-rep">성과 카드 →</Link>
+            : dueRep && <Link href={`/v3/report?m=${dueRep.m}`} className="log-rep due">{Number(dueRep.m.slice(5))}월 보고 쓰기<small className="tn">{dueRep.left === 0 ? "오늘 마감" : `D-${dueRep.left}`}</small></Link>}
         </div>
       </div>
       {readOnly ? <div className="log-note">보기 전용 — {ownerName} 님의 기록입니다</div>
@@ -391,7 +394,6 @@ export default function LogView({ meId }: { meId: number }) {
             </div>
           </section>}
 
-          {days.length > 0 && <button type="button" className={`log-copy q3${copied ? " ok" : ""}`} onClick={() => void copy()}>{copied ? "복사됨 ✓" : "이 달 정리 복사"}</button>}
         </aside>
       </div>
       {toast}

@@ -248,3 +248,41 @@
 .ed-app.sk .trp-mem .go, .ed-app.sk .trp-sh .ed-btn.pri { background: var(--sk-navy); color: #fff; }
 [data-theme=dark] .ed-app.sk :is(.trp-mem .go, .trp-sh .ed-btn.pri) { background: #fff; color: var(--sk-navy); }
 .ed-app.sk .trp-mem .p { background: color-mix(in oklch, var(--sk-navy) 6%, transparent); }
+
+/* ── 업무일지 · 내 월간 보고 · 팀원 보고 확인(2026-12-18 2차 시안) — 머리는 띠 위 흰 글자, 종이는 같은 그림자 ── */
+.ed-app.sk :is(.log-head, .rep-head) .ed-h1 { color: #fff; }
+.ed-app.sk :is(.log-head, .rep-head) .log-mon { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk :is(.log-head, .rep-head) .log-mon button { color: var(--sk-on); }
+.ed-app.sk :is(.log-head, .rep-head) .log-mon button:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.ed-app.sk :is(.log-head, .rep-head) .log-mon span { color: #fff; }
+.ed-app.sk .log-who { background: var(--sk-glass); box-shadow: var(--sk-ring); border-color: transparent; color: #fff; }
+.ed-app.sk .log-who option { color: var(--ink); background: var(--surface); }
+.ed-app.sk .log-rep { background: var(--sk-glass); box-shadow: var(--sk-ring); color: #fff; }
+.ed-app.sk .log-rep.due small { color: var(--sk-y); }
+.ed-app.sk .log-note { color: var(--sk-dim); }
+.ed-app.sk :is(.log-comp, .log-stream, .log-card, .rep-doc, .rep-src) { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; }
+.ed-app.sk :is(.log-comp .go, .rep-go) { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk :is(.log-comp .go, .rep-go) { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .rep-ai { color: var(--accent); }
+.ed-app.sk .rep-pre .ed-btn.pri { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk .rep-pre .ed-btn.pri { background: #fff; color: var(--sk-navy); }
+.ed-app.sk .rep-st i { background: #c98a05; }
+.ed-app.sk .rep-st.submitted i { background: var(--accent); }
+.ed-app.sk .rep-st.acked i { background: var(--teal); }
+/* 팀원 보고 확인 — 사람 줄은 띠 아래 종이 위에 */
+.ed-app.sk .rep-tbar { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; padding: 10px 14px; }
+.ed-app.sk .rep-people { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; padding: 8px; }
+.ed-app.sk .rep-p.on { background: color-mix(in oklch, var(--sk-navy) 7%, transparent); box-shadow: none; }
+.ed-app.sk .rep-sw { background: var(--sk-glass); box-shadow: var(--sk-ring); }
+.ed-app.sk .rep-sw button { color: var(--sk-on); }
+.ed-app.sk .rep-sw button.on { background: #fff; color: var(--sk-navy); box-shadow: none; }
+.ed-app.sk .rep-ack .ed-btn.pri { background: var(--sk-navy); color: #fff; }
+[data-theme=dark] .ed-app.sk .rep-ack .ed-btn.pri { background: #fff; color: var(--sk-navy); }
+/* 팀 실적 보고 상세 머리 — 띠 위 유리 단추, 발표 · 편집 중은 흰 단추 */
+.ed-app.sk .trp-top .ed-btn { background: var(--sk-glass); box-shadow: var(--sk-ring); color: #fff; }
+.ed-app.sk .trp-top .ed-btn:hover { background: rgba(255, 255, 255, .12); }
+.ed-app.sk .trp-top :is(.ed-btn.pri, .ed-btn.on) { background: #fff; color: var(--sk-navy); box-shadow: none; }
+.ed-app.sk .trp-top .trp-st { background: var(--sk-glass); color: var(--sk-on); }
+.ed-app.sk .trp-top .trp-st.final { background: rgba(108, 196, 196, .16); color: #8fe0d6; }
+.ed-app.sk .trp-side { background: var(--sk-sheet); box-shadow: var(--sk-drop); border-radius: 20px; }
+.ed-app.sk .trp-grp button.on { color: var(--sk-navy); }

@@ -56,6 +56,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
   useEffect(() => { setComment(""); }, [tsel]);
   const [busy, setBusy] = useState(false);
   const [intro, setIntro] = useState(true);
+  const [blank, setBlank] = useState(false);
   const [, setTick] = useState(0);
   const [toast, show] = useToast();
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -107,7 +108,7 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
   }, [lead, show]);
 
   useEffect(() => {
-    setLoaded(false); setFlash({}); setTeam(null);
+    setLoaded(false); setFlash({}); setTeam(null); setBlank(false);
     void loadMine(period); void loadSrc(range.from, range.to); void loadTeam(period);
   }, [period, range, loadMine, loadSrc, loadTeam]);
   useEffect(() => { const t = setTimeout(() => setIntro(false), 1400); return () => clearTimeout(t); }, []);
@@ -232,7 +233,6 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
     try { await navigator.clipboard.writeText(t); show("복사했습니다"); } catch { show("복사하지 못했습니다"); }
   };
 
-  const lines = body.split("\n").filter((l) => l.trim()).length;
   const stepIdx = { writing: 0, submitted: 1, acked: 2 }[status];
   const groups = useMemo(() => {
     const m = new Map<string, Src[]>();
@@ -241,6 +241,9 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
       .sort((a, b) => b.xs.length - a.xs.length);
   }, [src]);
   const nbody = useMemo(() => norm(body), [body]);
+  // 빈 본문이면 재료를 카테고리로 묶은 초안을 미리 보여 준다 — 「이대로 시작」을 눌러야 저장된다(팀장 화면의 「작성 중」이 저절로 켜지지 않게)
+  const preview = useMemo(() => groups.map((g) => `## ${g.cat}\n${[...g.xs].sort((a, b) => a.day.localeCompare(b.day)).map(lineOf).join("\n")}`).join("\n\n"), [groups]);
+  const showPre = loaded && !blank && status === "writing" && !typing && !body.trim() && groups.length > 0;
   const used = src.filter((s) => usedIn(nbody, s)).length;
   const rows = team ?? [];
   const waiting = rows.filter((m) => m.state === "submitted").length;
@@ -277,30 +280,31 @@ export default function ReportView({ lead, initMonth, initTab, fixed = false }: 
         <div className="rep-grid">
           <section className="rep-doc">
             <div className="rep-bar">
-              <div className="rep-steps">
-                {["작성 중", "제출함", "읽음"].map((label, i) => (
-                  <div key={label} className="st">
-                    <span className={`d${stepIdx > i ? " ok" : stepIdx === i ? " cur" : ""}`}>{stepIdx > i ? "✓" : i + 1}</span>
-                    <span className={`l${stepIdx === i ? " cur" : ""}`}>{label}</span>
-                    {i < 2 && <span className="bar"><i style={{ transform: `scaleX(${stepIdx > i ? 1 : 0})` }} /></span>}
-                  </div>
-                ))}
-              </div>
+              <span className={`rep-st ${status}`} title="작성 중 → 제출함 → 읽음"><i />{["작성 중", "제출함", "읽음"][stepIdx]}</span>
               {dueTxt && <span className={`rep-due tn${dueTone}`}>{dueTxt}</span>}
               <span className="saved tn">{savedAt && mine ? `저장됨 · ${ago(new Date(savedAt).toISOString())}` : ""}</span>
               <button type="button" className={`rep-ai${typing ? " on" : ""}`} onClick={() => void ai()} disabled={status !== "writing" || typing}
                       style={{ opacity: status === "writing" ? 1 : 0.4 }}>✦ {typing ? "쓰는 중…" : "AI 초안"}</button>
             </div>
             <div className="rep-body">
-              <textarea ref={ta} value={body} readOnly={locked} onChange={(e) => edit(e.target.value)} aria-label="보고 본문"
-                        placeholder={loaded ? "✦ AI 초안 또는 오른쪽 재료를 눌러 시작" : ""} />
-              {status !== "writing" && <span className="rep-stamp" key={mine?.submittedAt ?? "s"}>제출 완료</span>}
+              {showPre ? (
+                <div className="rep-pre">
+                  <div className="h"><b>재료로 채운 초안</b><small>아직 저장 전</small>
+                    <span className="sp" />
+                    <button type="button" className="ed-btn sm gh" onClick={() => { setBlank(true); setTimeout(() => ta.current?.focus(), 0); }}>빈 칸에서 쓰기</button>
+                    <button type="button" className="ed-btn sm pri" onClick={() => edit(preview)}>이대로 시작</button>
+                  </div>
+                  <pre className="ed-scroll">{preview}</pre>
+                </div>
+              ) : (
+                <textarea ref={ta} value={body} readOnly={locked} onChange={(e) => edit(e.target.value)} aria-label="보고 본문"
+                          placeholder={loaded ? "✦ AI 초안 또는 오른쪽 재료를 눌러 시작" : ""} />
+              )}
             </div>
             {mine?.leadComment && status === "acked" && (
               <div className="rep-cmt"><b>{mine.leadReadBy ?? "팀장"}</b>{mine.leadComment}</div>
             )}
             <div className="rep-foot">
-              <span className="tn">{lines}줄 · {body.length}자</span>
               <button type="button" className="ed-btn sm gh" disabled={!body.trim()} onClick={() => void copyText(body)}>복사</button>
               <button type="button" className="ed-btn sm gh" disabled={!body.trim()} onClick={() => printDocs(docTitle(mine?.name ?? "내"), [{ title: docTitle(mine?.name ?? "내"), body }])}>PDF</button>
               {status !== "writing"

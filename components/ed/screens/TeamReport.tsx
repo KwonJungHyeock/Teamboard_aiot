@@ -9,11 +9,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, useToast } from "../ui";
+import { api, usePop, useToast } from "../ui";
 import { buildPages, fileUrl, PART_LABEL, statusWord, type Item, type Part, type ReportData } from "../report/Pages";
 import { Fit, pagesToPdf, pdfName, saveBlob, sizeError, uploadReportFile, videoPosters, kindOfFile } from "../report/tools";
 
 type Tab = "setup" | "pick" | "items" | "requests" | "issues" | "plans" | "members" | "tidy";
+/** 편집 칸 세 갈래(2026-12-18, 옛 8탭) — 입력 칸은 모두 그대로, 위 갈래 · 아래 작은 갈래로만 나눈다 */
+type Group = "body" | "src" | "set";
+const GROUP_OF: Record<Tab, Group> = { items: "body", requests: "body", issues: "body", plans: "body", pick: "src", members: "src", setup: "set", tidy: "set" };
+const GROUP_FIRST: Record<Group, Tab> = { body: "items", src: "pick", set: "setup" };
 
 export default function TeamReport({ id }: { id: number }) {
   const router = useRouter();
@@ -25,6 +29,7 @@ export default function TeamReport({ id }: { id: number }) {
   const [show, setShow] = useState<number | null>(null);
   const [busy, setBusy] = useState("");
   const [exp, setExp] = useState<{ posters: Record<number, string> } | null>(null);
+  const [more, setMore, moreRef] = usePop<"m">();
   const expBox = useRef<HTMLDivElement>(null);
   const [toast, showToast] = useToast();
 
@@ -111,16 +116,27 @@ export default function TeamReport({ id }: { id: number }) {
         <Link href="/v3/reports" className="ed-crumb">팀 실적 보고 /</Link>
         <h1 className="ed-h1">{r.title}</h1>
         <span className={`trp-st${r.status === "final" ? " final" : ""}`}>{r.status === "final" ? `발표본 · ${r.finalizedBy ?? ""}` : "초안"}</span>
+        {/* 머리 단추는 셋 + ⋯ (2026-12-18, 옛 아홉 개). PDF 는 발표본이 보관돼 있으면 그것을, 아니면 지금 화면으로 만든다 */}
         <button type="button" className="ed-btn pri" onClick={() => setShow(0)}>발표</button>
-        <button type="button" className="ed-btn" disabled={!!busy} onClick={() => void downloadPdf()}>{busy || "PDF 내보내기"}</button>
-        {r.pdfPath && <a className="ed-btn" href={fileUrl(r.pdfPath)} download={pdfName(d)}>발표본 PDF</a>}
-        {d.isLead && r.status === "final" && !r.pdfPath && <button type="button" className="ed-btn" disabled={!!busy} onClick={() => void archivePdf()}>PDF 보관 다시</button>}
-        {d.canEdit && <button type="button" className={`ed-btn${edit ? " pri" : ""}`} onClick={() => setEdit(!edit)}>{edit ? "편집 닫기" : "편집"}</button>}
-        {/* 확정은 작성중일 때만 · 하위 보고가 덜 확정됐으면 꺼 둔다(누르면 늘 409 였다, 2026-12-18) */}
-        {d.canEdit && r.status !== "final" && <button type="button" className="ed-btn" disabled={!!busy || d.warnings.length > 0}
-          title={d.warnings.length ? "하위 보고가 모두 발표본이 된 뒤에 확정할 수 있습니다" : undefined} onClick={() => void finalize()}>발표본 확정</button>}
-        {d.isLead && r.status === "final" && <button type="button" className="ed-btn gh" onClick={() => void reopen()}>초안으로</button>}
-        {d.canEdit && <button type="button" className="ed-btn gh red" onClick={() => void remove()}>지우기</button>}
+        {r.pdfPath ? <a className="ed-btn" href={fileUrl(r.pdfPath)} download={pdfName(d)}>PDF</a>
+          : <button type="button" className="ed-btn" disabled={!!busy} onClick={() => void downloadPdf()}>{busy || "PDF"}</button>}
+        {d.canEdit && <button type="button" className={`ed-btn${edit ? " on" : ""}`} onClick={() => setEdit(!edit)}>{edit ? "편집 닫기" : "편집"}</button>}
+        {(d.canEdit || d.isLead) && (
+          <div className="trp-more" ref={moreRef}>
+            <button type="button" className="ed-btn gh" aria-label="더 보기" aria-expanded={more === "m"} onClick={() => setMore(more ? null : "m")}>⋯</button>
+            {more === "m" && (
+              <div className="ed-menu">
+                {/* 확정은 초안일 때만 · 하위 보고가 덜 확정됐으면 꺼 둔다(누르면 늘 409 였다) */}
+                {d.canEdit && r.status !== "final" && <button type="button" disabled={!!busy || d.warnings.length > 0}
+                  title={d.warnings.length ? "하위 보고가 모두 발표본이 된 뒤에 확정할 수 있습니다" : "숫자를 굳히고 PDF 를 보관합니다"} onClick={() => { setMore(null); void finalize(); }}>발표본 확정</button>}
+                {r.pdfPath && <button type="button" disabled={!!busy} onClick={() => { setMore(null); void downloadPdf(); }}>지금 화면으로 PDF 만들기</button>}
+                {d.isLead && r.status === "final" && !r.pdfPath && <button type="button" disabled={!!busy} onClick={() => { setMore(null); void archivePdf(); }}>PDF 보관 다시</button>}
+                {d.isLead && r.status === "final" && <button type="button" onClick={() => { setMore(null); void reopen(); }}>초안으로 되돌리기</button>}
+                {d.canEdit && <><hr /><button type="button" className="red" onClick={() => { setMore(null); void remove(); }}>지우기</button></>}
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {d.warnings.length > 0 && <div className="trp-warn">하위 보고가 아직 초안입니다 — {d.warnings.join(" · ")}. 모두 발표본이 되면 확정할 수 있습니다.</div>}
       <div className={`trp-body${edit ? " edit" : ""}`}>
@@ -164,10 +180,19 @@ function Editor({ d, tab, setTab, item, setSel, row, drop, add, call, toast }: {
   add: (res: string, b: Record<string, unknown>) => Promise<boolean>; call: (u: string, m: string, b?: unknown) => Promise<boolean>; toast: (s: string) => void;
 }) {
   const r = d.report;
-  const TABS: [Tab, string][] = [["setup", "구성"], ["pick", "업무 넣기"], ["items", "항목"], ["requests", "결정·요청"], ...(r.kind !== "month" ? [["issues", "이슈"] as [Tab, string]] : []), ["plans", "계획"], ["members", "팀원 보고 확인"], ["tidy", `정리 필요 ${d.agg.tidy.length}`]];
+  const g = GROUP_OF[tab];
+  const GROUPS: [Group, string][] = [["body", "내용"], ["src", "재료"], ["set", `설정${d.agg.tidy.length ? ` · ${d.agg.tidy.length}` : ""}`]];
+  const SUBS: Record<Group, [Tab, string][]> = {
+    body: [["items", "항목"], ["requests", "결정·요청"], ...(r.kind !== "month" ? [["issues", "이슈"] as [Tab, string]] : []), ["plans", "계획"]],
+    src: [["pick", "업무 넣기"], ["members", "팀원 보고"]],
+    set: [["setup", "구성"], ["tidy", `정리 필요 ${d.agg.tidy.length}`]],
+  };
   return (
     <aside className="trp-side">
-      <div className="ed-chips">{TABS.map(([k, l]) => <button key={k} type="button" className={`ed-chip${tab === k ? " on" : ""}`} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="ed-seg trp-grp" role="tablist">
+        {GROUPS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={g === k} className={g === k ? "on" : undefined} onClick={() => { if (g !== k) setTab(GROUP_FIRST[k]); }}>{l}</button>)}
+      </div>
+      <div className="trp-subs">{SUBS[g].map(([k, l]) => <button key={k} type="button" className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === "setup" && <Setup d={d} call={call} />}
       {tab === "pick" && <Pick d={d} add={add} drop={drop} />}
       {tab === "items" && (item ? <ItemEdit d={d} item={item} row={row} drop={drop} add={add} toast={toast} back={() => setSel(null)} /> : <Items d={d} setSel={setSel} call={call} />)}

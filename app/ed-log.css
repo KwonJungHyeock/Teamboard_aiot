@@ -12,6 +12,7 @@
 .log-mon span { padding: 0 10px; font-size: 14px; font-weight: 700; }
 .log-rep { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 9px 14px; border-radius: 12px; background: var(--surface); box-shadow: var(--elev1); color: var(--ink); }
 .log-rep:hover { text-decoration: none; box-shadow: var(--elev2); }
+.log-rep.due small { font-size: 11px; font-weight: 700; color: var(--amber); }
 
 .log-comp { position: relative; z-index: 5; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 18px; border-radius: 18px; background: var(--surface); box-shadow: var(--elev2); }
 .log-comp .plus { font-size: 20px; font-weight: 300; line-height: 1; color: var(--faint); }
@@ -80,7 +81,7 @@
 
 .log-side { min-height: 0; width: 100%; display: flex; flex-direction: column; gap: 16px; overflow: auto; }
 .log-card { flex-shrink: 0; padding: 18px; border-radius: 22px; background: var(--surface); box-shadow: var(--elev1); animation: qIn .55s var(--ease) backwards; }
-.log-card.q1 { animation-delay: .08s } .log-card.q2 { animation-delay: .16s } .log-copy.q3 { animation-delay: .24s }
+.log-card.q1 { animation-delay: .08s } .log-card.q2 { animation-delay: .16s }
 .log-ch { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
 .log-ch b { font-size: 15px; font-weight: 700; }
 .log-ch small { font-size: 12px; font-weight: 600; color: var(--faint); }
@@ -98,8 +99,6 @@
 .log-cats i { width: 7px; height: 7px; border-radius: 50%; }
 .log-cats span { flex: 1; font-size: 13px; font-weight: 500; }
 .log-cats b { font-size: 13px; font-weight: 600; color: var(--sub); }
-.log-copy { flex-shrink: 0; border: 0; cursor: pointer; font-size: 14px; font-weight: 700; padding: 14px; border-radius: 16px; background: var(--ink); color: var(--bg); box-shadow: var(--elev1); transition: background .25s, color .25s; animation: qIn .55s var(--ease) backwards; }
-.log-copy.ok { background: var(--green); color: #fff; }
 
 @media (max-width: 979px) {
   .log-grid { grid-template-columns: minmax(0,1fr); }

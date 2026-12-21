@@ -294,7 +294,8 @@ export async function addItem(id: number, actorId: number, input: { kind?: unkno
   }
   if (!body) throw new MeetingError("내용이 비었습니다.");
   const meta: Record<string, unknown> = {};
-  if (kind === "decision") meta.votes = [actorId];   // 올린 사람은 찬성으로 시작
+  // 결정은 올리는 순간 결정(2026-12-18, 옛 제안 → 확정 두 단계 걷음). 예전에 남은 「제안」은 그대로 두고 확정 단추로 끝낸다
+  if (kind === "decision") { meta.votes = [actorId]; meta.decidedAt = new Date().toISOString(); }
   if (kind === "action" && input.meta && typeof input.meta === "object") {
     const m = input.meta as Record<string, unknown>;
     if (Number.isInteger(Number(m.assigneeId)) && Number(m.assigneeId) > 0) meta.assigneeId = Number(m.assigneeId);
