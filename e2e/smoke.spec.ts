@@ -84,11 +84,21 @@ test("member 는 관리 화면에 들어갈 수 없다", async ({ page }) => {
   }
 });
 
-test("없는 주소는 404 화면을 준다", async ({ page }) => {
-  // 인증 게이트가 먼저 걸리므로 로그인한 뒤에 확인한다
-  // (비로그인으로 없는 주소를 치면 /login 으로 보내는 게 맞는 동작이다).
+/*
+ * 없는 주소 — 2026-10 옛 화면 철거 뒤로 길이 셋이다(middleware.ts · app/v3/layout.tsx).
+ *   · /v3 밖의 모르는 주소 → 홈(옛 북마크용)
+ *   · /v3 안의 모르는 화면 → 「열 수 없는 화면」(/v3/not-yet)
+ *   · 열린 화면 안의 없는 대상(문서 0번 등) → 404 화면
+ * 로그인한 뒤에 본다 — 비로그인은 어디든 /login 으로 가는 게 맞다.
+ */
+test("없는 주소는 홈 · 막음 화면 · 404 로 나뉜다", async ({ page }) => {
   await login(page);
   await page.goto("/이런주소는없습니다-e2e");
+  await expect(page).toHaveURL(/\/v3\/calendar/);
+  await page.goto("/v3/이런화면은없습니다-e2e");
+  await expect(page).toHaveURL(/\/v3\/not-yet/);
+  await expect(page.locator(".ed-h1")).toHaveText("열 수 없는 화면");
+  await page.goto("/v3/docs/0");
   await expect(page.locator(".errpage-code")).toHaveText("404");
-  await expect(page.locator('.errpage-act a[href="/"]')).toBeVisible();
+  await expect(page.locator('.errpage-act a[href="/v3/calendar"]')).toBeVisible();
 });

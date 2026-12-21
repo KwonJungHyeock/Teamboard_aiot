@@ -10,7 +10,8 @@ on:
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    # 러너 이미지를 고정한다 — ubuntu-latest 가 26.04 로 바뀌며 브라우저 설치가 막혔다(2026-12)
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     services:
@@ -39,7 +40,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24   # Vercel 운영과 같은 판
           cache: npm
 
       - run: npm ci
