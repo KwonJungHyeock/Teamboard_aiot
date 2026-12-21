@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authenticate, createSessionToken, SESSION_COOKIE, SESSION_COOKIE_OPTS } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { jsonError } from "@/lib/api";
+import { clientIp, lockedFor, recordFail } from "@/lib/login-limit";
 
 export const runtime = "nodejs";
 
@@ -11,8 +12,17 @@ export async function POST(request: Request) {
     if (!email || !password) {
       return NextResponse.json({ error: "이메일과 비밀번호를 입력하세요." }, { status: 400 });
     }
+    // 시도 제한 — 막혀 있으면 비밀번호를 보지 않고 돌려보낸다(lib/login-limit.ts)
+    const ip = clientIp(request);
+    const wait = await lockedFor(String(email), ip);
+    if (wait > 0) {
+      const min = Math.ceil(wait / 60);
+      return NextResponse.json({ error: `잘못된 시도가 많아 잠시 막았습니다. ${min}분 뒤 다시 해 주세요.` },
+        { status: 429, headers: { "Retry-After": String(wait) } });
+    }
     const user = await authenticate(email, password);
     if (!user) {
+      await recordFail(String(email), ip);
       return NextResponse.json({ error: "이메일 또는 비밀번호가 올바르지 않습니다." }, { status: 401 });
     }
     const response = NextResponse.json({ user });
