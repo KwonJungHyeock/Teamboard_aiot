@@ -157,9 +157,9 @@ export default function UnitPrice({ embedded = false }: { embedded?: boolean }) 
               <button type="button" className="ed-btn sm" onClick={() => { setAct(null); setPaid(Math.round((C.paidUsers / Math.max(1, C.people)) * 100)); }}>지금 값으로</button>
             </div>
             <div className="in-kpis three">
-              <div className="in-kpi" title={`${Math.round(A * paid / 100)}명 × ${won(chosen.monthly)} − 수수료`}><span>한 달 매출</span><b><Num v={won(sc.revenue)} ms={400} /></b></div>
-              <div className="in-kpi" title={`고정 ${wonS(U.base.fixed)} + 변동 · 증설`}><span>한 달 비용</span><b><Num v={won(sc.cost)} ms={400} /></b></div>
-              <div className={`in-kpi ${sc.profit >= 0 ? "good" : "bad"}`}><span>손익</span><b>{sc.profit >= 0 ? "+" : "−"}<Num v={won(Math.abs(sc.profit))} ms={400} /></b><small>{beActive ? `분기점 ${beActive.toLocaleString()}명` : "분기점 없음"}</small></div>
+              <div className="in-kpi" title={`${Math.round(A * paid / 100)}명 × ${won(chosen.monthly)} − 수수료`}><span>한 달 매출</span><b><Num v={won(sc.revenue)} /></b></div>
+              <div className="in-kpi" title={`고정 ${wonS(U.base.fixed)} + 변동 · 증설`}><span>한 달 비용</span><b><Num v={won(sc.cost)} /></b></div>
+              <div className={`in-kpi ${sc.profit >= 0 ? "good" : "bad"}`}><span>손익</span><b>{sc.profit >= 0 ? "+" : "−"}<Num v={won(Math.abs(sc.profit))} /></b><small>{beActive ? `분기점 ${beActive.toLocaleString()}명` : "분기점 없음"}</small></div>
             </div>
             <Chart ariaLabel="활성 회원 수에 따른 매출과 비용" fmt={wonS}
                    labels={steps.map((n) => `${n.toLocaleString()}명`)}

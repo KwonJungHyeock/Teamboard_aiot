@@ -9,31 +9,36 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 export type Tone = "good" | "mid" | "bad" | "none";
 export const TONE_LABEL: Record<Tone, string> = { good: "좋음", mid: "주의", bad: "나쁨", none: "—" };
 
-// ── 숫자 올라가기 ──────────────────────────────────────────────────
-// 글자 속 첫 숫자(쉼표 · 소수 · 부호 포함)를 0에서 목표까지 0.9초 동안 올린다. 앞뒤 글자는 그대로.
-// 움직임 줄이기 설정이면 바로 최종값.
+// ── 숫자 바뀜 (2026-12-21 대표: 모션 B) ──────────────────────────────
+// 0에서 세어 올리지 않는다. 숫자는 가만히 두고, 바뀌었으면 옆에 「▲ 6%p」 꼬리표가 한 번 떠서 남는다.
+//   k 를 주면 「지난번 이 화면에서 본 값」(브라우저에 저장)과 견주고, 없으면 이 화면에서 바로 앞 값과 견준다.
+//   움직임 줄이기 설정이면 꼬리표가 뜨는 움직임만 없다. 화면 읽기 프로그램에는 값과 꼬리표 제목이 읽힌다.
 const NUM_RE = /-?\d[\d,]*(\.\d+)?/;
-export function Num({ v, ms = 900 }: { v: string; ms?: number }) {
-  const [shown, setShown] = useState(v);
-  const prev = useRef<number | null>(null);
+const numOf = (x: string) => { const m = x.match(NUM_RE); return m ? Number(m[0].replace(/,/g, "")) : null; };
+export function numDelta(from: string, to: string): { up: boolean; text: string } | null {
+  const a = numOf(from), b = numOf(to);
+  if (a === null || b === null || a === b) return null;
+  const dec = (to.match(NUM_RE)?.[1]?.length ?? 1) - 1, d = Math.abs(b - a);
+  const unit = to.includes("%") ? "%p" : to.includes("원") ? "원" : to.includes("명") ? "명" : "";
+  return { up: b > a, text: `${d.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec })}${unit}` };
+}
+export function Num({ v, k }: { v: string; k?: string }) {
+  const last = useRef<string | null>(null);
+  const [old, setOld] = useState<string | null>(null);
   useEffect(() => {
-    const m = v.match(NUM_RE);
-    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (!m || reduce) { setShown(v); return; }
-    const target = Number(m[0].replace(/,/g, "")), dec = m[1] ? m[1].length - 1 : 0, comma = m[0].includes(",") || Math.abs(target) >= 1000;
-    const from = prev.current ?? 0; prev.current = target;
-    if (from === target) { setShown(v); return; }
-    const fmt = (x: number) => (comma ? x.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : x.toFixed(dec));
-    const t0 = performance.now(); let raf = 0;
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
-      setShown(v.replace(NUM_RE, fmt(from + (target - from) * e)));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [v, ms]);
-  return <>{shown}</>;
+    let from = last.current;
+    if (from === null && k) { try { from = localStorage.getItem(`num:${k}`); } catch { /* 저장소를 못 쓰면 그대로 */ } }
+    last.current = v;
+    if (k) { try { localStorage.setItem(`num:${k}`, v); } catch { /* 무시 */ } }
+    if (from !== null && from !== v) setOld(from);
+  }, [v, k]);
+  const dl = old ? numDelta(old, v) : null;
+  return (
+    <span className="cx-num">
+      <span className="cx-n">{v}</span>
+      {dl && <em className={`cx-dl ${dl.up ? "up" : "dn"}`} title={`지난번 본 값 ${old}`}>{dl.up ? "▲" : "▼"} {dl.text}</em>}
+    </span>
+  );
 }
 
 // ── 반원 게이지 ────────────────────────────────────────────────────
@@ -46,13 +51,22 @@ export function Gauge({ label, value, display, sub, tone, marks }: {
   // 평평한 미터(2026-12-17 인사이트 결 통일) — 큰 숫자 · 가는 줄 하나 · 목표 눈금. 반원 · 입체 없이.
   const v = value === null ? 0 : Math.max(0, Math.min(1, value));
   const [on, setOn] = useState(false);
-  useEffect(() => { const r = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(r); }, []);
+  // 지난번 이 화면에서 본 막대 자리 — 처음 그릴 때 한 번만 읽는다(값이 나중에 조금 바뀌어도 기준은 그대로)
+  const [was] = useState<number | null>(() => {
+    try { const x = typeof window === "undefined" ? null : localStorage.getItem(`gv:${label}`); return x === null ? null : Number(x); } catch { return null; }
+  });
+  const wasShown = was !== null && value !== null && Math.abs(was - v) > 0.002 ? was : null;
+  useEffect(() => {
+    if (value !== null) try { localStorage.setItem(`gv:${label}`, String(v)); } catch { /* */ }
+  }, [label, value, v]);
+  useEffect(() => { const r = requestAnimationFrame(() => requestAnimationFrame(() => setOn(true))); return () => cancelAnimationFrame(r); }, []);
   return (
     <figure className={`cx-gauge ${tone}${on ? " on" : ""}`} aria-label={`${label} ${value === null ? "값 없음" : display} · ${TONE_LABEL[tone]}`}>
       <figcaption><span>{label}</span>{value !== null && tone !== "none" && <em className={`cx-chip ${tone}`}>{TONE_LABEL[tone]}</em>}</figcaption>
-      <b><Num v={display} /></b>
+      <b><Num v={display} k={`g:${label}`} /></b>
       <span className="cx-meter" aria-hidden="true">
-        {value !== null && <i style={{ width: `${on ? v * 100 : 0}%` }} />}
+        {value !== null && <i style={{ width: `${(on ? v : wasShown ?? 0) * 100}%` }} />}
+        {wasShown !== null && <s className="cx-was" style={{ left: `${wasShown * 100}%` }} title="지난번 본 자리" />}
         {marks?.map((m) => <s key={m.label} style={{ left: `${Math.max(0, Math.min(1, m.at)) * 100}%` }} title={m.label} />)}
       </span>
       <small>{sub}</small>

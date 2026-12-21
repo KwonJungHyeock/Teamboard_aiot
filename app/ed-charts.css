@@ -103,3 +103,12 @@
 /* 근거 「?」 (2026-12-17) — 제목 · 숫자 이름 옆 */
 .cx-term.why { margin-left: 4px; vertical-align: middle; font-weight: 500; }
 .cx-srcs { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* 숫자 바뀜 (charts.tsx Num, 2026-12-21 모션 B) — 숫자는 가만히, 지난번 대비 꼬리표 · 게이지는 지난번 자리에서 이동 */
+.cx-num { position: relative; display: inline-block; white-space: nowrap; }
+.cx-dl { display: inline-block; margin-left: .5em; vertical-align: .55em; font-size: 12px; font-style: normal; font-weight: 700; letter-spacing: 0;
+  color: var(--sub); -webkit-text-fill-color: currentColor; }
+.cx-dl.up { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .cx-dl { animation: cxDl .45s cubic-bezier(.2, .8, .2, 1) .35s both; } }
+@keyframes cxDl { from { opacity: 0; transform: translateY(5px); } }
+.cx-meter .cx-was { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: color-mix(in srgb, var(--ink) 28%, transparent); }

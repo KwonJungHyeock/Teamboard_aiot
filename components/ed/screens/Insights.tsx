@@ -239,7 +239,7 @@ export default function Insights() {
 
 // ── 그림 조각 ──────────────────────────────────────────────────────
 const Kpi = ({ label, v, how, tone }: { label: string; v: string; how: string; tone?: "good" | "bad" }) => (
-  <div className={`in-kpi${tone ? ` ${tone}` : ""}`} title={how}><span>{label}</span><b><Num v={v} /></b><small>{how}</small></div>
+  <div className={`in-kpi${tone ? ` ${tone}` : ""}`} title={how}><span>{label}</span><b><Num v={v} k={`k:${label}`} /></b><small>{how}</small></div>
 );
 const Step = ({ k, v, note, strong }: { k: string; v: string; note?: string; strong?: boolean }) => (
   <div className={`in-step${strong ? " strong" : ""}`}><span>{k}</span><b>{v}</b>{note && <small>{note}</small>}</div>
