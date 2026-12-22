@@ -60,7 +60,7 @@ export default function Buy({ passes, admin }: { passes: PfPass[]; admin: boolea
   if (!s.ready) return (
     <div className="by-wait">
       <b>카페24 연결 준비 중</b>
-      {admin && <p title="값은 채팅에 붙이지 말고 Vercel 환경변수에 직접 넣습니다">Vercel 환경변수 CAFE24_MALL_ID · CAFE24_CLIENT_ID · CAFE24_CLIENT_SECRET · CAFE24_TOKEN_KEY</p>}
+      {admin && <p title="값은 채팅에 붙이지 말고 Vercel 환경변수에 직접 넣습니다">Vercel 환경변수 CAFE24_MALL_ID · CAFE24_CLIENT_ID · CAFE24_CLIENT_SECRET</p>}
     </div>
   );
   if (!s.connected) return (

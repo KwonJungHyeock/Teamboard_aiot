@@ -10,7 +10,8 @@
 //   받기: 한 번 누르면 30초까지만 받고 어디까지 받았는지(job) 남긴다 — 화면이 「더 받기」를 이어 부른다.
 //         첫 연결은 1년, 그다음은 최근 90일 + 최근 90일 취소 · 반품 요청분(오래된 주문이 나중에 환불되는 것)을 다시 훑는다.
 //   근거 문서: apidocs.cafe24.com — guide/oauth2-authentication · admin/get-orders · admin/get-orders-by-order-id-items · guide/api-quota
-//   환경변수: CAFE24_MALL_ID · CAFE24_CLIENT_ID · CAFE24_CLIENT_SECRET · CAFE24_TOKEN_KEY(32자 넘는 아무 비밀 문자열) · CAFE24_REDIRECT_URI(없으면 요청 주소로)
+//   환경변수: CAFE24_MALL_ID · CAFE24_CLIENT_ID · CAFE24_CLIENT_SECRET · CAFE24_REDIRECT_URI(없으면 요청 주소로)
+//            CAFE24_TOKEN_KEY 는 골라 넣는다 — 없으면 CLIENT_SECRET 으로 암호화 키를 만든다(그 비밀을 바꾸면 카페24를 다시 연결)
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { query, queryOne, withTx } from "../core/db";
 import { isAdmin, type SessionUser } from "../core/types";
@@ -45,8 +46,9 @@ class C24Error extends PfError {
 export const c24Code = (e: unknown): C24Code => (e instanceof C24Error ? e.code : "fail");
 
 const env = () => {
-  const mall = process.env.CAFE24_MALL_ID?.trim(), id = process.env.CAFE24_CLIENT_ID?.trim(), secret = process.env.CAFE24_CLIENT_SECRET?.trim(), key = process.env.CAFE24_TOKEN_KEY ?? "";
-  return { mall, id, secret, key, ready: !!(mall && id && secret && key.length >= 32 && /^[a-z0-9_-]{2,40}$/i.test(mall)) };
+  const mall = process.env.CAFE24_MALL_ID?.trim(), id = process.env.CAFE24_CLIENT_ID?.trim(), secret = process.env.CAFE24_CLIENT_SECRET?.trim();
+  const own = process.env.CAFE24_TOKEN_KEY ?? "", key = own.length >= 32 ? own : `client-secret:${secret ?? ""}`;
+  return { mall, id, secret, key, ready: !!(mall && id && secret && /^[a-z0-9_-]{2,40}$/i.test(mall)) };
 };
 const need = () => {
   const e = env();
