@@ -531,3 +531,38 @@
   .ht-then { display: none; }
   .ht-say2 { grid-column: 1 / -1; }
 }
+
+/* ── 구매 (카페24 K-1 · K-2 · K-3, components/insight/pf-buy.tsx) ── */
+.by-wait { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 28px 4px; }
+.by-wait b { font-size: 15px; }
+.by-wait p { margin: 0; font-size: 12.5px; color: var(--faint); }
+.by-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.by-lead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 2px; }
+.by-lead b { font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.by-lead small { font-size: 13px; color: var(--sub); margin-right: 22px; }
+.by-lead b.bad, .pf-tr.buy .bad { color: var(--red); }
+.by-bad { color: var(--red); }
+.pf-tr.buy { grid-template-columns: minmax(0, 1.6fr) 120px 130px 150px 150px; font-variant-numeric: tabular-nums; }
+.pf-tr.buy > span:nth-child(2), .pf-tr.buy > span:nth-child(3), .pf-tr.buy > span:nth-child(4) { align-items: flex-end; text-align: right; }
+.pf-tr.buy .nm { flex-direction: row; align-items: baseline; gap: 8px; }
+.pf-tr.buy .nm small { margin-left: 8px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tr.buy small { font-size: 11.5px; color: var(--faint); }
+.by-spark { display: flex !important; flex-direction: row !important; align-items: flex-end !important; gap: 2px; height: 26px; }
+.by-spark i { flex: 1; min-width: 3px; border-radius: 2px 2px 1px 1px; background: var(--accent); opacity: .85; }
+.by-spark i.z { background: var(--line); opacity: 1; }
+.pf-tr.buyo { grid-template-columns: 70px minmax(0, 1fr) 60px 120px 80px 90px; font-variant-numeric: tabular-nums; }
+.pf-tr.buyo > span:nth-child(3), .pf-tr.buyo > span:nth-child(4) { align-items: flex-end; text-align: right; }
+.by-k { font-weight: 700; }
+.by-k.refund { color: var(--red); }
+.by-k.wait { color: var(--faint); font-weight: 500; }
+.by-id { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--faint); }
+.by-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.by-pick label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.by-pick select, .by-pick input { max-width: 260px; }
+@media (max-width: 640px) {
+  .pf-tr.buy { grid-template-columns: minmax(0, 1fr) 70px 100px; }
+  .pf-tr.buy > span:nth-child(4), .pf-tr.buy > span:nth-child(5) { display: none !important; }
+  .pf-tr.buyo { grid-template-columns: 50px minmax(0, 1fr) 90px 60px; }
+  .pf-tr.buyo > span:nth-child(3), .pf-tr.buyo > span:nth-child(6) { display: none !important; }
+}
+.pf-tr.buy .nm b { flex: none; }

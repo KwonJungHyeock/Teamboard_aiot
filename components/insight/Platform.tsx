@@ -1,7 +1,7 @@
 "use client";
 
 // 전체 데이터 (인사이트 › 전체 데이터, /v3/platform, 0054) — 에듀이노 플랫폼(AWS)에서 받은 원본을 표로 찾아보는 화면.
-//   2026-12-17 개편: 표 일곱 — 회원 · 이용권 · 클래스 · 날짜별 · 방문 · 비용 · 용어. 숫자 요약은 「핵심 지표」가 맡는다.
+//   2026-12-17 개편: 표 일곱 — 회원 · 이용권 · 클래스 · 날짜별 · 방문 · 비용 · 용어. 12-22 「구매」(카페24 K-1 · K-2 · K-3) 추가. 숫자 요약은 「핵심 지표」가 맡는다.
 //   주소로 거른 채 열린다 — ?tab=people&f=active7 · ?tab=passes&f=soon · ?tab=people&u=<회원 번호>(서랍) …
 //   「핵심 지표」의 명단이 여기로 이어진다(같은 조건 = 같은 숫자). 키트별 이용은 「클래스」 탭 아래.
 //   데이터: 플랫폼 쪽 수집기가 하루 한 번 보낸 묶음. 여기서는 읽기만 한다(원본은 플랫폼 RDS)
@@ -10,6 +10,7 @@
 import { shortKit } from "@/lib/insight/map";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   LOGIN_METHODS, PASS_STATE_LABEL, TIER_LABEL, classScore, classTier, inLast7, internalReason, isInternal, isPaid, levelLabel, passLive, passState, pfLabel,
   sourceLabel, typeLabel, userScore, userTier,
@@ -18,6 +19,7 @@ import {
 import { api, Drawer, Modal, Seg } from "@/components/common/ui";
 import { pfGet } from "./pf-cache";
 import { HowTo } from "./how-to";
+const Buy = dynamic(() => import("./pf-buy"), { ssr: false });
 import { Glossary, GlossaryList } from "./platform-help";
 import { compute, type CostData, type Settings } from "@/lib/insight/calc";
 import type { SupportStats } from "@/lib/insight/contact";
@@ -38,8 +40,8 @@ interface View {
 }
 const NONE: PfInternal = { domains: [], ids: [] };
 const HIDE_KEY = "pf:hideInternal";
-type Tab = "people" | "passes" | "classes" | "days" | "web" | "cost" | "terms";
-const TABS: Tab[] = ["people", "passes", "classes", "days", "web", "cost", "terms"];
+type Tab = "people" | "passes" | "classes" | "days" | "web" | "cost" | "buy" | "terms";
+const TABS: Tab[] = ["people", "passes", "classes", "days", "web", "cost", "buy", "terms"];
 // 표마다 흐름 줄기에서 진하게 보일 단계 · 단계를 누르면 그 표로
 
 const DAY = 86_400_000;
@@ -135,7 +137,7 @@ export default function Platform() {
       <Seg<Tab> value={tab} onChange={setTab} options={[
         { v: "people", label: "회원", n: v.users.filter((u) => !u.deletedAt && !isInternal(u, v.cfg)).length },
         { v: "passes", label: "이용권" }, { v: "classes", label: "클래스" }, { v: "days", label: "날짜별" },
-        { v: "web", label: "방문" }, { v: "cost", label: "비용" }, { v: "terms", label: "용어" },
+        { v: "web", label: "방문" }, { v: "cost", label: "비용" }, { v: "buy", label: "구매" }, { v: "terms", label: "용어" },
       ]} />
       {v.baseFrom && v.cfg === v.internal && (
         <p className="pf-base" role="note">내부 계정 기준을 {mdhm(v.baseFrom)}에 바꿨습니다, 지난 수집과의 비교는 다음 수집부터.</p>
@@ -146,6 +148,7 @@ export default function Platform() {
       {tab === "days" && <Days v={v} />}
       {tab === "web" && <Web admin={v.me.admin} />}
       {tab === "cost" && <Cost v={v} now={now} />}
+      {tab === "buy" && <Buy passes={v.passes} admin={v.me.admin} />}
       {tab === "terms" && <div className="pf-terms pf-key"><GlossaryList />{v.me.admin && <AccessLog />}</div>}
 
       {open !== null && <Person v={v} id={open} now={now} onClose={() => setOpen(null)} onChanged={() => void load()} />}
