@@ -60,13 +60,13 @@ type Mv = "up" | "down" | "flat" | "has";
 type Sig = { name: string; mv: Mv; warn?: boolean };
 const MIX: { a: Sig; b: Sig; say: string; act: string; go: HowTab; href: string }[] = [
   { a: { name: "가입 → 이용권", mv: "down" }, b: { name: "받고 시작 안 함", mv: "up", warn: true },
-    say: "받고도 「사용」을 안 누름", act: "무료권 시작 안 함 연락", go: "consult", href: "/v3/consult" },
+    say: "받고도 「사용」을 안 누름", act: "무료권 시작 안 함 연락", go: "consult", href: "/v3/consult#act-unstarted" },
   { a: { name: "최근 7일 접속", mv: "flat" }, b: { name: "수업 연 선생님", mv: "down", warn: true },
     say: "들르기만 하고 수업은 안 엶", act: "회원 표 7일 접속", go: "platform", href: "/v3/platform" },
   { a: { name: "예산 시즌 학교", mv: "has" }, b: { name: "30일 수업", mv: "has" },
-    say: "쓰는 학교, 내년 예산 기회", act: "사용 요약 붙여 견적 안내", go: "consult", href: "/v3/consult" },
+    say: "쓰는 학교, 내년 예산 기회", act: "사용 요약 붙여 견적 안내", go: "consult", href: "/v3/consult#act-budget" },
   { a: { name: "14일 안 연장 금액", mv: "up" }, b: { name: "그중 한 달째 미접속", mv: "has", warn: true },
-    say: "연장보다 이탈이 먼저", act: "만료 임박 행의 마지막 접속", go: "consult", href: "/v3/consult" },
+    say: "연장보다 이탈이 먼저", act: "만료 임박 「그중 미접속」", go: "consult", href: "/v3/consult#act-expiring" },
   { a: { name: "수업 1회당 비용", mv: "up", warn: true }, b: { name: "주간 수업", mv: "flat" },
     say: "비용 자체가 늘었음", act: "비용 구조", go: "flow", href: "/v3/flow?s=money" },
 ];

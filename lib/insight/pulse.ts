@@ -13,16 +13,18 @@ export interface ContactStats {
   /** 회원마다 마지막 「예산 시즌」 연락 — 다른 종류 연락에 덮이지 않게 따로, 시즌(92일)보다 길게 120일 */
   budget?: { pid: number; result: string; at: string }[];
 }
-export type ActKind = "expiring" | "budget" | "unstarted" | "idle_paid" | "new";
+export type ActKind = "expiring" | "budget" | "convert" | "unstarted" | "idle_paid" | "new";
 export const ACT_LABEL: Record<ActKind, { title: string; why: string; say: string }> = {
   expiring: { title: "만료 임박", why: "이용권이 2주 안에 끝나요", say: "연장 · 다음 이용권 안내" },
   budget: { title: "예산 시즌", why: "새 학년(3월) 전에 이용권이 끝나요, 학교가 내년 예산을 정하는 때(11월~1월)", say: "다음 학년도 예산 반영 · 학교 견적 안내" },
+  convert: { title: "유료 전환 후보", why: "무료권으로 수업을 해 봤고 유료 이용권이 없어요", say: "유료 이용권 · 학교 견적 안내" },
   unstarted: { title: "무료권 시작 안 함", why: "무료권을 받고 아직 「사용」을 안 눌렀어요", say: "시작 방법 · 첫 수업 도움" },
   idle_paid: { title: "유료인데 한 달째 미접속", why: "돈을 냈는데 안 쓰고 있어요 (이탈 위험)", say: "안부 · 사용 도움" },
   new: { title: "새로 가입", why: "최근 3일 안에 가입했어요", say: "환영 · 무료권 안내" },
 };
 const SCHOOL_TYPES = new Set(["teacher", "instructor", "public_org"]);
-export interface Act { pid: number; kind: ActKind; name: string; sub: string; email: string; due: string; last?: ContactStats["last"][number] }
+/** idle: 30일 넘게 로그인 없음(만료 임박에서 「그중 미접속」으로 따로 센다) */
+export interface Act { pid: number; kind: ActKind; name: string; sub: string; email: string; due: string; idle?: boolean; last?: ContactStats["last"][number] }
 
 export interface Goal { key: string; label: string; unit: string; done: number; goal: number; pace: number; todayNeed: number; today: number; ahead: boolean; money?: boolean }
 
@@ -75,7 +77,12 @@ export function computePulse(x: CalcInput, C: Calc, cs: ContactStats | null) {
   const sub = (u: PfUser) => [typeLabel(u.accountType), u.school].filter(Boolean).join(" · ");
   const dd = (iso: string | null) => { if (!iso) return ""; const n = Math.ceil((Date.parse(iso) - now) / DAY); return n <= 0 ? "오늘" : `D-${n}`; };
   const acts: Act[] = [];
-  for (const q of passes.filter((q) => q.s === "soon")) { const u = byId.get(q.p.userId)!; if (fresh(u.id, "expiring")) acts.push({ pid: u.id, kind: "expiring", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: `만료 ${dd(q.p.expiresAt)}`, last: last.get(u.id) }); }
+  const away = (u: PfUser) => !u.lastLoginAt || now - Date.parse(u.lastLoginAt) > 30 * DAY;
+  // 만료 임박: 한 달째 안 들어온 회원을 먼저(연장보다 이탈이 먼저 온다)
+  for (const q of passes.filter((q) => q.s === "soon").sort((a, b) => Number(away(byId.get(b.p.userId)!)) - Number(away(byId.get(a.p.userId)!)))) {
+    const u = byId.get(q.p.userId)!, idle = away(u);
+    if (fresh(u.id, "expiring")) acts.push({ pid: u.id, kind: "expiring", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: `만료 ${dd(q.p.expiresAt)}${idle ? " · 30일+ 미접속" : ""}`, idle, last: last.get(u.id) });
+  }
   // 예산 시즌(11~1월) — 3월 1일 전에 끝나는 이용권을 가진 교사 · 강사 · 기관 회원. 만료 임박(2주)은 위에서 먼저 잡는다.
   //   시즌 결과는 cs.budget(예산 연락만, 120일)으로 본다 — 다른 종류 연락이 마지막이어도 덮이지 않게
   const month = Number(today.slice(5, 7));
@@ -105,9 +112,13 @@ export function computePulse(x: CalcInput, C: Calc, cs: ContactStats | null) {
       acts.push({ pid, kind: "budget", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: `만료 ${seoulDate(at).slice(5).replace("-", ".")}${u.s30 ? ` · 30일 수업 ${u.s30}` : ""}`, last: last.get(pid) });
     }
   }
+  // 유료 전환 후보: 무료권으로 수업을 1회 이상 열었고 이용 중인 유료권이 없는 회원 (현황 「유료 전환 후보」와 같은 기준)
+  const paidLive = new Set(passes.filter((q) => passLive(q.s) && isPaid(q.p)).map((q) => q.p.userId));
+  const freeLive = new Set(passes.filter((q) => passLive(q.s) && !isPaid(q.p)).map((q) => q.p.userId));
+  for (const u of people.filter((u) => freeLive.has(u.id) && !paidLive.has(u.id) && u.sAll > 0).sort((a, b) => b.sAll - a.sAll))
+    if (fresh(u.id, "convert") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "convert", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: `수업 ${u.sAll}회`, last: last.get(u.id) });
   for (const q of passes.filter((q) => q.s === "before" && q.p.activateBy && Date.parse(q.p.activateBy) - now <= 7 * DAY)) { const u = byId.get(q.p.userId)!; if (fresh(u.id, "unstarted") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "unstarted", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: `시작 기한 ${dd(q.p.activateBy)}`, last: last.get(u.id) }); }
-  const paidUsers = new Set(passes.filter((q) => passLive(q.s) && isPaid(q.p)).map((q) => q.p.userId));
-  for (const u of people.filter((u) => paidUsers.has(u.id) && (!u.lastLoginAt || now - Date.parse(u.lastLoginAt) > 30 * DAY))) if (fresh(u.id, "idle_paid") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "idle_paid", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: "30일+ 미접속", last: last.get(u.id) });
+  for (const u of people.filter((u) => paidLive.has(u.id) && away(u))) if (fresh(u.id, "idle_paid") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "idle_paid", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: "30일+ 미접속", last: last.get(u.id) });
   for (const u of people.filter((u) => now - Date.parse(u.createdAt) <= 3 * DAY)) if (fresh(u.id, "new") && !acts.some((a) => a.pid === u.id)) acts.push({ pid: u.id, kind: "new", name: pfLabel(u), sub: sub(u), email: maskEmail(u.email), due: "가입 " + seoulDate(u.createdAt).slice(5).replace("-", "."), last: last.get(u.id) });
 
   // 같은 회원이 같은 이유로 두 번 나오지 않게(만료 임박 이용권이 둘인 경우 등)

@@ -13,6 +13,7 @@
 
 .pu-acts h3 { margin: 14px 0 6px; font-size: 14px; font-weight: 800; }
 .pu-acts h3 small { margin-left: 6px; font-weight: 600; color: var(--faint); font-size: 12px; }
+.pu-acts h3 small .pu-idle { font-weight: 700; color: var(--red); }
 .pu-act { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(110px, .8fr) minmax(160px, 1.1fr) minmax(0, 2fr); gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px; font-size: 13px; }
 .pu-act + .pu-act { box-shadow: inset 0 1px 0 var(--line); }
 .pu-act.done { opacity: .55; }

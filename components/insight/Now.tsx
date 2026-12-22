@@ -121,9 +121,9 @@ export default function Now() {
         </section>}
         <section className="nw-col nw-money">
           <h2>매출로 이어지는 것</h2>
-          <Link href="/v3/consult" className="nw-go" title={M.convert_cand.how}><b>{n(v.convert)}</b><span>유료 전환 후보</span></Link>
-          <Link href="/v3/consult" className="nw-go" title={M.soon.how}><b>{n(v.soon)}</b><span>14일 안 만료{v.soonWon > 0 ? ` · 연장 ${won(v.soonWon)}원` : ""}</span></Link>
-          <Link href="/v3/consult" className="nw-go" title={M.paid_idle.how}><b>{n(v.idle)}</b><span>유료인데 한 달째 미접속</span></Link>
+          <Link href="/v3/consult#act-convert" className="nw-go" title={M.convert_cand.how}><b>{n(v.convert)}</b><span>유료 전환 후보</span></Link>
+          <Link href="/v3/consult#act-expiring" className="nw-go" title={M.soon.how}><b>{n(v.soon)}</b><span>14일 안 만료{v.soonWon > 0 ? ` · 연장 ${won(v.soonWon)}원` : ""}</span></Link>
+          <Link href="/v3/consult#act-idle_paid" className="nw-go" title={M.paid_idle.how}><b>{n(v.idle)}</b><span>유료인데 한 달째 미접속</span></Link>
         </section>
       </div>}
     </div>

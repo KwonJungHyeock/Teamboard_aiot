@@ -132,7 +132,7 @@ export function Outreach() {
           {P.acts.length === 0 ? <p className="lw-say">지금은 연락할 회원이 없어요</p> : (
             (Object.keys(ACT_LABEL) as ActKind[]).filter((k) => P.acts.some((a) => a.kind === k)).map((k) => (
               <div key={k} id={`act-${k}`} className="pu-group">
-                <h3 title={`${ACT_LABEL[k].why} · ${ACT_LABEL[k].say}`}>{ACT_LABEL[k].title} <small>{P.acts.filter((a) => a.kind === k).length}명</small></h3>
+                <h3 title={`${ACT_LABEL[k].why} · ${ACT_LABEL[k].say}`}>{ACT_LABEL[k].title} <small>{P.acts.filter((a) => a.kind === k).length}명{k === "expiring" && P.acts.some((a) => a.kind === k && a.idle) && <b className="pu-idle"> · 그중 30일+ 미접속 {P.acts.filter((a) => a.kind === k && a.idle).length}명</b>}</small></h3>
                 {P.acts.filter((a) => a.kind === k).map((a) => <ActRow key={`${a.kind}${a.pid}`} a={a} canAct={canAct} before={P.todayContacts} onDone={onLogged} onErr={show}
                          lessons={raw.users.find((u) => u.id === a.pid)?.sAll ?? 0} onSheet={() => setSheet(a.pid)} />)}
               </div>

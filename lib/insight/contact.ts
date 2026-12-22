@@ -6,7 +6,7 @@ import type { SessionUser } from "../core/types";
 import { PfError } from "./platform";
 import { logAccess } from "../core/access-log";
 
-export const CONTACT_KINDS = ["expiring", "budget", "unstarted", "idle_paid", "new", "other"] as const; // budget: 0070
+export const CONTACT_KINDS = ["expiring", "budget", "convert", "unstarted", "idle_paid", "new", "other"] as const; // budget: 0070 · convert: 0074
 export const CONTACT_RESULTS = ["done", "noanswer", "interested", "bought", "declined"] as const;
 
 function mustAct(s: SessionUser) {
