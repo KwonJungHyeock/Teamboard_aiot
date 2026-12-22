@@ -10,7 +10,6 @@ import type { PfPass } from "@/lib/insight/words";
 
 type Range = "30" | "90" | "365";
 const DAY = 86_400_000;
-const KIND: Record<BuyKind, string> = { sold: "판매", refund: "환불", wait: "결제 전" };
 const n = (v: number) => v.toLocaleString("ko-KR");
 const won = (v: number) => `${n(Math.round(v))}원`;
 const kst = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
@@ -23,6 +22,14 @@ const NOTE: Record<C24Code, string> = {
   token: "카페24가 토큰을 주지 않았습니다. 다시 연결해 주세요.", admin: "카페24 연결은 관리자가 합니다.",
   env: "카페24 환경변수가 아직 없습니다.", fail: "연결하지 못했습니다. 다시 눌러 주세요.",
 };
+
+/** 카페24 상품 사진(작게) — 없거나 못 불러오면 빈 자리만 */
+function Thumb({ src, size }: { src?: string; size: "m" | "s" }) {
+  const [bad, setBad] = useState(false);
+  return src && !bad
+    ? <img className={`by-ph ${size}`} src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(true)} />
+    : <i className={`by-ph ${size}`} aria-hidden="true" />;
+}
 
 export default function Buy({ passes, admin }: { passes: PfPass[]; admin: boolean }) {
   const [d, setD] = useState<{ status: Cafe24Status; view: BuyView | null } | null>(null);
@@ -84,6 +91,7 @@ export default function Buy({ passes, admin }: { passes: PfPass[]; admin: boolea
       </div>
       {note && <p className="pf-note" role="status">{note}</p>}
       {s.lastError && <p className="pf-note by-bad" role="status">{s.lastError}</p>}
+      {s.photos === false && admin && <p className="pf-note" title="카페24 개발자센터 앱 권한에 「상품 읽기」를 넣은 뒤 「다시 연결」">상품 사진은 상품 읽기 권한을 받으면 보입니다.</p>}
       {(pick || (!mapped && admin)) && <Pick view={view} onDone={() => { setPick(false); void load(); }} />}
       {!mapped ? <p className="pf-note">{admin ? "K-1 · K-2 · K-3 에 맞는 카페24 상품을 고르면 보입니다." : "관리자가 K-1 · K-2 · K-3 상품을 고르면 보입니다."}</p>
         : <Sales key={range} view={view} range={Number(range)} passes={passes} />}
@@ -92,32 +100,58 @@ export default function Buy({ passes, admin }: { passes: PfPass[]; admin: boolea
   );
 }
 
+/** 카페24 주문 상태 → 화면 단계(왼쪽부터 흐름 순서) */
+type Stage = "wait" | "prep" | "ship" | "done" | "fixed" | "swap" | "ask" | "refund";
+const STAGES: { k: Stage; label: string }[] = [
+  { k: "wait", label: "결제 전" }, { k: "prep", label: "배송 준비" }, { k: "ship", label: "배송 중" }, { k: "done", label: "배송 완료" },
+  { k: "fixed", label: "구매 확정" }, { k: "swap", label: "교환" }, { k: "ask", label: "취소 · 반품 요청" }, { k: "refund", label: "환불" },
+];
+const STAGE_LABEL = Object.fromEntries(STAGES.map((x) => [x.k, x.label])) as Record<Stage, string>;
+function stageOf(status: string, kind: BuyKind): Stage {
+  if (kind === "wait") return "wait";
+  if (kind === "refund") return "refund";
+  if (/^(C00|R00|R12)$/.test(status)) return "ask";
+  if (/^E|^N01$/.test(status)) return "swap";
+  if (status === "N30") return "ship";
+  if (status === "N40") return "done";
+  if (status === "N50") return "fixed";
+  return "prep";
+}
+
 function Sales({ view, range, passes }: { view: BuyView; range: number; passes: PfPass[] }) {
   const [now] = useState(() => Date.now());
+  const [showCo, setShowCo] = useState(false);
   const from = now - range * DAY;
   const S = useMemo(() => {
-    const rows = view.rows.filter((r) => Date.parse(r.at) >= from);
+    const rows = view.rows.filter((r) => Date.parse(r.at) >= from).map((r) => ({ ...r, stage: stageOf(r.status, r.kind) }));
     const label = new Map(view.products.filter((p) => p.productNo !== null).map((p) => [p.productNo!, p.label]));
-    // 달별 판매 수량(최근 12달) — 기간과 상관없이 흐름을 본다
-    const months = Array.from({ length: 12 }, (_, i) => { const t = new Date(now + 9 * 3_600_000); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() - 11 + i); return t.toISOString().slice(0, 7); });
     const per = view.products.map((p) => {
       const mine = rows.filter((r) => r.productNo === p.productNo);
       const sold = mine.filter((r) => r.kind === "sold"), ref = mine.filter((r) => r.kind === "refund");
-      const byM = new Map<string, number>();
-      for (const r of view.rows) if (r.productNo === p.productNo && r.kind === "sold") { const m = kst(r.at).slice(0, 7); byM.set(m, (byM.get(m) ?? 0) + r.qty); }
+      const st = Object.fromEntries(STAGES.map((x) => [x.k, 0])) as Record<Stage, number>;
+      for (const r of mine) st[r.stage] += r.qty;
       return {
         label: p.label, no: p.productNo, name: mine[0]?.productName ?? view.known.find((k) => k.productNo === p.productNo)?.name ?? "",
         qty: sold.reduce((a, r) => a + r.qty, 0), amount: sold.reduce((a, r) => a + r.amount, 0),
-        refN: ref.reduce((a, r) => a + r.qty, 0), refAmt: ref.reduce((a, r) => a + r.amount, 0),
-        wait: mine.filter((r) => r.kind === "wait").length, months: months.map((m) => ({ m, v: byM.get(m) ?? 0 })),
+        refN: ref.reduce((a, r) => a + r.qty, 0), refAmt: ref.reduce((a, r) => a + r.amount, 0), st,
       };
     });
     const tot = { qty: per.reduce((a, p) => a + p.qty, 0), amount: per.reduce((a, p) => a + p.amount, 0), refN: per.reduce((a, p) => a + p.refN, 0), refAmt: per.reduce((a, p) => a + p.refAmt, 0) };
     const reg = passes.filter((p) => p.source === "purchase" && p.grantedAt && Date.parse(p.grantedAt) >= from).length;
-    return { rows, label, per, tot, reg };
-  }, [view, from, now, passes]);
+    // 같이 산 상품 — 이 기간 K 판매 주문에 함께 담긴 다른 상품
+    const kOrders = new Set(rows.filter((r) => r.kind === "sold").map((r) => r.order));
+    const coMap = new Map<number, { no: number; name: string; orders: Set<string>; qty: number; amount: number }>();
+    for (const c of view.co) {
+      if (!kOrders.has(c.order)) continue;
+      const g = coMap.get(c.productNo) ?? { no: c.productNo, name: c.productName, orders: new Set<string>(), qty: 0, amount: 0 };
+      g.orders.add(c.order); g.qty += c.qty; g.amount += c.amount; coMap.set(c.productNo, g);
+    }
+    const co = Array.from(coMap.values()).sort((a, b) => b.orders.size - a.orders.size || b.qty - a.qty);
+    const withCo = new Set(view.co.filter((c) => kOrders.has(c.order)).map((c) => c.order)).size;
+    return { rows, label, per, tot, reg, co, kOrders: kOrders.size, withCo };
+  }, [view, from, passes]);
   const [limit, setLimit] = useState(30);
-  const max = Math.max(1, ...S.per.flatMap((p) => p.months.map((m) => m.v)));
+  const [coLimit, setCoLimit] = useState(20);
   return (
     <>
       <p className="by-lead">
@@ -126,30 +160,70 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
         <b className={S.tot.refN ? "bad" : ""}>{n(S.tot.refN)}</b><small>개 환불{S.tot.refAmt ? ` · ${won(S.tot.refAmt)}` : ""}</small>
       </p>
       <div className="pf-table">
-        <div className="pf-tr hd buy"><span>상품</span><span>판매</span><span>매출</span><span>환불</span><span>최근 12달</span></div>
-        {S.per.map((p) => (
-          <div key={p.label} className="pf-tr buy">
-            <span className="nm" title={p.no ? `카페24 상품번호 ${p.no}` : "상품을 고르지 않음"}><b>{p.label}</b><small>{p.no ? p.name || `상품 ${p.no}` : "고르기 전"}</small></span>
-            <span>{n(p.qty)}개{p.wait ? <small title="주문은 했지만 아직 결제 전(무통장 입금 대기 등)">결제 전 {p.wait}건</small> : null}</span>
-            <span>{won(p.amount)}</span>
-            <span className={p.refN ? "bad" : ""}>{p.refN ? `${n(p.refN)}개 · ${won(p.refAmt)}` : "없음"}</span>
-            <span className="by-spark" role="img" aria-label={p.months.map((m) => `${m.m} ${m.v}개`).join(", ")}>
-              {p.months.map((m) => <i key={m.m} title={`${m.m.replace("-", ".")} · ${m.v}개`} style={{ height: `${Math.max(6, (m.v / max) * 100)}%` }} className={m.v ? "" : "z"} />)}
-            </span>
-          </div>
-        ))}
+        <div className="pf-tr hd buy"><span>상품</span><span>판매</span><span>매출</span><span>환불</span><span>주문 단계</span></div>
+        {S.per.map((p) => {
+          const all = STAGES.reduce((a, x) => a + p.st[x.k], 0);
+          // 글은 아직 안 끝난 단계 중 많은 셋만 — 나머지는 막대 · 툴팁으로
+          const open = STAGES.filter((x) => p.st[x.k] && x.k !== "done" && x.k !== "fixed").sort((x, y) => p.st[y.k] - p.st[x.k]).slice(0, 3);
+          return (
+            <div key={p.label} className="pf-tr buy">
+              <span className="nm by-nm" title={p.no ? `카페24 상품번호 ${p.no}` : "상품을 고르지 않음"}>
+                <Thumb src={p.no ? view.img[p.no] : undefined} size="m" />
+                <span><b>{p.label}</b><small>{p.no ? p.name || `상품 ${p.no}` : "고르기 전"}</small></span>
+              </span>
+              <span>{n(p.qty)}개</span>
+              <span>{won(p.amount)}</span>
+              <span className={p.refN ? "bad" : ""}>{p.refN ? `${n(p.refN)}개 · ${won(p.refAmt)}` : "없음"}</span>
+              <span className="by-st">
+                <i className="by-stbar" role="img" aria-label={STAGES.filter((x) => p.st[x.k]).map((x) => `${x.label} ${p.st[x.k]}개`).join(", ") || "주문 없음"}>
+                  {all > 0 && STAGES.filter((x) => p.st[x.k]).map((x) => <b key={x.k} className={`s-${x.k}`} style={{ flexGrow: p.st[x.k] }} title={`${x.label} ${p.st[x.k]}개`} />)}
+                </i>
+                <small>{all === 0 ? "주문 없음" : open.length ? open.map((x) => `${x.label} ${p.st[x.k]}`).join(" · ") : "모두 배송 완료"}</small>
+              </span>
+            </div>
+          );
+        })}
       </div>
+      <p className="by-keys" aria-hidden="true">{STAGES.map((x) => <span key={x.k}><i className={`s-${x.k}`} />{x.label}</span>)}</p>
       <p className="pf-note" title="카페24에서 산 사람이 플랫폼에 등록한 구매 이용권 수(같은 기간 · 키트 구분 없음). 판매보다 많이 적으면 사고도 등록을 안 한 분이 있다는 뜻">
         같은 기간 플랫폼에 등록된 구매 이용권 {n(S.reg)}건 · 판매 {n(S.tot.qty)}개
       </p>
+
+      <div className="by-co-h">
+        <button type="button" className="ed-btn sm" aria-expanded={showCo} onClick={() => setShowCo((x) => !x)}>
+          {showCo ? "같이 산 상품 접기" : `같이 산 상품 보기 · ${n(S.co.length)}종`}
+        </button>
+        {showCo && S.kOrders > 0 && (
+          <span className="pf-note" title="추가구성상품도 같은 주문에 따로 담기므로 여기에 함께 나옵니다">
+            K 주문 {n(S.kOrders)}건 중 {n(S.withCo)}건({Math.round((S.withCo / S.kOrders) * 100)}%)에 다른 상품이 같이 담김
+          </span>
+        )}
+      </div>
+      {showCo && (
+        <>
+          <div className="pf-table">
+            <div className="pf-tr hd byc"><span>같이 산 상품</span><span>주문</span><span>수량</span><span>금액</span></div>
+            {S.co.length === 0 && <div className="ed-empty pf-none">이 기간 같이 산 상품이 없습니다</div>}
+            {S.co.slice(0, coLimit).map((c) => (
+              <div key={c.no} className="pf-tr byc">
+                <span className="nm by-nm" title={`카페24 상품번호 ${c.no}`}><Thumb src={view.img[c.no]} size="s" /><span>{c.name || `상품 ${c.no}`}</span></span>
+                <span>{n(c.orders.size)}건<small>{Math.round((c.orders.size / Math.max(1, S.kOrders)) * 100)}%</small></span>
+                <span>{n(c.qty)}</span><span>{won(c.amount)}</span>
+              </div>
+            ))}
+          </div>
+          {S.co.length > coLimit && <button type="button" className="ed-btn sm pf-more" onClick={() => setCoLimit((l) => l + 40)}>{n(S.co.length - coLimit)}종 더 보기</button>}
+        </>
+      )}
+
       <h2 className="pf-sec">주문 <small>{n(S.rows.length)}건</small></h2>
       <div className="pf-table">
-        <div className="pf-tr hd buyo"><span>날짜</span><span>상품</span><span>수량</span><span>금액</span><span>상태</span><span>주문</span></div>
+        <div className="pf-tr hd buyo"><span>날짜</span><span>상품</span><span>수량</span><span>금액</span><span>단계</span><span>주문</span></div>
         {S.rows.length === 0 && <div className="ed-empty pf-none">이 기간 주문이 없습니다</div>}
         {S.rows.slice(0, limit).map((r, i) => (
           <div key={`${r.order}${i}`} className="pf-tr buyo">
             <span className="dt">{md(r.at)}</span><span>{S.label.get(r.productNo) ?? r.productNo}</span><span>{n(r.qty)}</span><span>{won(r.amount)}</span>
-            <span className={`by-k ${r.kind}`} title={`카페24 상태 ${r.status}`}>{KIND[r.kind]}</span>
+            <span className={`by-k ${r.stage}`} title={`카페24 상태 ${r.status}`}>{STAGE_LABEL[r.stage]}</span>
             <span className="by-id" title="주문번호를 가린 값 · 같은 값이면 같은 주문">{r.order}</span>
           </div>
         ))}
@@ -161,19 +235,33 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
 
 function Pick({ view, onDone }: { view: BuyView; onDone: () => void }) {
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(view.products.map((p) => [p.label, p.productNo ? String(p.productNo) : ""])));
+  const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const save = async () => {
     try { await api("/api/ed/cafe24", { method: "PUT", body: v }); onDone(); }
     catch (e) { setErr(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
+  const t = q.trim().toLowerCase();
+  const list = view.known.filter((k) => !t || k.name.toLowerCase().includes(t) || String(k.productNo) === t).slice(0, 80);
+  const opt = (k: BuyView["known"][number]) => <option key={k.productNo} value={k.productNo}>{k.name || `상품 ${k.productNo}`} · {k.productNo} · {md(k.first)}부터 · {n(k.n)}건</option>;
   return (
     <div className="by-pick">
-      {view.products.map((p) => (
-        <label key={p.label}><b>{p.label}</b>
-          <input inputMode="numeric" list="by-known" placeholder="카페24 상품번호" value={v[p.label]} onChange={(e) => setV({ ...v, [p.label]: e.target.value.replace(/\D/g, "") })} />
-        </label>
-      ))}
-      <datalist id="by-known">{view.known.map((k) => <option key={k.productNo} value={k.productNo}>{k.name || `상품 ${k.productNo}`} · {n(k.n)}건</option>)}</datalist>
+      <label className="by-find"><b>찾기</b>
+        <input type="search" placeholder="상품 이름 · 번호" value={q} onChange={(e) => setQ(e.target.value)} title="최근에 처음 팔린 상품이 위에 있습니다" />
+        {t && <small>{n(list.length)}종</small>}
+      </label>
+      {view.products.map((p) => {
+        const cur = view.known.find((k) => String(k.productNo) === v[p.label]);
+        return (
+          <label key={p.label}><Thumb src={v[p.label] ? view.img[v[p.label]] : undefined} size="s" /><b>{p.label}</b>
+            <select value={v[p.label]} onChange={(e) => setV({ ...v, [p.label]: e.target.value })}>
+              <option value="">고르지 않음</option>
+              {cur && !list.includes(cur) && opt(cur)}
+              {list.map(opt)}
+            </select>
+          </label>
+        );
+      })}
       <button type="button" className="ed-btn sm pri" onClick={() => void save()}>저장</button>
       {err && <span className="by-bad">{err}</span>}
     </div>

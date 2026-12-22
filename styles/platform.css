@@ -542,19 +542,14 @@
 .by-lead small { font-size: 13px; color: var(--sub); margin-right: 22px; }
 .by-lead b.bad, .pf-tr.buy .bad { color: var(--red); }
 .by-bad { color: var(--red); }
-.pf-tr.buy { grid-template-columns: minmax(0, 1.6fr) 120px 130px 150px 150px; font-variant-numeric: tabular-nums; }
+.pf-tr.buy { grid-template-columns: minmax(0, 1.4fr) 90px 130px 150px minmax(200px, 1.2fr); font-variant-numeric: tabular-nums; }
 .pf-tr.buy > span:nth-child(2), .pf-tr.buy > span:nth-child(3), .pf-tr.buy > span:nth-child(4) { align-items: flex-end; text-align: right; }
 .pf-tr.buy .nm { flex-direction: row; align-items: baseline; gap: 8px; }
 .pf-tr.buy .nm small { margin-left: 8px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-tr.buy small { font-size: 11.5px; color: var(--faint); }
-.by-spark { display: flex !important; flex-direction: row !important; align-items: flex-end !important; gap: 2px; height: 26px; }
-.by-spark i { flex: 1; min-width: 3px; border-radius: 2px 2px 1px 1px; background: var(--accent); opacity: .85; }
-.by-spark i.z { background: var(--line); opacity: 1; }
 .pf-tr.buyo { grid-template-columns: 70px minmax(0, 1fr) 60px 120px 80px 90px; font-variant-numeric: tabular-nums; }
 .pf-tr.buyo > span:nth-child(3), .pf-tr.buyo > span:nth-child(4) { align-items: flex-end; text-align: right; }
 .by-k { font-weight: 700; }
-.by-k.refund { color: var(--red); }
-.by-k.wait { color: var(--faint); font-weight: 500; }
 .by-id { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--faint); }
 .by-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .by-pick label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -566,3 +561,39 @@
   .pf-tr.buyo > span:nth-child(3), .pf-tr.buyo > span:nth-child(6) { display: none !important; }
 }
 .pf-tr.buy .nm b { flex: none; }
+/* 주문 단계 — 흐름은 남색 진하기, 결제 전은 회색, 요청 · 교환은 노랑, 환불은 빨강 */
+.by-st { gap: 4px !important; }
+.by-stbar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); }
+.by-stbar b { min-width: 3px; }
+.s-wait { background: var(--faint); opacity: .45; }
+.s-prep { background: var(--accent); opacity: .35; }
+.s-ship { background: var(--accent); opacity: .65; }
+.s-done { background: var(--accent); opacity: .9; }
+.s-fixed { background: var(--accent); }
+.s-swap { background: var(--amber); opacity: .6; }
+.s-ask { background: var(--amber); }
+.s-refund { background: var(--red); }
+.by-keys { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: 11.5px; color: var(--faint); }
+.by-keys span { display: inline-flex; align-items: center; gap: 5px; }
+.by-keys i { width: 8px; height: 8px; border-radius: 2px; }
+.by-k.wait { color: var(--faint); font-weight: 500; }
+.by-k.ask, .by-k.swap { color: var(--amber); }
+.by-k.refund { color: var(--red); }
+.by-k.prep, .by-k.ship { color: var(--accent); }
+.by-k.done, .by-k.fixed { font-weight: 500; color: var(--sub); }
+.by-co-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 6px; }
+.pf-tr.byc { grid-template-columns: minmax(0, 1fr) 110px 70px 130px; font-variant-numeric: tabular-nums; }
+.pf-tr.byc > span:not(:first-child) { align-items: flex-end; text-align: right; }
+.pf-tr.byc .nm > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.by-pick select { max-width: 250px; }
+.by-find input { width: 160px; }
+@media (max-width: 640px) { .pf-tr.byc { grid-template-columns: minmax(0, 1fr) 70px 100px; } .pf-tr.byc > span:nth-child(3) { display: none !important; } }
+.by-find small { font-size: 12px; color: var(--faint); }
+.by-st small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 상품 사진 — 둥근 모서리만, 테두리 · 그림자 없음. 사진이 없으면 옅은 바탕 */
+.by-nm { display: flex !important; flex-direction: row !important; align-items: center; gap: 12px; min-width: 0; }
+.by-nm > span { display: flex; align-items: baseline; min-width: 0; }
+.by-ph { flex: none; display: block; object-fit: cover; background: var(--line); border-radius: 8px; }
+.by-ph.m { width: 44px; height: 44px; }
+.by-ph.s { width: 28px; height: 28px; border-radius: 6px; }
+.pf-tr.buy .by-nm, .pf-tr.byc .by-nm { align-items: center; }

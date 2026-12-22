@@ -18,8 +18,9 @@ import { isAdmin, type SessionUser } from "../core/types";
 import { viaClaude } from "../ai/claude-guard";
 import { PfError } from "./platform";
 
-const AUTH_KEY = "cafe24_auth", PRODUCTS_KEY = "cafe24_products", SALT_KEY = "cafe24_salt";
-const SCOPE = "mall.read_order";
+const AUTH_KEY = "cafe24_auth", PRODUCTS_KEY = "cafe24_products", SALT_KEY = "cafe24_salt", IMAGES_KEY = "cafe24_images";
+/** 주문 읽기는 꼭, 상품 읽기는 사진용(없으면 사진만 빠진다) */
+const SCOPE = "mall.read_order", SCOPE_PRODUCT = "mall.read_product";
 const DAY = 86_400_000;
 /** 매번 다시 훑는 기간 — 카페24 한 번 조회는 3개월까지 */
 const RESCAN_DAYS = 90;
@@ -82,6 +83,8 @@ interface Job { plan: Win[]; i: number; offset: number }
 interface AuthRow {
   mall: string; enc: string; accessExp: string; refreshExp: string; by: number; at: string;
   lastSync?: string | null; lastError?: string | null; broken?: boolean; job?: Job | null; runAt?: string | null; cut?: boolean;
+  /** 상품 사진을 받았는지 — false 면 상품 읽기 권한이 없다 */
+  photos?: boolean | null;
 }
 interface Tokens { access: string; refresh: string }
 const authRow = async () => (await queryOne<{ value: AuthRow }>(`SELECT value FROM config WHERE key = $1`, [AUTH_KEY]))?.value ?? null;
@@ -90,14 +93,14 @@ const patch = (v: Partial<AuthRow>) => query(`UPDATE config SET value = value ||
 
 export interface Cafe24Status {
   ready: boolean; connected: boolean; broken: boolean; refreshExp: string | null; lastSync: string | null; lastError: string | null;
-  syncing: boolean; cut: boolean; canConnect: boolean;
+  syncing: boolean; cut: boolean; canConnect: boolean; photos: boolean | null;
 }
 export async function cafe24Status(s: SessionUser): Promise<Cafe24Status> {
   const e = env(), a = await authRow();
   const broken = !!a?.broken, live = !!a && a.mall === e.mall && Date.parse(a.refreshExp) > Date.now() && !broken;
   return {
     ready: e.ready, connected: live, broken, refreshExp: a?.refreshExp ?? null, lastSync: a?.lastSync ?? null, lastError: a?.lastError ?? null,
-    syncing: !!a?.job, cut: !!a?.cut, canConnect: isAdmin(s) && !viaClaude(s),
+    syncing: !!a?.job, cut: !!a?.cut, canConnect: isAdmin(s) && !viaClaude(s), photos: a?.photos ?? null,
   };
 }
 
@@ -118,7 +121,7 @@ export function authorizeUrl(s: SessionUser, redirectUri: string): { url: string
   u.searchParams.set("client_id", e.id);
   u.searchParams.set("state", state);
   u.searchParams.set("redirect_uri", redirectUri);
-  u.searchParams.set("scope", SCOPE);
+  u.searchParams.set("scope", `${SCOPE},${SCOPE_PRODUCT}`);
   return { url: u.toString(), state };
 }
 
@@ -271,7 +274,8 @@ export async function syncCafe24(s: SessionUser): Promise<{ items: number; more:
       await patch({ job });
     }
     const done = job.i >= job.plan.length;
-    await patch(done ? { job: null, lastSync: new Date().toISOString(), lastError: null, cut } : { job, lastError: null });
+    const photos = done ? await syncImages(token) : undefined;
+    await patch(done ? { job: null, lastSync: new Date().toISOString(), lastError: null, cut, ...(photos === undefined ? {} : { photos }) } : { job, lastError: null });
     return { items: n, more: !done };
   } catch (err) {
     await patch({ lastError: err instanceof PfError ? err.message : "카페24 주문을 받는 중 오류" });
@@ -279,6 +283,42 @@ export async function syncCafe24(s: SessionUser): Promise<{ items: number; more:
   } finally {
     await patch({ runAt: null });
   }
+}
+
+// ── 상품 사진 — K 상품 · 같이 산 상품 · 새 상품의 작은 사진 주소만 config 에 둔다(쇼핑몰에 공개된 사진) ──
+const photoUrl = (v: unknown): string | null => {
+  const t = str(v).trim(), u = t.startsWith("//") ? `https:${t}` : t.replace(/^http:\/\//, "https://");
+  return /^https:\/\/[^\s"'<>]{4,480}$/.test(u) ? u : null;
+};
+/** 고른 상품번호의 사진 주소 — 한 번에 100개. 권한이 없으면 false, 카페24 쪽 오류면 undefined(이전 사진을 그대로 둔다) */
+async function syncImages(token: string): Promise<boolean | undefined> {
+  const k = (await productMap()).map((p) => p.productNo).filter((v): v is number => v !== null);
+  const co = k.length ? await query<{ product_no: number }>(
+    `SELECT product_no FROM cafe24_item WHERE order_key IN (SELECT order_key FROM cafe24_item WHERE product_no = ANY($1::int[]) AND ordered_at >= now() - interval '400 days')
+      AND NOT (product_no = ANY($1::int[])) GROUP BY product_no ORDER BY count(DISTINCT order_key) DESC LIMIT 100`, [k]) : [];
+  const fresh = await query<{ product_no: number }>(`SELECT product_no FROM cafe24_item GROUP BY product_no ORDER BY min(ordered_at) DESC LIMIT 100`);
+  const nos = Array.from(new Set([...k, ...co.map((r) => r.product_no), ...fresh.map((r) => r.product_no)])).slice(0, 300);
+  const got: Record<string, string> = {};
+  for (let i = 0; i < nos.length; i += 100) {
+    const u = new URL(`${host(need().mall)}/api/v2/admin/products`);
+    u.searchParams.set("product_no", nos.slice(i, i + 100).join(","));
+    u.searchParams.set("fields", "product_no,tiny_image,small_image,list_image");
+    u.searchParams.set("limit", "100");
+    let r: Response;
+    try { r = await fetch(u, { headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) }); }
+    catch { return undefined; }
+    if (r.status === 401 || r.status === 403) return false;
+    if (!r.ok) return undefined;
+    let list: unknown;
+    try { list = (await r.json() as { products?: unknown }).products; } catch { return undefined; }
+    if (!Array.isArray(list)) continue;
+    for (const p of list as Record<string, unknown>[]) {
+      const no = num(p.product_no), url = photoUrl(p.small_image) ?? photoUrl(p.tiny_image) ?? photoUrl(p.list_image);
+      if (no > 0 && url) got[String(no)] = url;
+    }
+  }
+  await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = config.value || EXCLUDED.value`, [IMAGES_KEY, JSON.stringify(got)]);
+  return true;
 }
 
 async function upsert(items: BuyItem[]) {
@@ -305,13 +345,23 @@ const kindOf = (status: string, paid: boolean): BuyKind | null =>
   /^C4[789]$/.test(status) ? null : !paid ? (REFUND.test(status) ? null : "wait") : REFUND.test(status) ? "refund" : "sold";
 
 interface BuyRow { order: string; productNo: number; productName: string; qty: number; amount: number; status: string; kind: BuyKind; at: string }
-export interface BuyView { products: { label: string; productNo: number | null }[]; known: { productNo: number; name: string; n: number }[]; rows: BuyRow[]; cut: boolean }
+/** K 상품과 같은 주문에 든 다른 상품(추가구성상품 포함) — 판매로 센 것만 */
+interface CoRow { order: string; productNo: number; productName: string; qty: number; amount: number; at: string }
+export interface BuyView {
+  products: { label: string; productNo: number | null }[];
+  /** 고르기 목록 — 처음 팔린 날이 최근인 상품부터(새 상품을 찾기 쉽게) */
+  known: { productNo: number; name: string; n: number; first: string }[];
+  rows: BuyRow[]; co: CoRow[]; cut: boolean;
+  /** 상품번호 → 작은 사진 주소(받은 것만) */
+  img: Record<string, string>;
+}
 
 export async function buyView(s: SessionUser): Promise<BuyView> {
   mustSee(s);
   const products = await productMap();
-  const known = await query<{ product_no: number; name: string; n: string }>(
-    `SELECT product_no, max(product_name) AS name, count(*) AS n FROM cafe24_item GROUP BY product_no ORDER BY count(*) DESC LIMIT 200`);
+  const known = await query<{ product_no: number; name: string; n: string; first: string }>(
+    `SELECT product_no, max(product_name) AS name, count(*) AS n, min(ordered_at) AS first FROM cafe24_item
+      GROUP BY product_no ORDER BY min(ordered_at) DESC LIMIT 1000`);
   const nos = products.map((p) => p.productNo).filter((v): v is number => v !== null);
   // 환불은 환불 · 취소한 날, 판매는 결제한 날(결제 전이면 주문한 날)에 센다
   const rows = nos.length ? await query<{ order_key: string; product_no: number; product_name: string; qty: number; amount: string; status: string; paid_at: string | null; at: string }>(
@@ -320,13 +370,20 @@ export async function buyView(s: SessionUser): Promise<BuyView> {
        FROM cafe24_item WHERE product_no = ANY($1::int[])
         AND greatest(ordered_at, coalesce(paid_at, ordered_at), coalesce(canceled_at, ordered_at), coalesce(refunded_at, ordered_at)) >= now() - interval '400 days'
       ORDER BY at DESC LIMIT ${VIEW_LIMIT}`, [nos]) : [];
+  const co = nos.length ? await query<{ order_key: string; product_no: number; product_name: string; qty: number; amount: string; status: string; paid_at: string | null }>(
+    `SELECT i.order_key, i.product_no, i.product_name, i.qty, i.amount, i.status, i.paid_at FROM cafe24_item i
+      WHERE i.order_key IN (SELECT order_key FROM cafe24_item WHERE product_no = ANY($1::int[]) AND ordered_at >= now() - interval '400 days')
+        AND NOT (i.product_no = ANY($1::int[])) LIMIT ${VIEW_LIMIT}`, [nos]) : [];
+  const img = (await queryOne<{ value: Record<string, string> }>(`SELECT value FROM config WHERE key = $1`, [IMAGES_KEY]))?.value ?? {};
   return {
-    products, cut: rows.length >= VIEW_LIMIT,
-    known: known.map((k) => ({ productNo: k.product_no, name: k.name, n: Number(k.n) })),
+    products, cut: rows.length >= VIEW_LIMIT || co.length >= VIEW_LIMIT, img,
+    known: known.map((k) => ({ productNo: k.product_no, name: k.name, n: Number(k.n), first: new Date(k.first).toISOString() })),
     rows: rows.flatMap((r) => {
       const kind = kindOf(r.status, !!r.paid_at);
       return kind ? [{ order: r.order_key.slice(0, 6), productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount), status: r.status, kind, at: new Date(r.at).toISOString() }] : [];
     }),
+    co: co.flatMap((r) => (kindOf(r.status, !!r.paid_at) === "sold"
+      ? [{ order: r.order_key.slice(0, 6), productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount), at: new Date(r.paid_at ?? Date.now()).toISOString() }] : [])),
   };
 }
 
