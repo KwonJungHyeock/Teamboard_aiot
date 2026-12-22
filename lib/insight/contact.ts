@@ -36,7 +36,7 @@ export async function contactInfo(s: SessionUser, pid: number) {
   mustAct(s);
   const u = await queryOne<{ email: string; name: string }>(`SELECT data->>'email' AS email, data->>'name' AS name FROM pf_user WHERE id = $1`, [pid]);
   if (!u) throw new PfError("플랫폼 회원을 찾지 못했습니다.", 404);
-  if (!u.email) throw new PfError(`업무관리에는 이메일을 남기지 않습니다. 플랫폼 관리 화면에서 #${pid} 로 찾으세요.`, 404);
+  if (!u.email) throw new PfError(`아직 이메일이 없습니다(다음 수집부터 들어옵니다). 플랫폼 관리 화면에서 #${pid} 로 찾으세요.`, 404);
   await query(`INSERT INTO pf_contact (pid, kind, result, actor_id) VALUES ($1, 'other', 'opened', $2)`, [pid, s.id]);
   await logAccess(s.id, "email", { ref: pid, n: 1, full: true, strict: true }); // 기록 못 하면 열지 않는다
   return { email: u.email, name: u.name };

@@ -247,11 +247,11 @@ export async function ingest(b: PfBundle, source: "collector" | "upload", by: nu
   // 탈퇴한 선생님의 클래스 이름 · 학교도 남기지 않는다(숫자 · 키트는 둔다)
   const goneIds = new Set(b.users.filter((u) => u.deletedAt).map((u) => u.id));
   const storedClasses = b.classes.map((c) => (goneIds.has(c.teacherId) ? { ...c, name: "", school: "" } : c));
-  // 남는 회원도 이름 · 이메일은 남기지 않는다(2026-12-17 국외 보관 줄이기 — 업무관리 DB 가 해외에 있다).
-  //   도메인 · 이메일 해시 · 그때의 이름 규칙 판정만 둔다 → 내부 계정 빼기 · 상담 연결은 그대로 돈다.
+  // 남는 회원은 이름 · 이메일을 둔다(2026-12-22 대표 결정 — 팀원이 누구인지 알아보도록. 12-17 의 「빼기」를 되돌림).
+  //   업무관리 DB 가 해외에 있으니 개인정보 처리방침의 국외 이전 항목에 적혀 있어야 한다. 탈퇴 회원은 그대로 지운다.
   const stored = b.users.map((u): PfUser => (u.deletedAt
     ? { ...u, name: "", email: "", school: "", gone: isInternal(u, internal) ? "internal" : "customer" }
-    : { ...u, name: "", email: "", dom: u.email.split("@")[1]?.trim().toLowerCase() || undefined, eh: emailHash(u.email) || undefined, np: personalRuleHit(u, internal) ?? undefined }));
+    : { ...u, dom: u.email.split("@")[1]?.trim().toLowerCase() || undefined, eh: emailHash(u.email) || undefined, np: personalRuleHit(u, internal) ?? undefined }));
   const id = await withTx(async (q) => {
     await q(`DELETE FROM pf_user`); await q(`DELETE FROM pf_pass`); await q(`DELETE FROM pf_class`); await q(`DELETE FROM pf_kit`);
     await q(`INSERT INTO pf_user (id, data) SELECT (e->>'id')::int, e FROM jsonb_array_elements($1::jsonb) e`, [JSON.stringify(stored)]);
@@ -343,7 +343,9 @@ export async function getView(s: SessionUser): Promise<PfView> {
     (emailIds[e] ??= []).push(u.id);
   }
   // 접속기록 — 회원 목록을 받은 사람 · 때 · 곳 · 건수 · 전체 이메일 여부. 실패는 서버 로그에 남기고 화면은 연다
-  await logAccess(s.id, "view", { n: us.length, full: admin });
+  // 이메일 전체는 팀원부터(뷰어는 가린 값) — 2026-12-22 대표 결정
+  const fullEmail = s.role !== "viewer";
+  await logAccess(s.id, "view", { n: us.length, full: fullEmail });
   // 고객상담과 잇기 — 연락처(이메일)가 같거나, 고객 이름/기관이 이름 · 학교와 같으면. 뷰어는 상담을 못 본다
   const consults: PfView["consults"] = {};
   const canConsult = s.role !== "viewer";
@@ -369,7 +371,7 @@ export async function getView(s: SessionUser): Promise<PfView> {
   };
   return {
     latest, prev: prevRow ? outImp(prevRow) : null, baseFrom, imports: imps.map(outImp),
-    users: admin ? us : us.map((u) => ({ ...u, email: maskEmail(u.email) })),
+    users: fullEmail ? us : us.map((u) => ({ ...u, email: maskEmail(u.email) })),
     passes: ps, classes: classes.map((r) => r.data), kits: kits.map((r) => r.data), daily: ds,
     dailyCustomer: customerDaily(ds, us, ps, internal, activity.length ? activity : null), activityOk: activity.length > 0,
     prevScore, consults, me: { admin, canConsult }, key: admin ? await keyStatus() : null, internal: shown, regions: await getRegions(),

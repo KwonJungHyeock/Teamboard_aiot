@@ -531,7 +531,7 @@ function Person({ v, id, now, onClose, onChanged }: { v: View; id: number; now: 
           <button type="button" className="ed-x" aria-label="닫기" onClick={onClose}>×</button>
         </div>
         <dl className="pf-dl">
-          {u.email ? <><dt>이메일</dt><dd>{u.email}</dd></> : <><dt>연락</dt><dd title="이름 · 이메일은 업무관리에 남기지 않습니다(국외 보관 줄이기). 플랫폼 관리 화면에서 회원 번호로 찾으세요.">플랫폼에서 #{u.id}</dd></>}
+          {u.email ? <><dt>이메일</dt><dd>{u.email}</dd></> : <><dt>연락</dt><dd title="다음 수집부터 이메일이 들어옵니다. 그 전에는 플랫폼 관리 화면에서 회원 번호로 찾으세요.">플랫폼에서 #{u.id}</dd></>}
           <dt>가입</dt><dd>{ymd(u.createdAt)} ({ago(u.createdAt, now)})</dd>
           <dt>마지막 접속</dt><dd>{u.lastLoginAt ? `${ymd(u.lastLoginAt)} (${ago(u.lastLoginAt, now)})` : "없음"} · 30일 {u.logins30}번</dd>
           <dt>로그인</dt><dd>{u.loginMethods.map((m) => LOGIN_METHODS[m] ?? m).join(" · ") || "없음"}</dd>
