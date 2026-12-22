@@ -547,15 +547,15 @@
 .pf-tr.buy .nm { flex-direction: row; align-items: baseline; gap: 8px; }
 .pf-tr.buy .nm small { margin-left: 8px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-tr.buy small { font-size: 11.5px; color: var(--faint); }
-.pf-tr.buyo { grid-template-columns: 70px minmax(0, 1fr) 60px 120px 80px 90px; font-variant-numeric: tabular-nums; }
-.pf-tr.buyo > span:nth-child(3), .pf-tr.buyo > span:nth-child(4) { align-items: flex-end; text-align: right; }
+.pf-tr.buyo { grid-template-columns: 64px minmax(0, 1.6fr) 60px 50px 110px 112px 140px; font-variant-numeric: tabular-nums; }
+.pf-tr.buyo > span:nth-child(4), .pf-tr.buyo > span:nth-child(5) { align-items: flex-end; text-align: right; }
 .by-k { font-weight: 700; }
 .by-id { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--faint); }
 @media (max-width: 640px) {
   .pf-tr.buy { grid-template-columns: minmax(0, 1fr) 70px 100px; }
   .pf-tr.buy > span:nth-child(4), .pf-tr.buy > span:nth-child(5) { display: none !important; }
-  .pf-tr.buyo { grid-template-columns: 50px minmax(0, 1fr) 90px 60px; }
-  .pf-tr.buyo > span:nth-child(3), .pf-tr.buyo > span:nth-child(6) { display: none !important; }
+  .pf-tr.buyo { grid-template-columns: 46px minmax(0, 1fr) 44px 90px; }
+  .pf-tr.buyo > span:nth-child(4), .pf-tr.buyo > span:nth-child(6), .pf-tr.buyo > span:nth-child(7) { display: none !important; }
 }
 .pf-tr.buy .nm b { flex: none; }
 /* 주문 단계 — 흐름은 남색 진하기, 결제 전은 회색, 요청 · 교환은 노랑, 환불은 빨강 */
@@ -598,3 +598,8 @@
 .by-pick-r { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .by-pick-r .nm { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .by-pick-r .nm small { color: var(--faint); font-size: 12px; }
+/* 구매자 — 이름 위, 아이디 · 이메일 아래 */
+.by-who b { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.by-who small { color: var(--faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.by-oh { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.by-oh input { width: min(260px, 50%); }

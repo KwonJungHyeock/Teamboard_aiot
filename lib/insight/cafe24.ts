@@ -201,12 +201,32 @@ async function accessToken(): Promise<string> {
 }
 
 // ── 주문 받기 ──
-/** 받은 품목에서 남기는 칸 — 이것 말고는 저장하지 않는다 */
+/** 받은 품목에서 남기는 칸 — 이것 말고는 저장하지 않는다(구매자는 아래 BuyOrder, K 주문만) */
 /** kOpt: 고른 옵션 글에 K-n 이 있으면 그 이름만(옵션 글 자체는 저장하지 않는다 — 직접 입력 옵션에 개인정보가 들어갈 수 있다) */
 interface BuyItem { item: string; order: string; productNo: number; productName: string; kOpt: KLabel | null; qty: number; amount: number; status: string; orderedAt: string; paidAt: string | null; canceledAt: string | null; refundedAt: string | null }
 type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+/** 구매자 — 팀원이 누가 샀는지 알아보도록 회원 아이디 · 이메일 · 주문자 이름 · 주문번호만 둔다(전화 · 주소는 받지 않는다). 2026-12-22 대표 결정 */
+interface BuyOrder { order: string; orderId: string; memberId: string; email: string; name: string }
+export function pickOrders(orders: unknown, mask: (v: string) => string): BuyOrder[] {
+  if (!Array.isArray(orders)) return [];
+  return (orders.slice(0, 1000) as Obj[]).flatMap((o) => {
+    const orderId = o && typeof o === "object" ? str(o.order_id) : "";
+    return orderId ? [{ order: mask(orderId), orderId: orderId.slice(0, 40), memberId: str(o.member_id).slice(0, 60), email: str(o.member_email).slice(0, 120), name: str(o.billing_name).slice(0, 60) }] : [];
+  });
+}
+async function upsertOrders(list: BuyOrder[]) {
+  if (!list.length) return;
+  const vals: unknown[] = [], rows: string[] = [];
+  list.forEach((o, i) => {
+    rows.push(`(${[1, 2, 3, 4, 5].map((j) => `$${i * 5 + j}`).join(", ")}, now())`);
+    vals.push(o.order, o.orderId, o.memberId, o.email, o.name);
+  });
+  await query(`INSERT INTO cafe24_order (order_key, order_id, member_id, email, name, synced_at) VALUES ${rows.join(", ")}
+     ON CONFLICT (order_key) DO UPDATE SET order_id = EXCLUDED.order_id, member_id = EXCLUDED.member_id, email = EXCLUDED.email, name = EXCLUDED.name, synced_at = now()`, vals);
+}
 
 export function pickItems(orders: unknown, mask: (v: string) => string): BuyItem[] {
   if (!Array.isArray(orders)) return [];
@@ -270,11 +290,16 @@ export async function syncCafe24(s: SessionUser): Promise<{ items: number; more:
   let n = 0, cut = false;
   try {
     const token = await accessToken(), mask = masker(await salt());
+    const pickNos = new Set(Object.values(await productPicks()).flat());
     while (job.i < job.plan.length && Date.now() - start < BUDGET_MS) {
       const orders = await page(token, job.plan[job.i], job.offset);
       const items = new Map(pickItems(orders, mask).map((it) => [it.item, it]));
       const list = Array.from(items.values());
       for (let k = 0; k < list.length; k += 200) await upsert(list.slice(k, k + 200));
+      // 구매자는 K 가 든 주문만 남긴다(다른 상품만 산 손님 정보는 두지 않는다)
+      const kOrders = new Set(list.filter((it) => kOf(it.productName) || it.kOpt || pickNos.has(it.productNo)).map((it) => it.order));
+      const buyers = Array.from(new Map(pickOrders(orders, mask).filter((o) => kOrders.has(o.order)).map((o) => [o.order, o])).values());
+      for (let k = 0; k < buyers.length; k += 200) await upsertOrders(buyers.slice(k, k + 200));
       n += list.length;
       if (orders.length < PAGE || job.offset + PAGE > MAX_OFFSET) { cut ||= orders.length >= PAGE; job.i++; job.offset = 0; }
       else job.offset += PAGE;
@@ -352,7 +377,9 @@ const REFUND = /^(C10|C3[456]|C4[0-3]|R10|R13|R20|R3[0-6]|R4[0-3])$/;
 const kindOf = (status: string, paid: boolean): BuyKind | null =>
   /^C4[789]$/.test(status) ? null : !paid ? (REFUND.test(status) ? null : "wait") : REFUND.test(status) ? "refund" : "sold";
 
-interface BuyRow { order: string; label: KLabel; productNo: number; productName: string; qty: number; amount: number; status: string; kind: BuyKind; at: string }
+/** 구매자 칸 — 받은 적 없으면 null */
+export interface Buyer { orderId: string; memberId: string; email: string; name: string }
+interface BuyRow { order: string; buyer: Buyer | null; label: KLabel; productNo: number; productName: string; qty: number; amount: number; status: string; kind: BuyKind; at: string }
 /** K 상품과 같은 주문에 든 다른 상품(추가구성상품 포함) — 판매로 센 것만. ks: 그 주문에 든 K */
 interface CoRow { order: string; ks: KLabel[]; productNo: number; productName: string; qty: number; amount: number }
 type Via = "name" | "option" | "pick";
@@ -403,6 +430,9 @@ export async function buyView(s: SessionUser): Promise<BuyView> {
     `SELECT order_key, product_no, product_name, qty, amount, status, paid_at FROM cafe24_item
       WHERE order_key = ANY($1::text[]) AND NOT (product_no = ANY($2::int[])) LIMIT ${VIEW_LIMIT}`, [Array.from(orderKs.keys()), Array.from(kNos)]) : [];
   const img = (await queryOne<{ value: Record<string, string> }>(`SELECT value FROM config WHERE key = $1`, [IMAGES_KEY]))?.value ?? {};
+  const buyers = new Map((orderKs.size ? await query<{ order_key: string; order_id: string; member_id: string; email: string; name: string }>(
+    `SELECT order_key, order_id, member_id, email, name FROM cafe24_order WHERE order_key = ANY($1::text[])`, [Array.from(orderKs.keys())]) : [])
+    .map((b) => [b.order_key, { orderId: b.order_id, memberId: b.member_id, email: b.email, name: b.name }]));
   const products = LABELS.map((label) => {
     const m = new Map<number, { productNo: number; name: string; via: Via; n: number }>();
     for (const r of ks) if (r.label === label) { const g = m.get(r.product_no) ?? { productNo: r.product_no, name: r.product_name, via: r.via, n: 0 }; g.n++; m.set(r.product_no, g); }
@@ -413,7 +443,7 @@ export async function buyView(s: SessionUser): Promise<BuyView> {
     known: known.map((k) => ({ productNo: k.product_no, name: k.name, n: Number(k.n), first: new Date(k.first).toISOString() })),
     rows: ks.flatMap((r) => {
       const kind = kindOf(r.status, !!r.paid_at);
-      return kind ? [{ order: r.order_key.slice(0, 6), label: r.label, productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount), status: r.status, kind, at: new Date(r.at).toISOString() }] : [];
+      return kind ? [{ order: r.order_key.slice(0, 6), buyer: buyers.get(r.order_key) ?? null, label: r.label, productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount), status: r.status, kind, at: new Date(r.at).toISOString() }] : [];
     }),
     co: co.flatMap((r) => (kindOf(r.status, !!r.paid_at) === "sold"
       ? [{ order: r.order_key.slice(0, 6), ks: Array.from(orderKs.get(r.order_key) ?? []), productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount) }] : [])),

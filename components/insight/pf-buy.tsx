@@ -1,7 +1,7 @@
 "use client";
 
 // 전체 데이터 › 구매 — K-1 · K-2 · K-3 카페24 판매 · 환불을 따로 본다 (2026-12-22)
-//   서버: /api/ed/cafe24 (lib/insight/cafe24.ts). 주문자 정보는 받지 않는다 — 주문번호도 가린 값 앞 6자만.
+//   서버: /api/ed/cafe24 (lib/insight/cafe24.ts). 구매자(회원 아이디 · 이메일 · 이름 · 주문번호)는 K 주문만 · 팀원만 본다(뷰어 · Claude 세션은 못 봄).
 //   매출 「비용」 표(플랫폼 이용권 기록)는 그대로 두고 여기서 나란히 본다.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, Seg } from "@/components/common/ui";
@@ -152,6 +152,9 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
   }, [view, from, passes, coK]);
   const [limit, setLimit] = useState(30);
   const [coLimit, setCoLimit] = useState(20);
+  const [who, setWho] = useState("");
+  const w = who.trim().toLowerCase();
+  const shown = w ? S.rows.filter((r) => r.buyer && [r.buyer.name, r.buyer.memberId, r.buyer.email, r.buyer.orderId].some((x) => x.toLowerCase().includes(w))) : S.rows;
   return (
     <>
       <p className="by-lead">
@@ -217,19 +220,27 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
         </>
       )}
 
-      <h2 className="pf-sec">주문 <small>{n(S.rows.length)}건</small></h2>
+      <div className="by-oh">
+        <h2 className="pf-sec">주문 <small>{n(shown.length)}건</small></h2>
+        <span className="pf-sp" />
+        <input type="search" placeholder="구매자 · 이메일 · 주문번호" value={who} onChange={(e) => { setWho(e.target.value); setLimit(30); }} aria-label="주문 찾기" />
+      </div>
       <div className="pf-table">
-        <div className="pf-tr hd buyo"><span>날짜</span><span>상품</span><span>수량</span><span>금액</span><span>단계</span><span>주문</span></div>
-        {S.rows.length === 0 && <div className="ed-empty pf-none">이 기간 주문이 없습니다</div>}
-        {S.rows.slice(0, limit).map((r, i) => (
+        <div className="pf-tr hd buyo"><span>날짜</span><span>구매자</span><span>상품</span><span>수량</span><span>금액</span><span>단계</span><span>주문번호</span></div>
+        {shown.length === 0 && <div className="ed-empty pf-none">{who ? "맞는 주문이 없습니다" : "이 기간 주문이 없습니다"}</div>}
+        {shown.slice(0, limit).map((r, i) => (
           <div key={`${r.order}${i}`} className="pf-tr buyo">
-            <span className="dt">{md(r.at)}</span><span title={`${r.productName} · ${r.productNo}`}>{r.label}</span><span>{n(r.qty)}</span><span>{won(r.amount)}</span>
+            <span className="dt">{md(r.at)}</span>
+            <span className="by-who" title={r.buyer?.email || undefined}>
+              {r.buyer ? <><b>{r.buyer.name || "이름 없음"}</b><small>{r.buyer.memberId || "비회원"}{r.buyer.email ? ` · ${r.buyer.email}` : ""}</small></> : <small>새로 받기 뒤에 보임</small>}
+            </span>
+            <span title={`${r.productName} · ${r.productNo}`}>{r.label}</span><span>{n(r.qty)}</span><span>{won(r.amount)}</span>
             <span className={`by-k ${r.stage}`} title={`카페24 상태 ${r.status}`}>{STAGE_LABEL[r.stage]}</span>
-            <span className="by-id" title="주문번호를 가린 값 · 같은 값이면 같은 주문">{r.order}</span>
+            <span className="by-id">{r.buyer?.orderId || r.order}</span>
           </div>
         ))}
       </div>
-      {S.rows.length > limit && <button type="button" className="ed-btn sm pf-more" onClick={() => setLimit((l) => l + 60)}>{n(S.rows.length - limit)}건 더 보기</button>}
+      {shown.length > limit && <button type="button" className="ed-btn sm pf-more" onClick={() => setLimit((l) => l + 60)}>{n(shown.length - limit)}건 더 보기</button>}
     </>
   );
 }
