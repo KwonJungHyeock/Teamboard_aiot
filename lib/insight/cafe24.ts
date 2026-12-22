@@ -28,6 +28,12 @@ const RESCAN_DAYS = 90;
 const FIRST_DAYS = 365;
 const PAGE = 500, MAX_OFFSET = 15000, BUDGET_MS = 30_000, VIEW_LIMIT = 5000;
 export const LABELS = ["K-1", "K-2", "K-3"] as const;
+export type KLabel = (typeof LABELS)[number];
+/** 상품 이름 · 고른 옵션에서 K-1 · K-2 · K-3 찾기 — 앞이 영문 · 숫자(SK-1)거나 뒤가 숫자(K-10)면 아니다 */
+const K_FIND = /(?:^|[^0-9a-z])k\s?-?\s?([123])(?![0-9])/i;
+export const kOf = (text: string): KLabel | null => { const m = K_FIND.exec(text); return m ? (`K-${m[1]}` as KLabel) : null; };
+/** 같은 규칙의 SQL 판(후보만 거른다 — 최종 판정은 kOf) */
+const K_SQL = "(^|[^0-9a-z])k ?-? ?[123]([^0-9]|$)";
 
 /** 화면에 보일 문구는 이 표에서만 — 주소 · 오류에는 코드만 싣는다 */
 const C24_NOTE = {
@@ -196,7 +202,8 @@ async function accessToken(): Promise<string> {
 
 // ── 주문 받기 ──
 /** 받은 품목에서 남기는 칸 — 이것 말고는 저장하지 않는다 */
-interface BuyItem { item: string; order: string; productNo: number; productName: string; qty: number; amount: number; status: string; orderedAt: string; paidAt: string | null; canceledAt: string | null; refundedAt: string | null }
+/** kOpt: 고른 옵션 글에 K-n 이 있으면 그 이름만(옵션 글 자체는 저장하지 않는다 — 직접 입력 옵션에 개인정보가 들어갈 수 있다) */
+interface BuyItem { item: string; order: string; productNo: number; productName: string; kOpt: KLabel | null; qty: number; amount: number; status: string; orderedAt: string; paidAt: string | null; canceledAt: string | null; refundedAt: string | null }
 type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -214,7 +221,7 @@ export function pickItems(orders: unknown, mask: (v: string) => string): BuyItem
       const code = str(it.order_item_code), pno = Math.trunc(num(it.product_no));
       if (!code || pno <= 0) continue;
       out.push({
-        item: mask(code), order: mask(orderId), productNo: pno, productName: str(it.product_name).slice(0, 120),
+        item: mask(code), order: mask(orderId), productNo: pno, productName: str(it.product_name).slice(0, 120), kOpt: kOf(str(it.option_value)),
         qty: Math.max(0, Math.trunc(num(it.quantity))), amount: num(it.payment_amount), status: str(it.order_status).slice(0, 4),
         orderedAt, paidAt, canceledAt: seoul(it.cancel_date), refundedAt: seoul(it.refund_date),
       });
@@ -292,10 +299,11 @@ const photoUrl = (v: unknown): string | null => {
 };
 /** 고른 상품번호의 사진 주소 — 한 번에 100개. 권한이 없으면 false, 카페24 쪽 오류면 undefined(이전 사진을 그대로 둔다) */
 async function syncImages(token: string): Promise<boolean | undefined> {
-  const k = (await productMap()).map((p) => p.productNo).filter((v): v is number => v !== null);
-  const co = k.length ? await query<{ product_no: number }>(
-    `SELECT product_no FROM cafe24_item WHERE order_key IN (SELECT order_key FROM cafe24_item WHERE product_no = ANY($1::int[]) AND ordered_at >= now() - interval '400 days')
-      AND NOT (product_no = ANY($1::int[])) GROUP BY product_no ORDER BY count(DISTINCT order_key) DESC LIMIT 100`, [k]) : [];
+  const ks = await kItems();
+  const k = Array.from(new Set(ks.map((r) => r.product_no))), orders = Array.from(new Set(ks.map((r) => r.order_key)));
+  const co = orders.length ? await query<{ product_no: number }>(
+    `SELECT product_no FROM cafe24_item WHERE order_key = ANY($1::text[]) AND NOT (product_no = ANY($2::int[]))
+      GROUP BY product_no ORDER BY count(DISTINCT order_key) DESC LIMIT 100`, [orders, k]) : [];
   const fresh = await query<{ product_no: number }>(`SELECT product_no FROM cafe24_item GROUP BY product_no ORDER BY min(ordered_at) DESC LIMIT 100`);
   const nos = Array.from(new Set([...k, ...co.map((r) => r.product_no), ...fresh.map((r) => r.product_no)])).slice(0, 300);
   const got: Record<string, string> = {};
@@ -323,15 +331,15 @@ async function syncImages(token: string): Promise<boolean | undefined> {
 
 async function upsert(items: BuyItem[]) {
   if (!items.length) return;
-  const cols = ["item_key", "order_key", "product_no", "product_name", "qty", "amount", "status", "ordered_at", "paid_at", "canceled_at", "refunded_at"];
+  const cols = ["item_key", "order_key", "product_no", "product_name", "k_opt", "qty", "amount", "status", "ordered_at", "paid_at", "canceled_at", "refunded_at"];
   const vals: unknown[] = [], rows: string[] = [];
   items.forEach((it, i) => {
     rows.push(`(${cols.map((_, j) => `$${i * cols.length + j + 1}`).join(", ")}, now())`);
-    vals.push(it.item, it.order, it.productNo, it.productName, it.qty, it.amount, it.status, it.orderedAt, it.paidAt, it.canceledAt, it.refundedAt);
+    vals.push(it.item, it.order, it.productNo, it.productName, it.kOpt, it.qty, it.amount, it.status, it.orderedAt, it.paidAt, it.canceledAt, it.refundedAt);
   });
   await query(
     `INSERT INTO cafe24_item (${cols.join(", ")}, synced_at) VALUES ${rows.join(", ")}
-     ON CONFLICT (item_key) DO UPDATE SET product_no = EXCLUDED.product_no, product_name = EXCLUDED.product_name, qty = EXCLUDED.qty,
+     ON CONFLICT (item_key) DO UPDATE SET product_no = EXCLUDED.product_no, product_name = EXCLUDED.product_name, k_opt = EXCLUDED.k_opt, qty = EXCLUDED.qty,
        amount = EXCLUDED.amount, status = EXCLUDED.status, paid_at = EXCLUDED.paid_at, canceled_at = EXCLUDED.canceled_at,
        refunded_at = EXCLUDED.refunded_at, synced_at = now()`, vals);
 }
@@ -344,64 +352,97 @@ const REFUND = /^(C10|C3[456]|C4[0-3]|R10|R13|R20|R3[0-6]|R4[0-3])$/;
 const kindOf = (status: string, paid: boolean): BuyKind | null =>
   /^C4[789]$/.test(status) ? null : !paid ? (REFUND.test(status) ? null : "wait") : REFUND.test(status) ? "refund" : "sold";
 
-interface BuyRow { order: string; productNo: number; productName: string; qty: number; amount: number; status: string; kind: BuyKind; at: string }
-/** K 상품과 같은 주문에 든 다른 상품(추가구성상품 포함) — 판매로 센 것만 */
-interface CoRow { order: string; productNo: number; productName: string; qty: number; amount: number; at: string }
+interface BuyRow { order: string; label: KLabel; productNo: number; productName: string; qty: number; amount: number; status: string; kind: BuyKind; at: string }
+/** K 상품과 같은 주문에 든 다른 상품(추가구성상품 포함) — 판매로 센 것만. ks: 그 주문에 든 K */
+interface CoRow { order: string; ks: KLabel[]; productNo: number; productName: string; qty: number; amount: number }
+type Via = "name" | "option" | "pick";
 export interface BuyView {
-  products: { label: string; productNo: number | null }[];
-  /** 고르기 목록 — 처음 팔린 날이 최근인 상품부터(새 상품을 찾기 쉽게) */
+  /** K 마다 셈에 든 카페24 상품 — 이름에서 찾음 · 옵션에서 찾음 · 직접 고름 */
+  products: { label: KLabel; items: { productNo: number; name: string; via: Via; n: number }[] }[];
+  /** 관리자가 직접 고른 상품번호(있으면 그 K 는 이름 찾기 대신 이것만) */
+  picks: Record<KLabel, number[]>;
+  /** 직접 고르기 목록 — 처음 팔린 날이 최근인 상품부터 */
   known: { productNo: number; name: string; n: number; first: string }[];
   rows: BuyRow[]; co: CoRow[]; cut: boolean;
   /** 상품번호 → 작은 사진 주소(받은 것만) */
   img: Record<string, string>;
 }
 
+interface KRow { order_key: string; product_no: number; product_name: string; k_opt: KLabel | null; qty: number; amount: string; status: string; paid_at: string | null; at: string }
+/** 최근 400일 K 품목 — 직접 고른 번호가 먼저, 없으면 상품 이름, 그다음 고른 옵션 */
+async function kItems(): Promise<(KRow & { label: KLabel; via: Via })[]> {
+  const picks = await productPicks();
+  const byNo = new Map<number, KLabel>(), manual = new Set<KLabel>();
+  for (const l of LABELS) for (const no of picks[l]) { byNo.set(no, l); manual.add(l); }
+  const rows = await query<KRow>(
+    `SELECT order_key, product_no, product_name, k_opt, qty, amount, status, paid_at,
+            CASE WHEN status ~ '^[CR]' THEN coalesce(refunded_at, canceled_at, paid_at, ordered_at) ELSE coalesce(paid_at, ordered_at) END AS at
+       FROM cafe24_item
+      WHERE (product_no = ANY($1::int[]) OR product_name ~* $2 OR k_opt IS NOT NULL)
+        AND greatest(ordered_at, coalesce(paid_at, ordered_at), coalesce(canceled_at, ordered_at), coalesce(refunded_at, ordered_at)) >= now() - interval '400 days'
+      ORDER BY at DESC LIMIT ${VIEW_LIMIT}`, [Array.from(byNo.keys()), K_SQL]);
+  return rows.flatMap((r) => {
+    const pick = byNo.get(r.product_no);
+    if (pick) return [{ ...r, label: pick, via: "pick" as Via }];
+    const byName = kOf(r.product_name), auto = byName ?? r.k_opt;
+    return auto && !manual.has(auto) ? [{ ...r, label: auto, via: (byName ? "name" : "option") as Via }] : [];
+  });
+}
+
 export async function buyView(s: SessionUser): Promise<BuyView> {
   mustSee(s);
-  const products = await productMap();
+  const picks = await productPicks();
   const known = await query<{ product_no: number; name: string; n: string; first: string }>(
     `SELECT product_no, max(product_name) AS name, count(*) AS n, min(ordered_at) AS first FROM cafe24_item
       GROUP BY product_no ORDER BY min(ordered_at) DESC LIMIT 1000`);
-  const nos = products.map((p) => p.productNo).filter((v): v is number => v !== null);
   // 환불은 환불 · 취소한 날, 판매는 결제한 날(결제 전이면 주문한 날)에 센다
-  const rows = nos.length ? await query<{ order_key: string; product_no: number; product_name: string; qty: number; amount: string; status: string; paid_at: string | null; at: string }>(
-    `SELECT order_key, product_no, product_name, qty, amount, status, paid_at,
-            CASE WHEN status ~ '^[CR]' THEN coalesce(refunded_at, canceled_at, paid_at, ordered_at) ELSE coalesce(paid_at, ordered_at) END AS at
-       FROM cafe24_item WHERE product_no = ANY($1::int[])
-        AND greatest(ordered_at, coalesce(paid_at, ordered_at), coalesce(canceled_at, ordered_at), coalesce(refunded_at, ordered_at)) >= now() - interval '400 days'
-      ORDER BY at DESC LIMIT ${VIEW_LIMIT}`, [nos]) : [];
-  const co = nos.length ? await query<{ order_key: string; product_no: number; product_name: string; qty: number; amount: string; status: string; paid_at: string | null }>(
-    `SELECT i.order_key, i.product_no, i.product_name, i.qty, i.amount, i.status, i.paid_at FROM cafe24_item i
-      WHERE i.order_key IN (SELECT order_key FROM cafe24_item WHERE product_no = ANY($1::int[]) AND ordered_at >= now() - interval '400 days')
-        AND NOT (i.product_no = ANY($1::int[])) LIMIT ${VIEW_LIMIT}`, [nos]) : [];
+  const ks = await kItems();
+  const kNos = new Set(ks.map((r) => r.product_no)), orderKs = new Map<string, Set<KLabel>>();
+  for (const r of ks) orderKs.set(r.order_key, (orderKs.get(r.order_key) ?? new Set<KLabel>()).add(r.label));
+  const co = orderKs.size ? await query<{ order_key: string; product_no: number; product_name: string; qty: number; amount: string; status: string; paid_at: string | null }>(
+    `SELECT order_key, product_no, product_name, qty, amount, status, paid_at FROM cafe24_item
+      WHERE order_key = ANY($1::text[]) AND NOT (product_no = ANY($2::int[])) LIMIT ${VIEW_LIMIT}`, [Array.from(orderKs.keys()), Array.from(kNos)]) : [];
   const img = (await queryOne<{ value: Record<string, string> }>(`SELECT value FROM config WHERE key = $1`, [IMAGES_KEY]))?.value ?? {};
+  const products = LABELS.map((label) => {
+    const m = new Map<number, { productNo: number; name: string; via: Via; n: number }>();
+    for (const r of ks) if (r.label === label) { const g = m.get(r.product_no) ?? { productNo: r.product_no, name: r.product_name, via: r.via, n: 0 }; g.n++; m.set(r.product_no, g); }
+    return { label, items: Array.from(m.values()).sort((x, y) => y.n - x.n) };
+  });
   return {
-    products, cut: rows.length >= VIEW_LIMIT || co.length >= VIEW_LIMIT, img,
+    products, picks, cut: ks.length >= VIEW_LIMIT || co.length >= VIEW_LIMIT, img,
     known: known.map((k) => ({ productNo: k.product_no, name: k.name, n: Number(k.n), first: new Date(k.first).toISOString() })),
-    rows: rows.flatMap((r) => {
+    rows: ks.flatMap((r) => {
       const kind = kindOf(r.status, !!r.paid_at);
-      return kind ? [{ order: r.order_key.slice(0, 6), productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount), status: r.status, kind, at: new Date(r.at).toISOString() }] : [];
+      return kind ? [{ order: r.order_key.slice(0, 6), label: r.label, productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount), status: r.status, kind, at: new Date(r.at).toISOString() }] : [];
     }),
     co: co.flatMap((r) => (kindOf(r.status, !!r.paid_at) === "sold"
-      ? [{ order: r.order_key.slice(0, 6), productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount), at: new Date(r.paid_at ?? Date.now()).toISOString() }] : [])),
+      ? [{ order: r.order_key.slice(0, 6), ks: Array.from(orderKs.get(r.order_key) ?? []), productNo: r.product_no, productName: r.product_name, qty: r.qty, amount: Number(r.amount) }] : [])),
   };
 }
 
-// ── K-1 · K-2 · K-3 ↔ 카페24 상품번호 (관리자가 고른다) ──
-async function productMap(): Promise<{ label: string; productNo: number | null }[]> {
-  const v = (await queryOne<{ value: { label: string; productNo: number | null }[] }>(`SELECT value FROM config WHERE key = $1`, [PRODUCTS_KEY]))?.value;
-  return LABELS.map((label) => ({ label, productNo: v?.find((x) => x.label === label)?.productNo ?? null }));
+// ── K-1 · K-2 · K-3 직접 고르기 — 이름에 K-n 이 없는 상품을 더할 때만. 고른 K 는 이름 찾기 대신 고른 것만 센다 ──
+async function productPicks(): Promise<Record<KLabel, number[]>> {
+  const v = (await queryOne<{ value: unknown }>(`SELECT value FROM config WHERE key = $1`, [PRODUCTS_KEY]))?.value;
+  const out = { "K-1": [], "K-2": [], "K-3": [] } as Record<KLabel, number[]>;
+  // 옛 모양 [{label, productNo}] 도 읽는다
+  if (Array.isArray(v)) for (const x of v as { label?: string; productNo?: number | null }[]) { if (x.productNo && LABELS.includes(x.label as KLabel)) out[x.label as KLabel].push(x.productNo); }
+  else if (v && typeof v === "object") for (const l of LABELS) { const a = (v as Record<string, unknown>)[l]; if (Array.isArray(a)) out[l] = a.filter((n): n is number => Number.isInteger(n) && n > 0); }
+  return out;
 }
 export async function setProducts(s: SessionUser, body: unknown) {
   mustAdmin(s);
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-  const next = LABELS.map((label) => {
-    const v = b[label];
-    if (v === null || v === undefined || v === "") return { label, productNo: null };
-    const n = Number(v);
-    if (!Number.isInteger(n) || n <= 0 || n > 10_000_000) throw new PfError(`${label} 상품번호가 이상합니다.`);
-    return { label, productNo: n };
-  });
+  const next = { "K-1": [], "K-2": [], "K-3": [] } as Record<KLabel, number[]>;
+  for (const l of LABELS) {
+    const v = b[l];
+    if (!Array.isArray(v)) continue;
+    if (v.length > 20) throw new PfError(`${l} 상품이 너무 많습니다.`);
+    for (const x of v) {
+      const n = Number(x);
+      if (!Number.isInteger(n) || n <= 0 || n > 10_000_000) throw new PfError(`${l} 상품번호가 이상합니다.`);
+      if (!next[l].includes(n)) next[l].push(n);
+    }
+  }
   await query(`INSERT INTO config (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [PRODUCTS_KEY, JSON.stringify(next)]);
   return next;
 }

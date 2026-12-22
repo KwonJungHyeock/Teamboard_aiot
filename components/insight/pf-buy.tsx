@@ -5,7 +5,7 @@
 //   매출 「비용」 표(플랫폼 이용권 기록)는 그대로 두고 여기서 나란히 본다.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, Seg } from "@/components/common/ui";
-import type { BuyKind, BuyView, C24Code, Cafe24Status } from "@/lib/insight/cafe24";
+import type { BuyKind, BuyView, C24Code, Cafe24Status, KLabel } from "@/lib/insight/cafe24";
 import type { PfPass } from "@/lib/insight/words";
 
 type Range = "30" | "90" | "365";
@@ -78,7 +78,7 @@ export default function Buy({ passes, admin }: { passes: PfPass[]; admin: boolea
     </div>
   );
   if (!view) return <div className="by-wait"><b>구매 숫자는 팀원이 봅니다.</b></div>;
-  const mapped = view.products.some((p) => p.productNo !== null);
+  const found = view.products.some((p) => p.items.length > 0);
   return (
     <>
       <div className="by-bar">
@@ -86,14 +86,14 @@ export default function Buy({ passes, admin }: { passes: PfPass[]; admin: boolea
         <span className="pf-sp" />
         <span className="pf-when" title={`연결은 ${md(s.refreshExp)}까지(2주 동안 안 쓰면 끝남, 받을 때마다 늘어남)`}>{s.lastSync ? `${mdhm(s.lastSync)} 받음` : "아직 안 받음"}</span>
         <button type="button" className="ed-btn sm" onClick={() => void sync()} disabled={busy}>{busy ? "받는 중" : s.syncing ? "이어 받기" : "새로 받기"}</button>
-        {admin && <button type="button" className="ed-btn sm gh" onClick={() => setPick((p) => !p)}>상품 고르기</button>}
+        {admin && <button type="button" className="ed-btn sm gh" onClick={() => setPick((p) => !p)} title="이름에 K-1 · K-2 · K-3 가 없는 상품을 더할 때">직접 고르기</button>}
         {s.canConnect && <a className="ed-btn sm gh" href="/api/ed/cafe24/connect" title="연결이 이상할 때 카페24 승인을 다시 받습니다">다시 연결</a>}
       </div>
       {note && <p className="pf-note" role="status">{note}</p>}
       {s.lastError && <p className="pf-note by-bad" role="status">{s.lastError}</p>}
       {s.photos === false && admin && <p className="pf-note" title="카페24 개발자센터 앱 권한에 「상품 읽기」를 넣은 뒤 「다시 연결」">상품 사진은 상품 읽기 권한을 받으면 보입니다.</p>}
-      {(pick || (!mapped && admin)) && <Pick view={view} onDone={() => { setPick(false); void load(); }} />}
-      {!mapped ? <p className="pf-note">{admin ? "K-1 · K-2 · K-3 에 맞는 카페24 상품을 고르면 보입니다." : "관리자가 K-1 · K-2 · K-3 상품을 고르면 보입니다."}</p>
+      {pick && <Pick view={view} onDone={() => { setPick(false); void load(); }} />}
+      {!found ? <p className="pf-note">카페24 상품 이름 · 옵션에서 K-1 · K-2 · K-3 를 아직 찾지 못했습니다.{admin ? " 「새로 받기」 뒤에도 없으면 「직접 고르기」." : ""}</p>
         : <Sales key={range} view={view} range={Number(range)} passes={passes} />}
       {(view.cut || s.cut) && <p className="pf-note">주문이 많아 일부만 보입니다(한 번에 5,000품목 · 한 구간 15,000건까지).</p>}
     </>
@@ -121,17 +121,17 @@ function stageOf(status: string, kind: BuyKind): Stage {
 function Sales({ view, range, passes }: { view: BuyView; range: number; passes: PfPass[] }) {
   const [now] = useState(() => Date.now());
   const [showCo, setShowCo] = useState(false);
+  const [coK, setCoK] = useState<"all" | KLabel>("all");
   const from = now - range * DAY;
   const S = useMemo(() => {
     const rows = view.rows.filter((r) => Date.parse(r.at) >= from).map((r) => ({ ...r, stage: stageOf(r.status, r.kind) }));
-    const label = new Map(view.products.filter((p) => p.productNo !== null).map((p) => [p.productNo!, p.label]));
     const per = view.products.map((p) => {
-      const mine = rows.filter((r) => r.productNo === p.productNo);
+      const mine = rows.filter((r) => r.label === p.label);
       const sold = mine.filter((r) => r.kind === "sold"), ref = mine.filter((r) => r.kind === "refund");
       const st = Object.fromEntries(STAGES.map((x) => [x.k, 0])) as Record<Stage, number>;
       for (const r of mine) st[r.stage] += r.qty;
       return {
-        label: p.label, no: p.productNo, name: mine[0]?.productName ?? view.known.find((k) => k.productNo === p.productNo)?.name ?? "",
+        label: p.label, items: p.items, no: p.items[0]?.productNo ?? null, name: p.items[0]?.name ?? "",
         qty: sold.reduce((a, r) => a + r.qty, 0), amount: sold.reduce((a, r) => a + r.amount, 0),
         refN: ref.reduce((a, r) => a + r.qty, 0), refAmt: ref.reduce((a, r) => a + r.amount, 0), st,
       };
@@ -139,7 +139,7 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
     const tot = { qty: per.reduce((a, p) => a + p.qty, 0), amount: per.reduce((a, p) => a + p.amount, 0), refN: per.reduce((a, p) => a + p.refN, 0), refAmt: per.reduce((a, p) => a + p.refAmt, 0) };
     const reg = passes.filter((p) => p.source === "purchase" && p.grantedAt && Date.parse(p.grantedAt) >= from).length;
     // 같이 산 상품 — 이 기간 K 판매 주문에 함께 담긴 다른 상품
-    const kOrders = new Set(rows.filter((r) => r.kind === "sold").map((r) => r.order));
+    const kOrders = new Set(rows.filter((r) => r.kind === "sold" && (coK === "all" || r.label === coK)).map((r) => r.order));
     const coMap = new Map<number, { no: number; name: string; orders: Set<string>; qty: number; amount: number }>();
     for (const c of view.co) {
       if (!kOrders.has(c.order)) continue;
@@ -148,8 +148,8 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
     }
     const co = Array.from(coMap.values()).sort((a, b) => b.orders.size - a.orders.size || b.qty - a.qty);
     const withCo = new Set(view.co.filter((c) => kOrders.has(c.order)).map((c) => c.order)).size;
-    return { rows, label, per, tot, reg, co, kOrders: kOrders.size, withCo };
-  }, [view, from, passes]);
+    return { rows, per, tot, reg, co, kOrders: kOrders.size, withCo };
+  }, [view, from, passes, coK]);
   const [limit, setLimit] = useState(30);
   const [coLimit, setCoLimit] = useState(20);
   return (
@@ -167,9 +167,9 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
           const open = STAGES.filter((x) => p.st[x.k] && x.k !== "done" && x.k !== "fixed").sort((x, y) => p.st[y.k] - p.st[x.k]).slice(0, 3);
           return (
             <div key={p.label} className="pf-tr buy">
-              <span className="nm by-nm" title={p.no ? `카페24 상품번호 ${p.no}` : "상품을 고르지 않음"}>
+              <span className="nm by-nm" title={p.items.length ? p.items.map((x) => `${x.name} · ${x.productNo} · ${VIA[x.via]}`).join("\n") : "카페24에서 못 찾음"}>
                 <Thumb src={p.no ? view.img[p.no] : undefined} size="m" />
-                <span><b>{p.label}</b><small>{p.no ? p.name || `상품 ${p.no}` : "고르기 전"}</small></span>
+                <span><b>{p.label}</b><small>{p.no ? `${p.name || `상품 ${p.no}`}${p.items.length > 1 ? ` 외 ${p.items.length - 1}` : ""}` : "못 찾음"}</small></span>
               </span>
               <span>{n(p.qty)}개</span>
               <span>{won(p.amount)}</span>
@@ -190,6 +190,7 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
       </p>
 
       <div className="by-co-h">
+        {showCo && <Seg<"all" | KLabel> value={coK} onChange={setCoK} options={[{ v: "all", label: "전체" }, ...view.products.map((p) => ({ v: p.label, label: p.label }))]} />}
         <button type="button" className="ed-btn sm" aria-expanded={showCo} onClick={() => setShowCo((x) => !x)}>
           {showCo ? "같이 산 상품 접기" : `같이 산 상품 보기 · ${n(S.co.length)}종`}
         </button>
@@ -222,7 +223,7 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
         {S.rows.length === 0 && <div className="ed-empty pf-none">이 기간 주문이 없습니다</div>}
         {S.rows.slice(0, limit).map((r, i) => (
           <div key={`${r.order}${i}`} className="pf-tr buyo">
-            <span className="dt">{md(r.at)}</span><span>{S.label.get(r.productNo) ?? r.productNo}</span><span>{n(r.qty)}</span><span>{won(r.amount)}</span>
+            <span className="dt">{md(r.at)}</span><span title={`${r.productName} · ${r.productNo}`}>{r.label}</span><span>{n(r.qty)}</span><span>{won(r.amount)}</span>
             <span className={`by-k ${r.stage}`} title={`카페24 상태 ${r.status}`}>{STAGE_LABEL[r.stage]}</span>
             <span className="by-id" title="주문번호를 가린 값 · 같은 값이면 같은 주문">{r.order}</span>
           </div>
@@ -233,37 +234,44 @@ function Sales({ view, range, passes }: { view: BuyView; range: number; passes: 
   );
 }
 
+const VIA = { name: "이름에서 찾음", option: "옵션에서 찾음", pick: "직접 고름" } as const;
+
+/** 직접 고르기 — 찾아서 K 단추를 누른다. 고른 K 는 이름 찾기 대신 고른 상품만 센다 */
 function Pick({ view, onDone }: { view: BuyView; onDone: () => void }) {
-  const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(view.products.map((p) => [p.label, p.productNo ? String(p.productNo) : ""])));
+  const [picks, setPicks] = useState<Record<KLabel, number[]>>(() => ({ ...view.picks }));
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const save = async () => {
-    try { await api("/api/ed/cafe24", { method: "PUT", body: v }); onDone(); }
+    try { await api("/api/ed/cafe24", { method: "PUT", body: picks }); onDone(); }
     catch (e) { setErr(e instanceof Error ? e.message : "저장하지 못했습니다"); }
   };
+  const toggle = (l: KLabel, no: number) => setPicks((p) => {
+    const next = { ...p };
+    for (const k of Object.keys(next) as KLabel[]) next[k] = next[k].filter((x) => x !== no);
+    if (!p[l].includes(no)) next[l] = [...next[l], no];
+    return next;
+  });
   const t = q.trim().toLowerCase();
-  const list = view.known.filter((k) => !t || k.name.toLowerCase().includes(t) || String(k.productNo) === t).slice(0, 80);
-  const opt = (k: BuyView["known"][number]) => <option key={k.productNo} value={k.productNo}>{k.name || `상품 ${k.productNo}`} · {k.productNo} · {md(k.first)}부터 · {n(k.n)}건</option>;
+  const chosen = new Set(Object.values(picks).flat());
+  const list = view.known.filter((k) => (t ? k.name.toLowerCase().includes(t) || String(k.productNo) === t : chosen.has(k.productNo))).slice(0, 30);
   return (
     <div className="by-pick">
-      <label className="by-find"><b>찾기</b>
-        <input type="search" placeholder="상품 이름 · 번호" value={q} onChange={(e) => setQ(e.target.value)} title="최근에 처음 팔린 상품이 위에 있습니다" />
-        {t && <small>{n(list.length)}종</small>}
-      </label>
-      {view.products.map((p) => {
-        const cur = view.known.find((k) => String(k.productNo) === v[p.label]);
-        return (
-          <label key={p.label}><Thumb src={v[p.label] ? view.img[v[p.label]] : undefined} size="s" /><b>{p.label}</b>
-            <select value={v[p.label]} onChange={(e) => setV({ ...v, [p.label]: e.target.value })}>
-              <option value="">고르지 않음</option>
-              {cur && !list.includes(cur) && opt(cur)}
-              {list.map(opt)}
-            </select>
-          </label>
-        );
-      })}
-      <button type="button" className="ed-btn sm pri" onClick={() => void save()}>저장</button>
-      {err && <span className="by-bad">{err}</span>}
+      <div className="by-pick-h">
+        <input type="search" placeholder="카페24 상품 이름 · 번호로 찾기" value={q} onChange={(e) => setQ(e.target.value)} aria-label="상품 찾기" />
+        <span className="pf-sp" />
+        <button type="button" className="ed-btn sm pri" onClick={() => void save()}>저장</button>
+      </div>
+      {err && <p className="pf-note by-bad">{err}</p>}
+      {list.length === 0 && <p className="pf-note">{t ? "맞는 상품이 없습니다" : "고른 상품이 없습니다. 이름으로 찾아 K 단추를 누르세요."}</p>}
+      {list.map((k) => (
+        <div key={k.productNo} className="by-pick-r">
+          <Thumb src={view.img[k.productNo]} size="s" />
+          <span className="nm">{k.name || `상품 ${k.productNo}`}<small>{k.productNo} · {md(k.first)}부터 · {n(k.n)}건</small></span>
+          {(Object.keys(picks) as KLabel[]).map((l) => (
+            <button key={l} type="button" className={`ed-btn sm ${picks[l].includes(k.productNo) ? "pri" : "gh"}`} aria-pressed={picks[l].includes(k.productNo)} onClick={() => toggle(l, k.productNo)}>{l}</button>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
