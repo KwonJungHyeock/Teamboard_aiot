@@ -5,6 +5,7 @@
 //
 // 저장값은 lib/goals/index.ts 의 집계 결과를 그대로 옮긴다 — 여기서 다시 계산하지 않는다(§제약).
 import { query } from "../core/db";
+import { notifyOps } from "../core/ops-alert";
 import { judgeGoalStatus, kstTodayForGoals, type GoalStatus } from "./index";
 
 export type SnapshotSource = "auto" | "manual";
@@ -97,19 +98,8 @@ export async function failedTwiceInARow(): Promise<boolean> {
 
 /** 적립 실패를 활동 인박스 "시스템" 탭에 알린다 (§F). 팀장 전원에게 1건씩(관리자 포함). */
 export async function notifySnapshotFailure(message: string): Promise<void> {
-  const leads = await query<{ actor_id: number }>(
-    `SELECT ac.actor_id FROM account ac JOIN actor a ON a.id = ac.actor_id
-      WHERE ac.role IN ('admin', 'lead') AND a.is_active = true`
-  );
-  const day = kstTodayForGoals();
-  for (const l of leads) {
-    await query(
-      `INSERT INTO notification (user_id, type, ref_type, ref_id, snippet, actor_id, dedupe_key)
-       VALUES ($1, 'system', 'system', NULL, $2, NULL, $3)
-       ON CONFLICT (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`,
-      [l.actor_id, `성과 스냅샷 적립 실패 · ${message}`.slice(0, 200), `snapshot-fail:${day}`]
-    );
-  }
+  // 받는 사람 · 하루 한 번 규칙은 운영 알림과 같다(lib/core/ops-alert.ts)
+  await notifyOps("snapshot-fail", `성과 스냅샷 적립 실패 · ${message}`);
 }
 
 // ─────────────────────────────────────────────────────────────

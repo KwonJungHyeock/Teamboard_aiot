@@ -14,6 +14,7 @@ import {
 } from "@/lib/goals/snapshot";
 import { kstTodayForGoals } from "@/lib/goals";
 import { hasLead } from "@/lib/core/types";
+import { markCronRun, watchCrons } from "@/lib/core/ops-alert";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,7 +61,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "인증되지 않은 호출입니다." }, { status: 401 });
     }
     const result = await run("auto");
-    return NextResponse.json(result, { status: result.ok ? 200 : 500 });
+    // 돈 때를 적고(실패 알림은 아래 run 이 「연속 2회」 규칙으로 따로 낸다), 어제 아침 알림이 돌았는지 본다
+    await markCronRun("goal-snapshot", result.ok ? [] : [result.error], false);
+    const missed = await watchCrons(["team-watch"]);
+    return NextResponse.json({ ...result, missed }, { status: result.ok ? 200 : 500 });
   } catch (error) {
     return jsonError(error);
   }

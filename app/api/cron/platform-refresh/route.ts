@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { webView } from "@/lib/insight/vercel-web";
 import { costView } from "@/lib/insight/cost-settings";
+import { markCronRun } from "@/lib/core/ops-alert";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,5 +21,9 @@ export async function GET(request: Request) {
   const [web, cost] = await Promise.allSettled([webView(true), costView(true)]);
   const out = (r: PromiseSettledResult<{ configured: boolean; error?: string }>) =>
     r.status === "fulfilled" ? (r.value.configured ? (r.value.error ? `오류: ${r.value.error}` : "ok") : "토큰 없음") : `실패: ${String(r.reason)}`;
-  return NextResponse.json({ web: out(web), cost: out(cost) });
+  // 2026-12-28 전체 점검 — 실패를 알린다(전에는 실패해도 200 이라 아무도 몰랐다). 토큰이 없는 것은 실패가 아니다
+  const res = { web: out(web), cost: out(cost) };
+  const fails = Object.entries(res).filter(([, v]) => v !== "ok" && v !== "토큰 없음").map(([k, v]) => `${k === "web" ? "방문 수" : "비용"} ${v}`);
+  await markCronRun("platform-refresh", fails);
+  return NextResponse.json({ ...res, failed: fails }, { status: fails.length ? 500 : 200 });
 }

@@ -13,6 +13,7 @@ import { kstToday } from "@/lib/core/time";
 import { runDailyMonthlyReportReminders } from "@/lib/report/monthly";
 import { runDailyMeetingCleanup } from "@/lib/meeting";
 import { runDailyConsultReminders } from "@/lib/insight/consult";
+import { markCronRun, watchCollector, watchCrons } from "@/lib/core/ops-alert";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,17 +29,27 @@ export async function GET(request: Request) {
     if (!isCronCaller(request)) {
       return NextResponse.json({ error: "인증되지 않은 호출입니다." }, { status: 401 });
     }
-    const watch = await runControlWatch();
+    // 2026-12-28 전체 점검 — 한 가지가 실패해도 나머지는 돌고, **실패는 삼키지 않고 모아서 알린다**(전에는 조용히 null).
+    const fails: string[] = [];
+    const step = async <T,>(name: string, fn: () => Promise<T>): Promise<T | null> => {
+      try { return await fn(); }
+      catch (e) { const m = e instanceof Error ? e.message : String(e); fails.push(`${name}: ${m}`); console.error(`[team-watch] ${name} 실패: ${m}`); return null; }
+    };
+    const watch = await step("관제 알림", runControlWatch);
     // 2026-11 — 월요일이면 주간 요약, 평일이면 어제 업무일지 빈 사람 알림(lib/work/team-digest.ts)
-    const weekly = await runWeeklyDigest(kstToday()).catch(() => null);
-    const nolog = await remindNoLog(kstToday()).catch(() => null);
+    const weekly = await step("주간 요약", () => runWeeklyDigest(kstToday()));
+    const nolog = await step("업무일지 알림", () => remindNoLog(kstToday()));
     // 데스크톱 알림(0041) — 하루 한 번, 예약 호출일 때만(팀장이 손으로 돌리는 POST 는 다시 안 보낸다)
-    const pushed = await pushMorningDue(kstToday()).catch(() => 0);
+    const pushed = (await step("데스크톱 알림", () => pushMorningDue(kstToday()))) ?? 0;
     // 2026-12 점검 — 월간 보고 마감 알림 · 끝내지 않은 회의 정리 · 상담 연락일 알림(모두 두 번 돌려도 한 번만)
-    const report = await runDailyMonthlyReportReminders().catch(() => null);
-    const meetings = await runDailyMeetingCleanup().catch(() => null);
-    const consults = await runDailyConsultReminders().catch(() => null);
-    return NextResponse.json({ ...watch, pushed, weekly, nolog, report, meetings, consults });
+    const report = await step("월간 보고 알림", runDailyMonthlyReportReminders);
+    const meetings = await step("회의 정리", runDailyMeetingCleanup);
+    const consults = await step("상담 연락일 알림", runDailyConsultReminders);
+    // 새벽 일들이 제대로 됐는지 아침에 한 번 본다 — 플랫폼 수집(04:00) · 목표 스냅샷(00:10) · 플랫폼 갱신(04:20)
+    const collectorHours = await watchCollector();
+    const missed = await watchCrons(["goal-snapshot", "platform-refresh"]);
+    await markCronRun("team-watch", fails);
+    return NextResponse.json({ ...(watch ?? {}), pushed, weekly, nolog, report, meetings, consults, collectorHours, missed, failed: fails }, { status: fails.length ? 500 : 200 });
   } catch (error) {
     return jsonError(error);
   }
