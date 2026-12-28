@@ -642,3 +642,13 @@ button.ed-act:hover { background: var(--panel2); }
 .set-err .se-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .set-err .se-list em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
 .set-err .se-list time { text-align: right; font-variant-numeric: tabular-nums; color: var(--faint); font-size: 12px; }
+
+/* 말풍선 — data-tip. 흐린 유리 위 짧은 한 줄(기본 title 대신, 바로 뜬다) */
+[data-tip] { position: relative; }
+[data-tip]::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 30; transform: translate(-50%, 4px) scale(.96); opacity: 0; pointer-events: none;
+  padding: 6px 10px; border-radius: 10px; white-space: nowrap; font-size: 12px; font-style: normal; font-weight: 600; letter-spacing: 0; color: var(--ink);
+  background: rgba(255, 255, 255, .8); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: inset 0 .5px 0 color-mix(in srgb, white 80%, transparent), 0 0 0 .5px color-mix(in srgb, var(--ink) 12%, transparent), 0 10px 30px -10px color-mix(in srgb, var(--ink) 35%, transparent);
+  transition: opacity .16s, transform .22s cubic-bezier(.34, 1.56, .64, 1); }
+[data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0) scale(1); }
+[data-theme=dark] [data-tip]::after { background: rgba(40, 46, 60, .82); box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .12), 0 0 0 .5px rgba(255, 255, 255, .1), 0 12px 30px -10px rgba(0, 0, 0, .8); }

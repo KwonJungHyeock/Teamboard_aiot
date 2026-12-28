@@ -31,7 +31,7 @@ interface View {
 interface Work {
   doing: number; review: number; todo: number; late: number; dueWeek: number; doneMonth: number;
   areas: { id: number; name: string; todo: number; doing: number; review: number; doneMonth: number }[];
-  due: { id: number; title: string; due: string; who: number | null; whoName: string | null; status: string }[];
+  due: { id: number; title: string; due: string; start: string; who: number | null; whoName: string | null; status: string }[];
   done: { id: number; title: string; at: string; who: number | null; whoName: string | null }[];
 }
 
@@ -263,6 +263,19 @@ function WorkNow({ w, colorOf }: { w: Work; colorOf: (id: number) => string }) {
     if (d === addDays(today, 1)) return { t: "내일", late: false };
     return { t: `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))} ${wd(d)}`, late: false };
   };
+  // 기한 막대 — 눈금(80%) = 마감. 시작~마감 중 지난 날 몫만큼 채우고, 늦으면 눈금 너머로(늦은 날 / 기간)
+  const DAY = 864e5, md = (d: string) => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
+  const clocks = w.due.map((t) => {
+    const span = Math.max(1, Math.round((Date.parse(t.due) - Date.parse(t.start)) / DAY) + 1);
+    const used = Math.round((Date.parse(today) - Date.parse(t.start)) / DAY) + 1;
+    const f = used / span, late = today > t.due;
+    const st = late ? "late" : f >= 0.7 || t.due <= addDays(today, 1) ? "near" : "ok";
+    const lateDays = late ? Math.round((Date.parse(today) - Date.parse(t.due)) / DAY) : 0;
+    const w8 = late ? 80 + Math.min(20, (lateDays / span) * 80) : Math.max(4, Math.min(80, f * 80));
+    const say = `${md(t.start)} 시작 · ${md(t.due)} 마감 · ${late ? `${lateDays}일 늦음` : `${span}일 중 ${Math.max(0, used)}일째`}`;
+    return { t, l: dueLabel(t.due), c: { st, w: Math.round(w8), say } };
+  });
+  const lateN = clocks.filter((x) => x.c.st === "late").length, nearN = clocks.filter((x) => x.c.st === "near").length;
   const ago = (d: string) => {
     const n = Math.round((Date.parse(today) - Date.parse(d)) / 864e5);
     return n <= 0 ? "오늘" : n === 1 ? "어제" : `${n}일 전`;
@@ -316,16 +329,19 @@ function WorkNow({ w, colorOf }: { w: Work; colorOf: (id: number) => string }) {
           ) : <p className="tm-none">{open ? "카테고리 없음" : "남은 팀 업무 없음"}</p>}
         </div>
         <div className="tm-col">
-          <h3 className="tm-h2">이번 주 마감 <b className="tn">{w.dueWeek}</b></h3>
+          <h3 className="tm-h2">이번 주 마감 <b className="tn">{w.dueWeek}</b>
+            {(lateN > 0 || nearN > 0) && <span className="tm-clk-sum">{lateN > 0 && <em className="late"><i />늦음 {lateN}</em>}{nearN > 0 && <em className="near"><i />임박 {nearN}</em>}</span>}</h3>
           {w.due.length ? (
-            <ul className="tm-tl" data-user-text>
-              {w.due.map((t) => { const l = dueLabel(t.due); return (
-                <li key={t.id}>
+            <ul className="tm-tl clk" data-user-text>
+              {clocks.map(({ t, l, c }, i) => (
+                <li key={t.id} className={c.st} style={{ ["--i" as string]: i }}>
                   <span className={`d tn${l.late ? " late" : ""}`}>{l.t}</span>
                   <Link href={`/v3/about?task=${t.id}`} scroll={false} className="t" title={t.title}>{t.title}</Link>
                   <Who id={t.who} name={t.whoName} />
+                  {/* 기한 막대 — 시작부터 마감(눈금)까지 지난 몫. 눈금을 넘으면 늦음 */}
+                  <span className="tm-clk" role="img" aria-label={c.say} data-tip={c.say}><i style={{ width: `${c.w}%` }} /><s /></span>
                 </li>
-              ); })}
+              ))}
             </ul>
           ) : <p className="tm-none">이번 주 마감 없음</p>}
         </div>

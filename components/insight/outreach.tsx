@@ -15,6 +15,7 @@ import { UsageSheet } from "./usage-sheet";
 
 interface Raw {
   latest: { takenAt: string; source: string; extra: { quality?: { openSessions: number; longSessions: number; medianMinutes: number | null } } } | null;
+  imports: { takenAt: string; source: string }[];
   users: PfUser[]; passes: PfPass[]; classes: PfClass[]; kits: PfKit[]; daily: PfDay[]; dailyCustomer?: PfDay[];
   prevScore: { c: Record<number, number>; u: Record<number, number> }; internal: PfInternal; me: { admin: boolean; canConsult: boolean };
 }
@@ -82,7 +83,7 @@ export function Outreach() {
 
   return (
     <div className="pu ot">
-      <OpsStrip takenAt={raw.latest.takenAt} collector={raw.latest.source === "collector"} openSessions={raw.latest.extra.quality?.openSessions} last={lastContact} polling />
+      <OpsStrip takenAt={raw.latest.takenAt} collector={raw.latest.source === "collector"} openSessions={raw.latest.extra.quality?.openSessions} last={lastContact} polling imports={raw.imports} />
       <div className="lw-grid">
         <section className="lw w4" aria-label="오늘의 팀 미션">
           <h2>오늘 팀 미션</h2>

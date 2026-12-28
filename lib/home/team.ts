@@ -37,7 +37,7 @@ export interface TeamWork {
   /** 카테고리마다 — 남은 일이 있거나 이번 달 끝낸 일이 있는 것만 */
   areas: { id: number; name: string; todo: number; doing: number; review: number; doneMonth: number }[];
   /** 이번 주 안 마감 + 2주 안에 지난 것(보류 빼고, 더 오래된 건 「늦음」 숫자에만) — 기한 순 */
-  due: { id: number; title: string; due: string; who: number | null; whoName: string | null; status: string }[];
+  due: { id: number; title: string; due: string; start: string; who: number | null; whoName: string | null; status: string }[];
   /** 최근 끝낸 일 — at 은 끝낸 날(KST YYYY-MM-DD) */
   done: { id: number; title: string; at: string; who: number | null; whoName: string | null }[];
 }
@@ -125,7 +125,8 @@ export async function getTeam(s: SessionUser): Promise<TeamView> {
          FROM area a LEFT JOIN task t ON t.area_id = a.id AND ${TEAM}
         WHERE a.is_active GROUP BY a.id, a.name, a.sort_order ORDER BY a.sort_order, a.id`),
     query<TeamWork["due"][number]>(
-      `SELECT t.id, t.title, t.due_date::text AS due, t.assignee_id AS who, a.display_name AS "whoName", t.status
+      `SELECT t.id, t.title, t.due_date::text AS due,
+              LEAST(t.due_date, COALESCE(t.start_date, (t.created_at AT TIME ZONE 'Asia/Seoul')::date))::text AS start, t.assignee_id AS who, a.display_name AS "whoName", t.status
          FROM task t LEFT JOIN actor a ON a.id = t.assignee_id
         WHERE ${TEAM} AND t.status IN ('todo','doing','review') AND t.due_date BETWEEN ${TODAY} - 14 AND ${SUNDAY}
         ORDER BY t.due_date, t.id LIMIT 6`),

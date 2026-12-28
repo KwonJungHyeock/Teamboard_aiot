@@ -111,6 +111,30 @@
 .tm-tl .t:hover { color: var(--accent); }
 .tm-tl .w { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--sub); white-space: nowrap; }
 .tm-tl .w::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pc); }
+/* 기한 막대 — 이번 주 마감. 흰 손잡이(80%) = 마감, 채운 길이 = 지난 몫, 손잡이 너머 = 늦음.
+   질감: 파인 홈(안쪽 그림자) 위에 윤기 있는 알약(위가 밝은 그라데이션 · 같은 색 은은한 빛), 들어올 때 한 줄씩 차오른다 */
+.tm-tl.clk li { row-gap: 8px; }
+.tm-clk { --c: var(--accent); grid-column: 2 / -1; position: relative; height: 6px; border-radius: 99px;
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+  box-shadow: inset 0 1px 1.5px color-mix(in oklch, var(--ink) 14%, transparent), 0 1px 0 color-mix(in oklch, white 70%, transparent); }
+.tm-clk i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; transform-origin: left center;
+  background: linear-gradient(180deg, color-mix(in oklch, var(--c) 62%, white) 0%, var(--c) 70%);
+  box-shadow: inset 0 0.5px 0 color-mix(in oklch, white 55%, transparent), 0 1px 6px -1px color-mix(in oklch, var(--c) 55%, transparent);
+  animation: clkFill .9s cubic-bezier(.22, 1, .36, 1) calc(var(--i, 0) * 70ms + 120ms) backwards; }
+.tm-clk s { position: absolute; left: 80%; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 .5px color-mix(in oklch, var(--ink) 18%, transparent), 0 1px 2px color-mix(in oklch, var(--ink) 22%, transparent), 0 3px 8px -2px color-mix(in oklch, var(--ink) 18%, transparent);
+  transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.tm-tl li:hover .tm-clk s { transform: scale(1.18); }
+.tm-tl li.near .tm-clk { --c: var(--amber); }
+.tm-tl li.late .tm-clk { --c: var(--red); }
+[data-theme=dark] .tm-clk { background: rgba(255, 255, 255, .06); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5), 0 .5px 0 rgba(255, 255, 255, .05); }
+[data-theme=dark] .tm-clk s { background: #e9edf5; }
+@keyframes clkFill { from { transform: scaleX(0); } }
+.tm-clk-sum { display: inline-flex; gap: 6px; margin-left: auto; font-size: 11.5px; letter-spacing: 0; }
+.tm-clk-sum em { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 7px; border-radius: 99px; font-style: normal; font-weight: 700;
+  color: var(--c); background: color-mix(in oklch, var(--c) 12%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in oklch, var(--c) 25%, transparent); }
+.tm-clk-sum em i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px color-mix(in oklch, var(--c) 22%, transparent); }
+.tm-clk-sum .late { --c: var(--red); } .tm-clk-sum .near { --c: color-mix(in oklch, var(--amber) 85%, var(--ink)); }
 .tm-tl .w.none { color: var(--faint); }
 .tm-tl .w.none::before { display: none; }
 
