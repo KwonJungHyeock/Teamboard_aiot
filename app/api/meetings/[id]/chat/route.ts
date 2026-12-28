@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = Number(params.id);
     if (!Number.isInteger(id) || id <= 0) return new NextResponse(null, { status: 404 });
     const p = await request.json().catch(() => ({}));

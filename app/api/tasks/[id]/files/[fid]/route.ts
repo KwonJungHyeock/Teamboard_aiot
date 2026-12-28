@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: { params: { id: string; fid: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = Number(params.id), fid = Number(params.fid);
     if (!Number.isInteger(id) || !Number.isInteger(fid)) return new NextResponse(null, { status: 404 });
     const f = await fileForRead(s.id, id, fid);

@@ -30,7 +30,7 @@ const PRIORITIES = ["urgent", "high", "mid", "low"] as const;
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession(); // Task는 member 전권 (SPEC 6장)
+    const session = await requireSession(); // Task는 member 전권 (SPEC 6장)
     const taskId = Number(params.id);
     const payload = await request.json();
 
@@ -741,7 +741,7 @@ export async function PATCH(request: Request, ctx: { params: { id: string } }) {
 // GET — 상세 패널용 단일 업무 전체 정보 (+ 영역·프로젝트·담당 이름, 연결 목표, 활동 로그)
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = Number(params.id);
     const t = await queryOne<{
       id: number; title: string; description: string; status: string; priority: string;

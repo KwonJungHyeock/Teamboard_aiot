@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = Number(params.id);
     // 코멘트 본문은 제목보다 민감하다. 안 보이는 업무의 코멘트는 404 (§A3 ⑨).
     // 목록을 빈 배열로 돌려주면 "그 id 는 있는데 댓글이 없다"를 알려주는 셈이다.
@@ -36,7 +36,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = Number(params.id);
     const payload = await request.json();
     const text = String(payload.body ?? "").trim().slice(0, 2000);

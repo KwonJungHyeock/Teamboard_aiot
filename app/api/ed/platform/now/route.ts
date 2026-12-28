@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (s.role === "viewer" || viaClaude(s)) return NextResponse.json({ live: null });
     return NextResponse.json({ live: await latestLive() });
   } catch (e) { return fail(e); }

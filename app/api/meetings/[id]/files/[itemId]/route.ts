@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: { params: { id: string; itemId: string } }) {
   try {
-    requireSession();
+    await requireSession();
     const id = Number(params.id), itemId = Number(params.itemId);
     if (!Number.isInteger(id) || !Number.isInteger(itemId)) return new NextResponse(null, { status: 404 });
     const f = await meetingFileOf(id, itemId);

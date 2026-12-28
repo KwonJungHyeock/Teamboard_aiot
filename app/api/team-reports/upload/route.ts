@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       body, request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         // 토큰을 받는 건 화면(로그인한 팀장)이다. 업로드 완료 알림은 저장소가 직접 부르므로 세션을 보지 않는다
-        const s = requireSession();
+        const s = await requireSession();
         if (!isLeadUser(s)) throw new Error("보고는 팀장이 고칩니다.");
         const reportId = reportIdOfPath(pathname);
         const type = String(JSON.parse(clientPayload ?? "{}").type ?? "");

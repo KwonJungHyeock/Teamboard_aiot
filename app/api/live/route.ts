@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     // 사람이 한 일만 — 보안 · 시스템 줄(이름 없음) · 시험 줄은 티커에 올리지 않는다
     const rows = (await recentActivity(60, undefined, s.id)).filter((r) => r.user_name && r.level !== "warn" && r.level !== "error" && !isTestLine(r.message)).slice(0, 8);
     return NextResponse.json({

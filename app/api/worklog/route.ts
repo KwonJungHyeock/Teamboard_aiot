@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const month = parseMonth(new URL(request.url).searchParams.get("month"));
     return NextResponse.json({ month, ...(await listMonth(session.id, month)) });
   } catch (error) {
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const payload = await request.json().catch(() => ({}));
     // 활동 로그를 남기지 않는다 — 개인 기록은 팀 활동이 아니다(개인 메모와 같다).
     return NextResponse.json({ entry: await createEntry(session.id, payload) });

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    requireSession();
+    await requireSession();
     const q = new URL(request.url).searchParams.get("q") ?? "";
     return NextResponse.json({ decisions: await findDecisions(q) });
   } catch (error) {

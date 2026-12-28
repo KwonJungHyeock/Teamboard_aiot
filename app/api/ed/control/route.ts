@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     // 사용 현황(최근 7일)은 팀장 · 관리자만
     return NextResponse.json(await getMonitor(s.id, hasLead(s.role) || !!s.adminGrant));
   } catch (error) { return jsonError(error); }

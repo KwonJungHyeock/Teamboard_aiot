@@ -13,12 +13,12 @@ function fail(error: unknown) {
   return jsonError(error);
 }
 export async function GET() {
-  try { const s = requireSession(); return NextResponse.json({ revisions: await openRevisions(s.id) }); }
+  try { const s = await requireSession(); return NextResponse.json({ revisions: await openRevisions(s.id) }); }
   catch (error) { return fail(error); }
 }
 export async function POST(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const p = await request.json().catch(() => ({}));
     await requestRevision(Number(p.taskId), { id: s.id, name: s.name, lead: hasLead(s.role) }, p.memo);
     return NextResponse.json({ ok: true });
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 }
 export async function PATCH(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const p = await request.json().catch(() => ({}));
     await resolveRevision(Number(p.taskId), { id: s.id, name: s.name });
     return NextResponse.json({ ok: true });

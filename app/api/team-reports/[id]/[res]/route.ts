@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(_request: Request, { params }: { params: { id: string; res: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (params.res === "members") {
       if (!isLeadUser(s)) return NextResponse.json({ error: "팀원 보고 확인은 팀장만 합니다." }, { status: 403 });
       const r = await getReportRow(Number(params.id) || 0);
@@ -40,7 +40,7 @@ export async function GET(_request: Request, { params }: { params: { id: string;
 
 export async function POST(request: Request, { params }: { params: { id: string; res: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (!isLeadUser(s)) throw new ReportError("보고는 팀장이 고칩니다.", 403);
     const id = Number(params.id);
     if (!Number.isInteger(id) || id <= 0) throw new ReportError("보고를 찾을 수 없습니다.", 404);

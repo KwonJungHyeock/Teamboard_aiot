@@ -14,7 +14,7 @@ export const maxDuration = 60;
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (viaClaude(s)) throw new PfError("운영 분석은 Claude 연결로 볼 수 없습니다. 화면에서 보세요.", 403);
     const force = new URL(request.url).searchParams.get("refresh") === "1" && isAdmin(s);
     const [settings, cost, support] = await Promise.all([getSettings(), costView(force), supportStats().catch(() => null)]);

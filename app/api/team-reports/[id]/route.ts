@@ -22,7 +22,7 @@ const fail = (e: unknown) => (e instanceof ReportError ? NextResponse.json({ err
 
 export async function GET(_r: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id);
     const r = id ? await getReportRow(id) : null;
     if (!r) return NextResponse.json({ error: "보고를 찾을 수 없습니다." }, { status: 404 });
@@ -70,7 +70,7 @@ export async function GET(_r: Request, { params }: { params: { id: string } }) {
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (!isLeadUser(s)) throw new ReportError("보고는 팀장이 고칩니다.", 403);
     const id = idOf(params.id);
     const r = id ? await getReportRow(id) : null;
@@ -122,7 +122,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
 export async function DELETE(_r: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (!isLeadUser(s)) throw new ReportError("보고는 팀장이 지웁니다.", 403);
     const id = idOf(params.id);
     const r = id ? await queryOne<{ id: number; title: string; status: string }>(`SELECT id, title, status FROM team_report WHERE id = $1 AND is_active`, [id]) : null;

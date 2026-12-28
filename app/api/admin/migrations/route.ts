@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     if (!hasLead(session.role)) {
       return NextResponse.json({ error: "팀장만 사용할 수 있습니다." }, { status: 403 });
     }

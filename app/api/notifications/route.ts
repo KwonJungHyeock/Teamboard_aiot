@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     // 파생 알림(마감·승인 대기)을 저장 알림으로 맞춘다 — 중복은 dedupe_key가 막는다.
     // 폴링마다 돌 필요는 없어 5분에 한 번으로 줄인다(멱등이라 건너뛰어도 안전).
     if (shouldSync(session.id)) {
@@ -46,7 +46,7 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const payload = await request.json().catch(() => ({}));
 
     // 전체 읽음 — types를 주면 "이 필터 모두 읽음"이 된다.

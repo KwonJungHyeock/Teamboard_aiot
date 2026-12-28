@@ -107,6 +107,12 @@ export function sessionProblem(token: string | undefined): "expired" | "inactive
   return "inactive";
 }
 
+/** 토큰에 적힌 「처음 로그인한 때」(초). 서명이 틀리거나 칸이 없으면 0 */
+function tokenAuthAt(token: string): number {
+  const data = signedPayload(token);
+  return data && typeof data.auth_at === "number" ? data.auth_at : 0;
+}
+
 export function verifySessionToken(token: string): SessionUser | null {
   const data = signedPayload(token);
   if (!data) return null;
@@ -133,7 +139,7 @@ export function getSession(): SessionUser | null {
  * 라이브 세션 해석 (Phase 9) — 토큰 서명 검증 후 actor를 조회해 실시간 상태를 반영한다.
  * 한 번의 조회로 is_active·role·must_change_pw를 함께 가져와 추가 쿼리를 만들지 않는다.
  * 비활성 계정이면 세션을 무효(null)로 처리하고 activity_log(warn)에 기록한다.
- * 기존 sync 함수(getSession/requireSession) 시그니처는 그대로 두고 이 함수만 추가한다.
+ * `getSession` 은 서명만 본다(파일 주소 등). API 의 문은 `requireSession` 이다.
  */
 export interface LiveSession {
   user: SessionUser;
@@ -148,26 +154,46 @@ export interface LiveSession {
 export const getLiveSession: () => Promise<LiveSession | null> =
   typeof cache === "function" ? cache(loadLiveSession) : loadLiveSession;
 
+/**
+ * 계정의 지금 상태 — 꺼졌는가 · 직책 · 관리자 권한 · 비밀번호를 바꾼 때(2026-12-28 전체 점검).
+ * `pw_changed_at`(0078)도 `admin_grant` 처럼 **칸이 없어도 던지지 않게** 읽는다 — 없으면 NULL = 「바꾼 적 없음」.
+ */
+interface AccountNow { active: boolean; name: string; role: Role; mustChange: boolean; adminGrant: boolean; pwAt: number }
+/** API 는 이만큼만 기억한다 — 한 화면이 API 를 여럿 부를 때 DB 왕복을 한 번으로. 끈 계정은 길어야 이 시간 뒤에 막힌다 */
+const NOW_TTL_MS = 20_000;
+const nowSeen = new Map<number, { at: number; v: AccountNow | null }>();
+
+async function accountNow(id: number, fresh: boolean): Promise<AccountNow | null> {
+  const hit = nowSeen.get(id);
+  if (!fresh && hit && Date.now() - hit.at < NOW_TTL_MS) return hit.v;
+  // 여기도 연다(`queryUnmigrated`). 로그인만 되고 그다음 요청이 전부 막히면 로그인이 열린 값을 못 한다.
+  const row = await queryUnmigrated<{
+    is_active: boolean; display_name: string; role: Role; must_change_pw: boolean; admin_grant: boolean | null; pw_at: string | null;
+  }>(
+    `SELECT a.is_active, a.display_name, ac.role, ac.must_change_pw, ${ADMIN_GRANT_SQL},
+            floor(extract(epoch FROM (to_jsonb(ac) ->> 'pw_changed_at')::timestamptz))::text AS pw_at
+     FROM actor a JOIN account ac ON ac.actor_id = a.id
+     WHERE a.id = $1 AND a.type = 'human'`,
+    [id]
+  );
+  const v = row ? { active: row.is_active, name: row.display_name, role: row.role, mustChange: row.must_change_pw,
+    adminGrant: row.admin_grant === true, pwAt: Number(row.pw_at ?? 0) || 0 } : null;
+  if (nowSeen.size > 500) nowSeen.clear();
+  nowSeen.set(id, { at: Date.now(), v });
+  return v;
+}
+
+/** 비밀번호를 바꾼 **뒤에** 로그인한 토큰인가 — 바꾸기 전에 로그인한 다른 기기는 여기서 끊긴다 */
+const afterPwChange = (token: string, now: AccountNow) => now.pwAt === 0 || tokenAuthAt(token) >= now.pwAt;
+
 async function loadLiveSession(): Promise<LiveSession | null> {
   const token = cookies().get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const tokenUser = verifySessionToken(token);
   if (!tokenUser) return null;
 
-  // 여기도 연다. 로그인만 되고 그다음 요청이 전부 막히면 로그인이 열린 값을 못 한다.
-  const row = await queryUnmigrated<{
-    is_active: boolean;
-    display_name: string;
-    role: Role;
-    must_change_pw: boolean;
-    admin_grant: boolean | null;
-  }>(
-    `SELECT a.is_active, a.display_name, ac.role, ac.must_change_pw, ${ADMIN_GRANT_SQL}
-     FROM actor a JOIN account ac ON ac.actor_id = a.id
-     WHERE a.id = $1 AND a.type = 'human'`,
-    [tokenUser.id]
-  );
-  if (!row || !row.is_active) {
+  const now = await accountNow(tokenUser.id, true);
+  if (!now || !now.active) {
     // 순환 참조 방지를 위해 동적 import
     // 기록은 best-effort 다. 이 로그를 못 남긴다고 **차단을 못 하면 안 된다** —
     // 게다가 마이그레이션이 깨진 상태에서는 이 쓰기 자체가 던진다(B-29 §5).
@@ -191,15 +217,16 @@ async function loadLiveSession(): Promise<LiveSession | null> {
     }
     return null;
   }
+  if (!afterPwChange(token, now)) return null;
   // 실시간 role·admin_grant·must_change_pw 반영 (승격·강등·권한 회수 즉시 적용).
   // 권한을 회수하면 **다음 요청부터** 막힌다 — 쿠키가 만료될 때까지 기다리지 않는다.
   return {
     user: {
-      id: tokenUser.id, email: tokenUser.email, name: row.display_name, role: row.role,
-      adminGrant: row.admin_grant === true,
+      id: tokenUser.id, email: tokenUser.email, name: now.name, role: now.role,
+      adminGrant: now.adminGrant,
       ...(tokenUser.via ? { via: tokenUser.via } : {}),
     },
-    mustChangePassword: row.must_change_pw,
+    mustChangePassword: now.mustChange,
   };
 }
 
@@ -215,11 +242,25 @@ export async function requireLiveLeadOrAdmin(opts: { write?: boolean } = {}): Pr
   return live.user;
 }
 
-export function requireSession(): SessionUser {
-  const session = getSession();
-  if (!session) throw new AuthError(401, "로그인이 필요합니다.");
-  return session;
+/**
+ * API 의 기본 문 — 쿠키 서명만이 아니라 **계정이 지금 살아 있는지**도 본다(2026-12-28 전체 점검).
+ * 전에는 서명만 봐서, 끈 계정 · 강등된 계정이 남은 쿠키로 최대 7일 자료를 직접 요청할 수 있었다.
+ *   · 꺼진 계정 → 401 (길어야 `NOW_TTL_MS` 뒤)
+ *   · 비밀번호를 바꾸기 전에 로그인한 기기 → 401
+ *   · 직책 · 관리자 권한은 쿠키가 아니라 DB 값. 이름은 쿠키 것을 둔다(Claude 를 거친 세션은 「이름 (Claude)」)
+ */
+export async function requireSession(): Promise<SessionUser> {
+  const token = cookies().get(SESSION_COOKIE)?.value;
+  const session = token ? verifySessionToken(token) : null;
+  if (!token || !session) throw new AuthError(401, "로그인이 필요합니다.");
+  const now = await accountNow(session.id, false);
+  if (!now || !now.active) throw new AuthError(401, "세션이 만료되었거나 비활성화된 계정입니다.");
+  if (!afterPwChange(token, now)) throw new AuthError(401, "비밀번호가 바뀌었습니다. 다시 로그인해 주세요.");
+  return { ...session, role: now.role, adminGrant: now.adminGrant };
 }
+
+/** 비밀번호를 바꾼 때를 적을 값(초) — 이 값으로 `pw_changed_at` 을 쓰고, **그 뒤에** 토큰을 새로 낸다 */
+export const pwChangedNow = () => Math.floor(Date.now() / 1000);
 
 /** 실시간 역할로 확인하는 관리자 게이트 — 강등 즉시 반영(토큰이 아니라 DB 기준). */
 export async function requireLiveAdmin(): Promise<SessionUser> {

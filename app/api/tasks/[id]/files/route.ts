@@ -21,7 +21,7 @@ const idOf = (v: string) => { const n = Number(v); return Number.isInteger(n) &&
 
 export async function GET(_r: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return NextResponse.json({ error: "업무를 찾을 수 없습니다." }, { status: 404 });
     return NextResponse.json({ files: await listFiles(s, id) });
   } catch (e) { return fail(e); }
@@ -29,7 +29,7 @@ export async function GET(_r: Request, { params }: { params: { id: string } }) {
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return NextResponse.json({ error: "업무를 찾을 수 없습니다." }, { status: 404 });
     await canAttach(s, id);
     const type = (request.headers.get("content-type") ?? "").split(";")[0].trim();
@@ -63,7 +63,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id), fid = idOf(new URL(request.url).searchParams.get("file") ?? "");
     if (!id || !fid) return NextResponse.json({ error: "파일을 찾을 수 없습니다." }, { status: 404 });
     await removeFile(s, id, fid);
@@ -73,7 +73,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const p = await request.json().catch(() => ({}));
     const id = idOf(params.id), fid = idOf(String(p.file ?? ""));
     if (!id || !fid || p.restore !== true) return NextResponse.json({ error: "파일을 찾을 수 없습니다." }, { status: 404 });

@@ -13,7 +13,7 @@ const KINDS: BlobScopeKind[] = ["project", "task", "review", "signal", "worklog"
 
 export async function POST(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     if (!blobEnabled()) {
       return NextResponse.json(
         { error: "이미지 저장소가 연결되지 않았습니다. 관리자에게 문의하세요." },

@@ -111,7 +111,7 @@ async function edCsv(sessionId: number, url: URL, today: string): Promise<string
 
 export async function GET(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const url = new URL(request.url);
     if (url.searchParams.get("view") === "ed") {
       const today = kstToday();

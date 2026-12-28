@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     const b = await request.json().catch(() => ({})) as Record<string, unknown>;
     const list = Array.isArray(b.rows) ? b.rows : [b.cells ?? {}];

@@ -18,7 +18,7 @@ const FALLBACK = "기타";
 
 export async function POST(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     guardAreaWrite(s);
     const p = await request.json().catch(() => ({}));
     const name = String(p.name ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     guardAreaWrite(s);
     const id = Number(new URL(request.url).searchParams.get("id"));
     const a = await queryOne<{ id: number; name: string }>(`SELECT id, name FROM area WHERE id = $1 AND is_active`, [id]);

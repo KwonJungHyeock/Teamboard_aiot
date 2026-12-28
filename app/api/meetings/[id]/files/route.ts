@@ -19,7 +19,7 @@ const TYPE_ERR = "이미지 · PDF · 한글 · 오피스 문서 · zip · txt �
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = Number(params.id);
     if (!Number.isInteger(id) || id <= 0) return new NextResponse(null, { status: 404 });
     const m = await queryOne<{ status: string }>(`SELECT status FROM meeting WHERE id = $1`, [id]);

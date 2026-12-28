@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 /** 멤버 프로필 (MD-P-2026-006 §B) — 전역 우측 패널이 읽는 공개 요약. 로그인만 요구한다. */
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = Number(params.id);
     if (!Number.isInteger(id) || id <= 0) {
       return NextResponse.json({ error: "잘못된 구성원입니다." }, { status: 400 });

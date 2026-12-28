@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(request: Request, { params }: { params: { id: string; rowId: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id), rowId = idOf(params.rowId); if (!id || !rowId) return new NextResponse(null, { status: 404 });
     const b = await request.json().catch(() => ({})) as Record<string, unknown>;
     return NextResponse.json({ cells: await updateRow(s, id, rowId, b.cells) });
@@ -17,7 +17,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 }
 export async function DELETE(_: Request, { params }: { params: { id: string; rowId: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id), rowId = idOf(params.rowId); if (!id || !rowId) return new NextResponse(null, { status: 404 });
     await removeRow(s, id, rowId);
     return NextResponse.json({ ok: true });
@@ -25,7 +25,7 @@ export async function DELETE(_: Request, { params }: { params: { id: string; row
 }
 export async function POST(request: Request, { params }: { params: { id: string; rowId: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id), rowId = idOf(params.rowId); if (!id || !rowId) return new NextResponse(null, { status: 404 });
     const b = await request.json().catch(() => ({})) as Record<string, unknown>;
     if (b.restore !== true) return NextResponse.json({ error: "할 수 없는 일입니다." }, { status: 400 });

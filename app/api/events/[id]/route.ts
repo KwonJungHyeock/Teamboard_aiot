@@ -19,8 +19,8 @@ const spanLabel = (start: string, end: string) => `(${md(start)}${end !== start 
 interface Row { id: number; title: string; created_by: number | null; start_date: string; end_date: string; start_time: string | null; end_time: string | null; end_date_raw: string; is_meeting: boolean }
 
 /** 고칠 수 있는 일정인가 — 없으면 404, 권한이 없으면 403 응답을 돌려준다 */
-async function load(idText: string): Promise<{ row: Row; session: ReturnType<typeof requireSession> } | NextResponse> {
-  const session = requireSession();
+async function load(idText: string): Promise<{ row: Row; session: Awaited<ReturnType<typeof requireSession>> } | NextResponse> {
+  const session = await requireSession();
   const id = Number(idText);
   if (!Number.isInteger(id)) return NextResponse.json(NOT_FOUND, { status: 404 });
   const row = await queryOne<Row>(

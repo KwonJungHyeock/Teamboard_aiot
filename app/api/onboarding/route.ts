@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const row = await queryOne<{ onboarded_at: string | null }>(
       `SELECT onboarded_at::text FROM account WHERE actor_id = $1`,
       [session.id]
@@ -24,7 +24,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const body = await request.json().catch(() => ({}));
     if (body?.reset === true) {
       await query(`UPDATE account SET onboarded_at = NULL WHERE actor_id = $1`, [session.id]);

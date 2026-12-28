@@ -11,7 +11,7 @@ const idOf = (v: string) => { const n = Number(v); return Number.isInteger(n) &&
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = idOf(params.id);
     if (!id) return new NextResponse(null, { status: 404 });
     const p = await request.json().catch(() => ({}));
@@ -26,7 +26,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
 export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = idOf(params.id);
     if (!id || !(await deleteEntry(session.id, id))) return new NextResponse(null, { status: 404 });
     return NextResponse.json({ ok: true });

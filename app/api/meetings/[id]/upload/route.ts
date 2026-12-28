@@ -25,7 +25,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       body, request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         // 토큰을 받는 건 화면(로그인한 참석자)이다. 완료 알림은 저장소가 직접 부르므로 세션을 보지 않는다
-        requireSession();
+        await requireSession();
         const type = String(JSON.parse(clientPayload ?? "{}").type ?? "");
         if (meetingIdOfPath(pathname) !== id || !MEETING_TYPES[type]) throw new Error("올릴 수 없는 파일입니다.");
         const m = await queryOne<{ status: string }>(`SELECT status FROM meeting WHERE id = $1`, [id]);

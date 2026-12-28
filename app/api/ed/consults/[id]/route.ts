@@ -11,7 +11,7 @@ const idOf = (v: string) => { const n = Number(v); return Number.isInteger(n) &&
 
 export async function GET(_: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession(); mustSee(s);
+    const s = await requireSession(); mustSee(s);
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     const d = await getConsult(id);
     if (d) await logAccess(s.id, "consult_open", { ref: id, n: 1 });
@@ -20,7 +20,7 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
 }
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     const b = await request.json().catch(() => ({})) as Record<string, unknown>;
     if ("taskId" in b) await linkConsultTask(s, id, b.taskId);
@@ -30,7 +30,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 }
 export async function DELETE(_: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     await removeConsult(s, id);
     return NextResponse.json({ ok: true });

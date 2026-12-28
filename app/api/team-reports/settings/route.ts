@@ -12,13 +12,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  try { requireSession(); return NextResponse.json({ partOrder: await teamPartOrder() }); }
+  try { await requireSession(); return NextResponse.json({ partOrder: await teamPartOrder() }); }
   catch (e) { return jsonError(e); }
 }
 
 export async function PUT(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (!isLeadUser(s)) return NextResponse.json({ error: "팀장 또는 관리자만 바꿉니다." }, { status: 403 });
     if (s.via === "claude") return NextResponse.json({ error: "설정은 Claude 로 바꿀 수 없습니다. 화면에서 하세요." }, { status: 403 });
     const p = await request.json().catch(() => ({}));

@@ -14,7 +14,7 @@ const idOf = (v: string) => { const n = Number(v); return Number.isInteger(n) &&
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = idOf(params.id);
     if (!id) return new NextResponse(null, { status: 404 });
     // `?look=1` 은 목록에서 들여다보는 것 — 참석으로 치지 않는다
@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = idOf(params.id);
     if (!id) return new NextResponse(null, { status: 404 });
     return NextResponse.json({ id: await addItem(id, session.id, await request.json().catch(() => ({}))) });
@@ -41,7 +41,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = idOf(params.id);
     if (!id) return new NextResponse(null, { status: 404 });
     const p = await request.json().catch(() => ({}));
@@ -62,7 +62,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
 export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = idOf(params.id);
     if (!id) return new NextResponse(null, { status: 404 });
     if (viaClaude(session)) return NextResponse.json({ error: "회의 지우기는 앱 화면에서 해 주세요." }, { status: 403 });

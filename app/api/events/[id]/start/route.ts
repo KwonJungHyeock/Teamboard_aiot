@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(_request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = Number(params.id);
     if (!Number.isInteger(id) || id <= 0) return new NextResponse(null, { status: 404 });
     return NextResponse.json(await startReservedMeeting(id, session.id, session.name));

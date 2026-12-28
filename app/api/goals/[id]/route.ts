@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 // 목표 상세 (파트 C 슬라이드 패널) — 속성 + 연결 업무 + 기여 현황.
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const goalId = Number(params.id);
     const g = await queryOne<{
       id: number; title: string; description: string; period_type: string;
@@ -146,7 +146,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const goalId = Number(params.id);
     const payload = await request.json();
 

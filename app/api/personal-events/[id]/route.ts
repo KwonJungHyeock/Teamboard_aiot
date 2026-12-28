@@ -14,7 +14,7 @@ const isDate = (v: unknown): v is string =>
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = Number(params.id);
     if (!Number.isInteger(id)) return NextResponse.json(NOT_FOUND, { status: 404 });
     const payload = await request.json();
@@ -55,7 +55,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = Number(params.id);
     if (!Number.isInteger(id)) return NextResponse.json(NOT_FOUND, { status: 404 });
     const done = await query<{ id: number }>(

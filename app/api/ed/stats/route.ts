@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (!hasLead(s.role) && !s.adminGrant) return NextResponse.json({ error: "팀장만 볼 수 있습니다." }, { status: 403 });
     const today = kstToday();
     const m = new URL(request.url).searchParams.get("month") ?? "";

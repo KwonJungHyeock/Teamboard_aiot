@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const force = new URL(request.url).searchParams.get("refresh") === "1" && isAdmin(s);
     return NextResponse.json(await webView(force));
   } catch (e) { return fail(e); }

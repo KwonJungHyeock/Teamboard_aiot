@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const url = new URL(request.url);
     const yearParam = url.searchParams.get("year");
     const year = yearParam ? Number(yearParam) : undefined;
@@ -118,7 +118,7 @@ const PERIOD_TYPES = ["year", "quarter", "month"] as const;
 
 export async function POST(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const payload = await request.json();
     // 스코프: team=팀 목표(lead만 생성) / personal=개인 목표(본인만, owner=자기 강제)
     const scope = payload.scope === "personal" ? "personal" : "team";

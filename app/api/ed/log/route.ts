@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const u = new URL(request.url);
     const month = parseMonth(u.searchParams.get("month"));
     const ownerRaw = Number(u.searchParams.get("owner"));

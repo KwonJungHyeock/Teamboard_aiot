@@ -73,11 +73,13 @@ try {
      `${child.reason} / ${canEditProgress(2, 1).reason}`);
 
   // ── 실제 API ────────────────────────────────────────────────────
-  const people = await sql(
+  // 직책은 쿠키가 아니라 **DB 값**으로 본다(2026-12-28 requireSession) — 그래서 실제 팀원 · 실제 팀장을 고른다.
+  // 전에는 쿠키에 role 을 아무렇게나 적어도 통했다. 그 구멍을 막은 뒤로는 적은 직책이 DB 와 같아야 한다.
+  const who = (role) => one(
     `SELECT a.id, a.display_name FROM actor a JOIN account c ON c.actor_id = a.id
-      WHERE a.type='human' AND a.is_active ORDER BY a.id LIMIT 2`);
-  if (people.length < 2) throw new Error("사람 계정이 둘 이상 필요하다");
-  const [editor, other] = people;
+      WHERE a.type='human' AND a.is_active AND c.role = $1 ORDER BY a.id LIMIT 1`, [role]);
+  const editor = await who("member"), other = await who("lead");
+  if (!editor || !other) throw new Error("팀원 계정 하나 · 팀장 계정 하나가 필요하다");
   const area = await one(`SELECT id FROM area WHERE kind='workspace' AND is_active ORDER BY sort_order LIMIT 1`);
   const proj = await one(`SELECT id FROM project WHERE area_id=$1 AND is_active LIMIT 1`, [area.id]);
 

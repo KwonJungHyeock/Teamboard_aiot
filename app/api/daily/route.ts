@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    requireSession();
+    await requireSession();
     return NextResponse.json({ notes: Object.fromEntries(await todayNotes()) });
   } catch (error) {
     return jsonError(error);
@@ -18,7 +18,7 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const payload = await request.json().catch(() => ({}));
     return NextResponse.json({ note: await setMyDay(session.id, payload ?? {}) });
   } catch (error) {

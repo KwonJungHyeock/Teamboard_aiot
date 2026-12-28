@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(_request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     await nudge(Number(params.id), { id: s.id, name: s.name });
     return NextResponse.json({ ok: true });
   } catch (error) {

@@ -11,7 +11,7 @@ const idOf = (v: string) => { const n = Number(v); return Number.isInteger(n) &&
 
 export async function GET(_r: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id);
     if (!id) return new NextResponse(null, { status: 404 });
     return NextResponse.json({ memo: await getMemo(id, s.id) });
@@ -20,7 +20,7 @@ export async function GET(_r: Request, { params }: { params: { id: string } }) {
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id);
     if (!id) return new NextResponse(null, { status: 404 });
     const p = await request.json().catch(() => ({}));

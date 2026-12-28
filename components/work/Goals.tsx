@@ -19,7 +19,11 @@ interface GNode {
   title: string; progress: number | null; ownerName: string | null; ownerActorId?: number | null; scope: string; children: GNode[];
   /** 수치 목표(KPI, 2026-11) — 목표값이 있고 현재값을 적으면 달성률 = 현재 ÷ 목표 */
   targetMetric?: string | null; targetValue?: number | null; currentValue?: number | null;
+  /** 기간이 끝난 목표의 마감 기록 — 끝난 날의 진척(그 뒤에 업무를 끝내도 안 바뀐다) */
+  closing?: { ended: boolean; progress: number | null; date: string | null };
 }
+/** 보여 줄 진척 — 끝난 목표는 마감값(2026-12-28: 해가 바뀐 뒤 지난 해 달성률이 움직이지 않게), 진행 중이면 지금 값 */
+const pctOf = (g: GNode) => (g.closing?.ended && g.closing.progress != null ? g.closing.progress : g.progress);
 interface Row { g: GNode; depth: number; group: string; pct: number | null; expect: number | null; ended: boolean }
 interface Archived { id: number; title: string; period_type: GNode["periodType"]; period_start: string; scope: string; owner_name: string | null; parent_title: string | null }
 type Period = GNode["periodType"];
@@ -101,7 +105,7 @@ export default function Goals() {
   const all = useMemo<Row[]>(() => {
     const out: Row[] = [];
     const walk = (g: GNode, depth: number, group: string) => {
-      out.push({ g, depth, group, pct: g.progress, expect: expectOf(g, today), ended: today > g.periodEnd });
+      out.push({ g, depth, group, pct: pctOf(g), expect: expectOf(g, today), ended: today > g.periodEnd });
       [...g.children].sort((a, b) => a.periodStart.localeCompare(b.periodStart) || a.id - b.id).forEach((c) => walk(c, depth + 1, group));
     };
     [...(tree ?? [])].sort((a, b) => a.periodStart.localeCompare(b.periodStart) || a.id - b.id).forEach((g) => {
@@ -275,12 +279,12 @@ function Detail({ row, byId, all, meta, tasks, today, flip, mounted, onPick, toa
           <div className="kids">
             <span className="ed-label">하위 목표</span>
             {[...g.children].sort((a, b) => a.periodStart.localeCompare(b.periodStart)).map((c) => {
-              const r = byId.get(c.id); const s = stateOf(c.progress, r?.expect ?? null, r?.ended);
+              const r = byId.get(c.id); const cp = pctOf(c); const s = stateOf(cp, r?.expect ?? null, r?.ended);
               return (
                 <button key={c.id} type="button" onClick={() => onPick(c.id)}>
                   <span className="t">{c.title}</span>
-                  <span className="b"><span style={{ width: `${c.progress ?? 0}%`, background: s.color }} /></span>
-                  <span className="p tn">{c.progress == null ? "—" : `${c.progress}%`}</span>
+                  <span className="b"><span style={{ width: `${cp ?? 0}%`, background: s.color }} /></span>
+                  <span className="p tn">{cp == null ? "—" : `${cp}%`}</span>
                 </button>
               );
             })}

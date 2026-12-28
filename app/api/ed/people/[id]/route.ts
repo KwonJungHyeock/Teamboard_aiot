@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = Number(params.id);
     if (!Number.isInteger(id) || id <= 0) return new NextResponse(null, { status: 404 });
     if (id !== s.id && !isLeadUser(s)) return NextResponse.json({ error: "다른 사람의 성과는 팀장만 봅니다." }, { status: 403 });

@@ -11,12 +11,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (viaClaude(s)) throw new PfError("연락 기록은 Claude 연결로 볼 수 없습니다.", 403);
     return NextResponse.json(await contactStats());
   } catch (e) { return fail(e); }
 }
 export async function POST(request: Request) {
-  try { return NextResponse.json(await logContact(requireSession(), await request.json().catch(() => ({})))); }
+  try { return NextResponse.json(await logContact(await requireSession(), await request.json().catch(() => ({})))); }
   catch (e) { return fail(e); }
 }

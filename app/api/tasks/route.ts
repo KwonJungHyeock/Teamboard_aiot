@@ -75,7 +75,7 @@ export interface TaskListRow {
 
 export async function GET(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const url = new URL(request.url);
     const area = url.searchParams.get("area");
     const project = url.searchParams.get("project");
@@ -368,7 +368,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = requireSession(); // Task 생성은 전원 (SPEC 6장 member 전권)
+    const session = await requireSession(); // Task 생성은 전원 (SPEC 6장 member 전권)
     // Claude 를 거친 요청은 「나 · 개인」으로만 만든다 (lib/ai/claude-guard.ts)
     const payload = await guardCreate(session, await request.json());
 

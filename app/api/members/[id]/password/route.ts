@@ -5,7 +5,7 @@
 // 활동 기록에는 「누가 누구의 비밀번호를 다시 발급했는지」만 적는다.
 // 그 사람이 이미 로그인해 있으면 다음 화면부터 「내 정보 › 비밀번호」로 보내진다(app/v3/layout.tsx).
 import { NextResponse } from "next/server";
-import { requireLiveAdmin, hashPassword, generateTempPassword, AuthError } from "@/lib/core/auth";
+import { requireLiveAdmin, hashPassword, generateTempPassword, pwChangedNow, AuthError } from "@/lib/core/auth";
 import { query, queryOne } from "@/lib/core/db";
 import { logActivity } from "@/lib/activity";
 import { jsonError } from "@/lib/core/api";
@@ -26,7 +26,8 @@ export async function POST(_request: Request, { params }: { params: { id: string
     if (!member.is_active) return NextResponse.json({ error: "지운 구성원입니다. 먼저 되살리세요." }, { status: 400 });
 
     const tempPassword = generateTempPassword();
-    await query(`UPDATE account SET password_hash = $1, must_change_pw = true WHERE actor_id = $2`, [hashPassword(tempPassword), id]);
+    // 바꾼 때를 적는다 — 그 사람의 로그인된 기기는 모두 끊기고 임시 비밀번호로 다시 들어와야 한다
+    await query(`UPDATE account SET password_hash = $1, must_change_pw = true, pw_changed_at = to_timestamp($3) WHERE actor_id = $2`, [hashPassword(tempPassword), id, pwChangedNow()]);
     try {
       await logActivity({ userId: session.id, level: "warn",
         message: `${session.name}이(가) 임시 비밀번호 다시 발급 — ${member.display_name}` });

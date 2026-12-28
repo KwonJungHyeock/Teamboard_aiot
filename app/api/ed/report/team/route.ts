@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (!(hasLead(s.role) || s.adminGrant)) return NextResponse.json({ error: "팀장만 봅니다." }, { status: 403 });
     const month = checkPeriod(new URL(request.url).searchParams.get("m"));
     return NextResponse.json({ month, team: await teamStatus(month, s.id) });

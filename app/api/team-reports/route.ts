@@ -16,7 +16,7 @@ const KINDS: ReportKind[] = ["month", "quarter", "year"];
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const kind = new URL(request.url).searchParams.get("kind");
     const rows = await query<{ id: number; kind: ReportKind; period_start: string; period_end: string; title: string; status: string; pdf_path: string | null;
       finalized_at: string | null; updated_at: string; items: number; counts: unknown }>(
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (!isLeadUser(s)) return NextResponse.json({ error: "보고는 팀장이 만듭니다." }, { status: 403 });
     const p = await request.json().catch(() => ({}));
     const kind = p.kind as ReportKind;

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     if (!localMode()) return new NextResponse(null, { status: 404 });
-    const s = requireSession();
+    const s = await requireSession();
     if (!isLeadUser(s)) return NextResponse.json({ error: "보고는 팀장이 고칩니다." }, { status: 403 });
     const u = new URL(request.url);
     const reportId = Number(u.searchParams.get("report"));

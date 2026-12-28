@@ -16,7 +16,7 @@ const isDate = (v: unknown): v is string =>
 
 export async function GET(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const url = new URL(request.url);
     const from = url.searchParams.get("from");
     const to = url.searchParams.get("to");
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const payload = await request.json().catch(() => ({}));
     const title = String(payload.title ?? "").trim().slice(0, 200);
     if (!title) return NextResponse.json({ error: "일정 제목을 입력하세요." }, { status: 400 });

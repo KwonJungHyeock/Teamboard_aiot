@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const res = await handleUpload({
       body, request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
-        const s = requireSession();
+        const s = await requireSession();
         const type = String(JSON.parse(clientPayload ?? "{}").type ?? "");
         if (taskIdOfPath(pathname) !== id || !MEETING_TYPES[type]) throw new Error("올릴 수 없는 파일입니다.");
         await canAttach(s, id);

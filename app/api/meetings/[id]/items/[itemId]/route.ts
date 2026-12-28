@@ -12,7 +12,7 @@ const idOf = (v: string) => { const n = Number(v); return Number.isInteger(n) &&
 
 export async function PATCH(request: Request, { params }: { params: { id: string; itemId: string } }) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const id = idOf(params.id), itemId = idOf(params.itemId);
     if (!id || !itemId) return new NextResponse(null, { status: 404 });
     await updateItem(id, itemId, session.id, hasLead(session.role), await request.json().catch(() => ({})));

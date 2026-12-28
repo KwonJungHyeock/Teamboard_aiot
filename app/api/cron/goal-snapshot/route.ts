@@ -30,9 +30,15 @@ function isCronCaller(request: Request): boolean {
   return request.headers.get("x-vercel-cron") === "1";
 }
 
+const kstHour = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", hour12: false }).format(new Date())) % 24;
+const kstYesterday = (today: string) => new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
 async function run(source: "auto" | "manual") {
   const date = kstTodayForGoals();
   try {
+    // 자정 직후 자동 실행은 **어제 것도 다시 찍는다**(2026-12-28 전체 점검) — 어제 자 기록은 어제 00:10 의 값이라
+    // 어제 낮에 끝낸 업무가 빠져 있었다. 그대로면 기간 마지막 날(12-31) 실적이 마감값에서 빠진다.
+    if (source === "auto" && kstHour() < 6) await captureGoalSnapshots(source, kstYesterday(date));
     const r = await captureGoalSnapshots(source);
     await logSnapshotRun({ date: r.date, source, ok: true, goalCount: r.goalCount, durationMs: r.durationMs });
     return { ok: true as const, ...r };

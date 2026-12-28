@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (new URL(request.url).searchParams.get("count") === "1") return NextResponse.json({ pending: await pendingCount(s.id) });
     const { received, sent } = await listRequests(s.id);
     return NextResponse.json({ received, sent, pending: received.filter((r) => r.status === "pending").length });
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     // 에이전트를 거친 세션은 남에게 일을 부탁하거나 대신 수락 · 거절하지 않는다(사람이 직접)
     if (viaClaude(s)) return NextResponse.json({ error: "업무 요청은 화면에서 직접 해 주세요." }, { status: 403 });
     const req = await createRequest(s, await request.json().catch(() => ({})));

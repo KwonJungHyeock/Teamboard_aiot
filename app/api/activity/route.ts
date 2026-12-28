@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const mine = new URL(request.url).searchParams.get("scope") === "me";
     const rows = (await recentActivity(mine ? 50 : 80, mine ? session.id : undefined, session.id))
       .filter((r) => r.user_name && r.level !== "warn" && r.level !== "error" && !isTestLine(r.message))

@@ -8,6 +8,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  try { return NextResponse.json(await getView(requireSession())); }
+  try { return NextResponse.json(await getView(await requireSession())); }
   catch (e) { return fail(e); }
 }

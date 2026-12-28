@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: { params: { id: string; key: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     const key = decodeURIComponent(params.key);
     const pathname = `docs/${id}/${key}`;

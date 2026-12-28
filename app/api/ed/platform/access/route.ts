@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (viaClaude(s) || !isAdmin(s)) throw new PfError("접속기록은 관리자만 볼 수 있습니다.", 403);
     if (new URL(request.url).searchParams.get("csv") === "1") {
       await logAccess(s.id, "log_export", { strict: true });
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     if (s.role === "viewer") throw new PfError("고객상담은 팀원부터 볼 수 있습니다.", 403);
     const b = await request.json().catch(() => ({})) as { what?: string; n?: unknown };
     if (b.what !== "consult_export") throw new PfError("기록할 수 없는 일입니다.");

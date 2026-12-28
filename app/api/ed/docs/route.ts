@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const u = new URL(request.url);
     if (u.searchParams.get("trash") === "1") return NextResponse.json({ trash: await listTrash(s.id) });
     const q = u.searchParams.get("q");
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     return NextResponse.json({ id: await createPage(s, await request.json().catch(() => ({}))) });
   } catch (e) { return fail(e); }
 }

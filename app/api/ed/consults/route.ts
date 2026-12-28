@@ -13,7 +13,7 @@ const isDate = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.t
 
 export async function GET(request: Request) {
   try {
-    const s = requireSession(); mustSee(s);
+    const s = await requireSession(); mustSee(s);
     const u = new URL(request.url).searchParams;
     if (u.get("calendar") === "1") {
       const from = u.get("from"), to = u.get("to");
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = await createConsult(s, await request.json().catch(() => ({})));
     return NextResponse.json({ id });
   } catch (e) { return fail(e); }

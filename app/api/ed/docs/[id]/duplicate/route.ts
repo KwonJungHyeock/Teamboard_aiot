@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(_: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     return NextResponse.json({ id: await duplicatePage(s, id) });
   } catch (e) { return fail(e); }

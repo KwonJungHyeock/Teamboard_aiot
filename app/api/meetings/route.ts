@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    requireSession();
+    await requireSession();
     const u = new URL(request.url).searchParams;
     return NextResponse.json(await searchMeetings({ q: u.get("q") ?? "", before: u.get("before") ?? undefined }));
   } catch (error) {
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = requireSession();
+    const session = await requireSession();
     const payload = await request.json().catch(() => ({}));
     const id = await startMeeting(session.id, payload.title);
     // 팀 전원(연 사람 빼고)에게 「회의가 열렸습니다」 — 앱 알림 + 기기 알림(0041). 누르면 바로 그 회의로

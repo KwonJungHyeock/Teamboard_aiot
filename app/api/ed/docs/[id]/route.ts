@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     if (new URL(request.url).searchParams.get("meta") === "1") {
       const m = await pageMeta(id, s.id);
@@ -21,14 +21,14 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     return NextResponse.json(await updatePage(s, id, await request.json().catch(() => ({}))));
   } catch (e) { return fail(e); }
 }
 export async function DELETE(_: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     return NextResponse.json({ trashed: await trashPage(s, id) });
   } catch (e) { return fail(e); }

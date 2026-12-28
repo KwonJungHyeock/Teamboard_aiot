@@ -1,7 +1,7 @@
 // 보고 파일 내려주기 — 로그인한 팀원만, 살아 있는 보고의 경로만. 없거나 규칙 밖이면 404.
 //   GET ?p=reports/<보고 번호>/<uuid>-<이름>
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/core/auth";
+import { requireSession } from "@/lib/core/auth";
 import { queryOne } from "@/lib/core/db";
 import { blobEnabled, buildBlobResponse, getPrivate } from "@/lib/files/blob";
 import { localMode, readLocal, reportIdOfPath } from "@/lib/report/files";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const notFound = () => new NextResponse(null, { status: 404 });
 
 export async function GET(request: Request) {
-  if (!getSession()) return new NextResponse(null, { status: 401 });
+  if (!(await requireSession().catch(() => null))) return new NextResponse(null, { status: 401 });
   const p = new URL(request.url).searchParams.get("p") ?? "";
   const reportId = reportIdOfPath(p);
   if (!reportId) return notFound();

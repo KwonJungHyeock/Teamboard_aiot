@@ -17,7 +17,7 @@ const TYPE_ERR = "이미지 · PDF · 한글 · 오피스 문서 · zip · txt �
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   try {
-    const s = requireSession();
+    const s = await requireSession();
     const id = idOf(params.id); if (!id) return new NextResponse(null, { status: 404 });
     await canUpload(s, id);
     const type = (request.headers.get("content-type") ?? "").split(";")[0].trim();
